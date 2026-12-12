@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { C, e, F } from './estilo';
+import { enModos, F, useEstilos } from './estilo';
 import { nota, type Programa } from './miupc';
 
 export function Notas({ programas }: { programas?: Programa[] }) {
+  const { e, s } = useEstilos(estilos);
   const [abierto, setAbierto] = useState<string | null>(programas?.[0]?.periodos[0] ? `0-${programas[0].periodos[0].periodo}` : null);
   if (!programas) return <Text style={[e.suave, s.vacio]}>Todavía no se pudo leer tu historial.</Text>;
   return (
@@ -44,11 +45,11 @@ export function Notas({ programas }: { programas?: Programa[] }) {
   );
 }
 
-const s = StyleSheet.create({
+const estilos = enModos((C) => StyleSheet.create({
   todo: { flex: 1 },
   vacio: { padding: 24, textAlign: 'center' },
   promedio: { fontFamily: F.texto, fontSize: 40, fontWeight: '700', color: C.texto },
   periodo: { minHeight: 44 },
   signo: { fontFamily: F.texto, fontSize: 24, color: C.suave },
   curso: { borderTopWidth: 1, borderColor: C.linea, paddingTop: 10, marginTop: 10 },
-});
+}));

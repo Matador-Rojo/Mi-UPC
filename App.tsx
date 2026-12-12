@@ -1,6 +1,5 @@
 import { PublicSans_400Regular } from '@expo-google-fonts/public-sans/400Regular';
 import { PublicSans_700Bold } from '@expo-google-fonts/public-sans/700Bold';
-import { SairaExtraCondensed_600SemiBold } from '@expo-google-fonts/saira-extra-condensed/600SemiBold';
 import { useFonts } from 'expo-font';
 import Storage from 'expo-sqlite/kv-store';
 import { StatusBar } from 'expo-status-bar';
@@ -9,7 +8,8 @@ import { Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { Acceso } from './src/Acceso';
-import { C, e, F } from './src/estilo';
+import { Bienvenida } from './src/Bienvenida';
+import { comunes, enModos, F, Modo, type ModoColor } from './src/estilo';
 import { Horario } from './src/Horario';
 import {
   aAlumno, cuando, ErrorSesion, estadoTiu, leerHistorial, leerHorario, leerPerfil,
@@ -21,6 +21,7 @@ import { Tiu } from './src/Tiu';
 type Datos = { alumno: Alumno; comprobado: number; horario?: DatosHorario; historial?: Programa[] };
 type Seccion = 'Horario' | 'Notas' | 'TIU';
 const CLAVE = 'datos-v1';
+const CLAVE_MODO = 'modo';
 
 function guardados(): Datos | null {
   try {
@@ -38,9 +39,17 @@ export default function App() {
   const [aviso, setAviso] = useState<{ texto: string; entrar?: boolean } | null>(null);
   const [fuentes, errorFuentes] = useFonts([
     { fontFamily: F.texto, fontDefinitions: [{ path: PublicSans_400Regular, weight: 400, style: 'normal' }, { path: PublicSans_700Bold, weight: 700, style: 'normal' }] },
-    { fontFamily: F.titular, fontDefinitions: [{ path: SairaExtraCondensed_600SemiBold, weight: 400, style: 'normal' }] },
+    { fontFamily: F.titular, fontDefinitions: [{ path: require('./assets/fonts/Solano-Bold.otf'), weight: 400, style: 'normal' }] },
   ]);
   const sesion = useRef<Sesion | null>(null);
+  const [modo, setModo] = useState<ModoColor>(() => (Storage.getItemSync(CLAVE_MODO) === 'oscuro' ? 'oscuro' : 'claro'));
+  const otroModo = modo === 'claro' ? 'oscuro' : 'claro';
+  const e = comunes[modo], s = estilos[modo];
+
+  const cambiarModo = () => {
+    Storage.setItemSync(CLAVE_MODO, otroModo);
+    setModo(otroModo);
+  };
 
   const guardar = (d: Datos) => {
     Storage.setItemSync(CLAVE, JSON.stringify(d));
@@ -113,8 +122,8 @@ export default function App() {
 
   if (!fuentes && !errorFuentes) return null;
   return (
-    <SafeAreaProvider>
-      <StatusBar style="dark" />
+    <Modo.Provider value={modo}><SafeAreaProvider>
+      <StatusBar style={modo === 'claro' ? 'dark' : 'light'} />
       <SafeAreaView style={s.pantalla}>
         {acceso === 'visible' ? (
           <View style={s.todo}>
@@ -122,13 +131,8 @@ export default function App() {
             {panelAcceso}
           </View>
         ) : !datos ? (
-          <View style={s.entrada}>
-            <Text style={s.grande}>Tu UPC</Text>
-            <Text style={[e.texto, s.centro]}>Entra con tu cuenta de estudiante. La contraseña se escribe en la página de Microsoft y la app no la guarda.</Text>
-            {aviso && <Text style={[e.texto, s.centro, s.error]}>{aviso.texto}</Text>}
-            <Pressable style={e.boton} disabled={cargando} onPress={() => { setAviso(null); setAcceso('visible'); }} accessibilityRole="button">
-              <Text style={e.botonTexto}>{cargando ? 'Cargando tus datos…' : 'Iniciar sesión'}</Text>
-            </Pressable>
+          <View style={s.todo}>
+            <Bienvenida aviso={aviso?.texto} cargando={cargando} onEntrar={() => { setAviso(null); setAcceso('visible'); }} />
             {/* shortcut: en Android `incognito` borra las cookies de Microsoft al montarse; en iPhone habrá que borrarlas de otra forma. */}
             <View style={s.oculto}><WebView incognito source={{ html: '' }} /></View>
           </View>
@@ -139,6 +143,7 @@ export default function App() {
                 <Text style={e.titulo}>{seccion}</Text>
                 <Text style={e.suave}>{cargando || acceso ? 'Actualizando…' : `Actualizado ${cuando(datos.comprobado)}`}</Text>
               </View>
+              <Pressable onPress={cambiarModo} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Cambiar a modo ${otroModo}`}><Text style={e.suave}>{otroModo === 'oscuro' ? 'Oscuro' : 'Claro'}</Text></Pressable>
               <Pressable onPress={refrescar} hitSlop={12} accessibilityRole="button"><Text style={s.enlace}>Actualizar</Text></Pressable>
               <Pressable onPress={salir} hitSlop={12} accessibilityRole="button"><Text style={e.suave}>Salir</Text></Pressable>
             </View>}
@@ -167,24 +172,20 @@ export default function App() {
           </>
         )}
       </SafeAreaView>
-    </SafeAreaProvider>
+    </SafeAreaProvider></Modo.Provider>
   );
 }
 
-const s = StyleSheet.create({
+const estilos = enModos((C) => StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: C.fondo },
   todo: { flex: 1 },
-  entrada: { flex: 1, justifyContent: 'center', padding: 28, gap: 20 },
-  grande: { fontFamily: F.texto, fontSize: 34, fontWeight: '700', color: C.texto, textAlign: 'center' },
-  centro: { textAlign: 'center' },
-  error: { color: C.rojo },
   cancelar: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' },
   enlace: { fontFamily: F.texto, color: C.rojo, fontSize: 15, fontWeight: '600' },
   barra: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: C.tarjeta, gap: 20 },
-  aviso: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#FFF3D6' },
+  aviso: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: C.aviso },
   pestanas: { flexDirection: 'row', backgroundColor: C.tarjeta, borderTopWidth: 1, borderColor: C.linea },
   pestana: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
   pestanaTexto: { fontFamily: F.texto, fontSize: 15, color: C.suave },
   pestanaActiva: { color: C.rojo, fontWeight: '700' },
   oculto: { position: 'absolute', width: 1, height: 1, opacity: 0 },
-});
+}));

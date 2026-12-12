@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { C, e, F } from './estilo';
+import { enModos, F, useEstilos } from './estilo';
 import { aIso, deIso, fechaLarga, lunesDe, sumarDias, type Horario as Datos } from './miupc';
 
 export function Horario({ datos }: { datos?: Datos }) {
+  const { C, e, s } = useEstilos(estilos);
   const hoy = aIso(new Date());
   const [dia, setDia] = useState(hoy);
   if (!datos) return <Text style={[e.suave, s.vacio]}>Todavía no se pudo leer tu horario.</Text>;
@@ -53,16 +54,17 @@ export function Horario({ datos }: { datos?: Datos }) {
   );
 }
 
-const Flecha = ({ texto, etiqueta, onPress }: { texto: string; etiqueta: string; onPress: () => void }) => (
-  <Pressable onPress={onPress} style={s.flecha} accessibilityRole="button" accessibilityLabel={etiqueta}><Text style={s.flechaTexto}>{texto}</Text></Pressable>
-);
+function Flecha({ texto, etiqueta, onPress }: { texto: string; etiqueta: string; onPress: () => void }) {
+  const { s } = useEstilos(estilos);
+  return <Pressable onPress={onPress} style={s.flecha} accessibilityRole="button" accessibilityLabel={etiqueta}><Text style={s.flechaTexto}>{texto}</Text></Pressable>;
+}
 
-const s = StyleSheet.create({
+const estilos = enModos((C) => StyleSheet.create({
   todo: { flex: 1 },
   vacio: { padding: 24, textAlign: 'center' },
   semana: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.tarjeta, borderBottomWidth: 1, borderColor: C.linea, paddingVertical: 8 },
   dia: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 12 },
-  diaActivo: { backgroundColor: C.rojo },
+  diaActivo: { backgroundColor: C.boton },
   blanco: { color: '#FFFFFF' },
   hoy: { color: C.rojo },
   punto: { width: 5, height: 5, borderRadius: 3, marginTop: 3 },
@@ -72,4 +74,4 @@ const s = StyleSheet.create({
   enlace: { fontFamily: F.texto, color: C.rojo, fontSize: 15, fontWeight: '600' },
   clase: { flexDirection: 'row', gap: 12 },
   hora: { minWidth: 52 },
-});
+}));

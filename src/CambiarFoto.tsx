@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { C, e } from './estilo';
+import { enModos, useEstilos } from './estilo';
 import { firmaDeEdicion, PAGINA_REVISOR, revisar } from './revisor';
 
 // Lista oficial del trámite "Foto Pregrado y EPE" de UPC, más lo que pide el carné universitario.
@@ -27,10 +27,14 @@ const CONFIRMA = [
   'No llevas escote, polo deportivo, ropa de fiesta ni uniforme con logotipo',
 ];
 
+/** Silueta que se ve mientras no hay foto. */
+export const SIN_FOTO = { claro: require('../assets/sin-foto.jpg'), oscuro: require('../assets/sin-foto-oscuro.jpg') };
+
 type Props = { actual: string | null; onCambiar: (foto: string | null) => void; onCerrar: () => void };
 type Resultado = { foto: string; problemas: string[] };
 
 export function CambiarFoto({ actual, onCambiar, onCerrar }: Props) {
+  const { modo, C, e, s } = useEstilos(estilos);
   const revisor = useRef<WebView<object>>(null);
   const averiado = useRef(false);
   const [listo, setListo] = useState(false);
@@ -89,7 +93,7 @@ export function CambiarFoto({ actual, onCambiar, onCerrar }: Props) {
               <Text style={[e.titulo, s.todo]} accessibilityRole="header">Foto del TIU</Text>
               <Pressable onPress={onCerrar} hitSlop={12} accessibilityRole="button"><Text style={s.enlace}>Cerrar</Text></Pressable>
             </View>
-            <View style={s.marco}><Image source={elegida || actual ? { uri: resultado?.foto ?? elegida ?? actual! } : require('../assets/sin-foto.jpg')} style={elegida || actual ? s.foto : s.sinFoto} accessibilityLabel="Vista previa de la foto" /></View>
+            <View style={s.marco}><Image source={elegida || actual ? { uri: resultado?.foto ?? elegida ?? actual! } : SIN_FOTO[modo]} style={elegida || actual ? s.foto : s.sinFoto} accessibilityLabel="Vista previa de la foto" /></View>
             <View accessibilityLiveRegion="polite" style={s.bloque}>
               {revisando && <><ActivityIndicator color={C.rojo} /><Text style={[e.suave, s.centro]}>{listo ? 'Revisando tu foto…' : 'Preparando el revisor. La primera vez tarda más…'}</Text></>}
               {error && <Text style={[e.texto, s.mal]}>{error}</Text>}
@@ -126,7 +130,7 @@ export function CambiarFoto({ actual, onCambiar, onCerrar }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const estilos = enModos((C) => StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: C.fondo },
   contenido: { padding: 20, gap: 18 },
   cabecera: { alignItems: 'center' },
@@ -138,11 +142,11 @@ const s = StyleSheet.create({
   bloque: { gap: 6 },
   centro: { textAlign: 'center' },
   fuerte: { fontWeight: '700' },
-  bien: { color: '#0B7A3B', fontWeight: '700', textAlign: 'center' },
+  bien: { color: C.bien, fontWeight: '700', textAlign: 'center' },
   mal: { color: C.rojo, fontWeight: '700' },
   enlace: { color: C.rojo, fontWeight: '700', fontFamily: 'PublicSans', fontSize: 15 },
   acciones: { gap: 12 },
   opcion: { flex: 1, alignItems: 'center', paddingVertical: 14, borderRadius: 12, borderWidth: 1, borderColor: C.rojo },
   quitar: { alignSelf: 'center' },
   oculto: { position: 'absolute', width: 1, height: 1, opacity: 0 },
-});
+}));

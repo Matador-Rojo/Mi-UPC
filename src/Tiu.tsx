@@ -2,14 +2,18 @@ import Storage from 'expo-sqlite/kv-store';
 import LottieView from 'lottie-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CambiarFoto } from './CambiarFoto';
-import { C, e, F } from './estilo';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CambiarFoto, SIN_FOTO } from './CambiarFoto';
+import { enModos, F, useEstilos } from './estilo';
 import { estadoTiu, fechaLarga, horaExacta, HORAS_TIU, type Alumno } from './miupc';
+
+export const FONDO = { claro: require('../assets/fondo-tiu-claro.json'), oscuro: require('../assets/fondo-tiu-oscuro.json') };
 
 type Props = { alumno: Alumno; comprobado: number; actualizando: boolean; onActualizar: () => void; onVolver: () => void };
 
 /** Misma disposición y fondo que la TIU oficial, siempre con los datos que envía UPC: lo único que pone el alumno es la foto. */
 export function Tiu({ alumno, comprobado, actualizando, onActualizar, onVolver }: Props) {
+  const { modo, e, s } = useEstilos(estilos);
   const claveFoto = `foto:${alumno.codUsuario}`;
   const [foto, setFoto] = useState(() => Storage.getItemSync(claveFoto));
   const [cambiando, setCambiando] = useState(false);
@@ -20,28 +24,17 @@ export function Tiu({ alumno, comprobado, actualizando, onActualizar, onVolver }
     setCambiando(false);
   };
   const [ahora, setAhora] = useState(() => new Date());
+  const { bottom } = useSafeAreaInsets();
 
-  const volver = useRef(onVolver);
-  volver.current = onVolver;
   useEffect(() => {
     const reloj = setInterval(() => setAhora(new Date()), 250);
-    const atras = BackHandler.addEventListener('hardwareBackPress', () => {
-      volver.current();
-      return true;
-    });
-    return () => {
-      clearInterval(reloj);
-      atras.remove();
-    };
+    return () => clearInterval(reloj);
   }, []);
 
   const estado = estadoTiu(alumno.estado, comprobado, ahora.getTime());
   return (
     <View style={s.todo}>
-      <View style={s.barra}>
-        <Pressable onPress={onVolver} style={s.volver} accessibilityRole="button" accessibilityLabel="Volver"><View style={s.flecha} /></Pressable>
-        <Text style={s.titulo} accessibilityRole="header">TIU VIRTUAL</Text>
-      </View>
+      <Barra titulo="TIU VIRTUAL" onVolver={onVolver} />
       {estado !== 'vigente' ? (
         <View style={s.aviso}>
           <Text style={[e.titulo, s.centro]}>{estado === 'inactivo' ? 'TIU no disponible' : 'Hay que comprobar tu matrícula'}</Text>
@@ -57,13 +50,14 @@ export function Tiu({ alumno, comprobado, actualizando, onActualizar, onVolver }
       ) : (
         <View style={s.todo}>
           <Fondo />
+          <View style={[s.franja, { height: bottom, bottom: -bottom }]} pointerEvents="none" />
           <ScrollView contentContainerStyle={s.contenido}>
             <View style={s.reloj}><Text style={s.hora}>{horaExacta(ahora)}</Text></View>
             <Text style={s.fecha}>{fechaLarga(ahora)}</Text>
             <View style={s.centroFoto}>
               <View style={s.aire} />
               <Pressable onPress={() => setCambiando(true)} style={s.marcoFoto} accessibilityRole="button" accessibilityLabel={foto ? 'Tu foto. Toca para cambiarla' : 'Sin foto. Toca para poner la tuya'}>
-                <Image source={foto ? { uri: foto } : require('../assets/sin-foto.jpg')} style={foto ? s.foto : s.sinFoto} />
+                <Image source={foto ? { uri: foto } : SIN_FOTO[modo]} style={foto ? s.foto : s.sinFoto} />
               </Pressable>
               <View style={s.aireAbajo} />
             </View>
@@ -87,8 +81,29 @@ export function Tiu({ alumno, comprobado, actualizando, onActualizar, onVolver }
   );
 }
 
+/** Encabezado con flecha. El botón atrás del teléfono hace lo mismo que la flecha. */
+export function Barra({ titulo, onVolver }: { titulo: string; onVolver: () => void }) {
+  const { s } = useEstilos(estilos);
+  const volver = useRef(onVolver);
+  volver.current = onVolver;
+  useEffect(() => {
+    const atras = BackHandler.addEventListener('hardwareBackPress', () => {
+      volver.current();
+      return true;
+    });
+    return () => atras.remove();
+  }, []);
+  return (
+    <View style={s.barra}>
+      <Pressable onPress={onVolver} style={s.volver} accessibilityRole="button" accessibilityLabel="Volver"><View style={s.flecha} /></Pressable>
+      <Text style={s.titulo} accessibilityRole="header">{titulo}</Text>
+    </View>
+  );
+}
+
 /** La app oficial estira el fondo hasta llenar la pantalla; LottieView no tiene ese modo, por eso se escala a mano. */
 function Fondo() {
+  const { modo, s } = useEstilos(estilos);
   const [t, setT] = useState({ width: 0, height: 0 });
   const alto = (t.width * 702) / 440;
   return (
@@ -98,7 +113,7 @@ function Fondo() {
     >
       {alto > 0 && (
         <LottieView
-          source={require('../assets/fondo-tiu.json')} autoPlay loop
+          key={modo} source={FONDO[modo]} autoPlay loop
           style={{ width: t.width, height: alto, transform: [{ scaleY: t.height / alto }] }}
         />
       )}
@@ -107,18 +122,21 @@ function Fondo() {
 }
 
 // Medidas tomadas de una captura de la TIU oficial. El alto de línea fijo evita que cada teléfono reparta distinto el espacio.
-const s = StyleSheet.create({
+const estilos = enModos((C) => StyleSheet.create({
   todo: { flex: 1, backgroundColor: C.fondo },
-  barra: { flexDirection: 'row', alignItems: 'center', height: 61, borderBottomWidth: 1, borderColor: '#CCD9EC' },
+  barra: { flexDirection: 'row', alignItems: 'center', height: 61, borderBottomWidth: 1, borderColor: C.lineaTiu },
   volver: { width: 72, height: 60, alignItems: 'center', justifyContent: 'center' },
   flecha: { width: 11, height: 11, borderLeftWidth: 3, borderBottomWidth: 3, borderColor: C.rojo, transform: [{ rotate: '45deg' }], marginLeft: 4 },
-  titulo: { fontFamily: F.titular, fontSize: 19.8, lineHeight: 24, color: '#000000' },
+  // Solano queda más alta en Android que en la vista web: paddingTop y lineHeight la bajan hasta la altura de la oficial.
+  titulo: { fontFamily: F.titular, fontSize: 19.8, lineHeight: 24, paddingTop: 3.5, color: C.fuerte },
   aviso: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 },
   centro: { textAlign: 'center' },
   fondo: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  // Continúa el color con que termina el fondo detrás de la barra de gestos o botones del teléfono.
+  franja: { position: 'absolute', left: 0, right: 0, backgroundColor: C.franja },
   contenido: { flexGrow: 1 },
   reloj: { alignSelf: 'center', backgroundColor: C.lila, borderRadius: 8, paddingHorizontal: 22, paddingVertical: 8, marginTop: 20 },
-  hora: { fontFamily: F.texto, fontSize: 36, color: '#000000' },
+  hora: { fontFamily: F.texto, fontSize: 36, color: C.fuerte },
   fecha: { fontFamily: F.texto, fontSize: 16, color: C.suave, textAlign: 'center', marginTop: 8 },
   centroFoto: { flexGrow: 1, paddingTop: 15, paddingBottom: 35, alignItems: 'center' },
   // Más espacio debajo que encima de la foto, como en la oficial.
@@ -128,8 +146,8 @@ const s = StyleSheet.create({
   marcoFoto: { width: 254, height: 254, borderRadius: 127, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   foto: { width: 212, height: 254 },
   sinFoto: { width: 289, height: 254 },
-  tarjeta: { backgroundColor: '#FFFFFF', borderRadius: 12, marginHorizontal: 20, marginBottom: 40, paddingHorizontal: 16, paddingVertical: 20, alignItems: 'center' },
-  nombre: { fontFamily: F.titular, fontSize: 40.5, lineHeight: 44, color: C.rojo, textAlign: 'center', marginBottom: 9.7 },
+  tarjeta: { backgroundColor: C.tarjeta, borderRadius: 12, marginHorizontal: 20, marginBottom: 40, paddingHorizontal: 16, paddingVertical: 20, alignItems: 'center' },
+  nombre: { fontFamily: F.titular, fontSize: 39.7, lineHeight: 52.4, color: C.rojo, textAlign: 'center', marginBottom: 1.3 },
   etiqueta: { fontFamily: F.texto, fontSize: 13.6, lineHeight: 17, color: C.suave },
   valor: { fontFamily: F.texto, fontWeight: '700', fontSize: 16, lineHeight: 19, color: C.suave, marginTop: 6.3, marginBottom: 9.9 },
   carrera: { textAlign: 'center', marginTop: 8.8, marginBottom: 7.3 },
@@ -139,4 +157,4 @@ const s = StyleSheet.create({
   bolita: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#DE3434' },
   brillo: { width: 2.5, height: 2.5, borderRadius: 1.25, marginTop: 2, marginLeft: 3.5, backgroundColor: '#FFB3A8' },
   aguja: { position: 'absolute', top: 7, width: 1.5, height: 7.5, backgroundColor: '#85766F' },
-});
+}));
