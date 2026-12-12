@@ -1,0 +1,93 @@
+// Ejecutar con: npm test. Todos los datos son inventados.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import test from 'node:test';
+import * as m from './miupc.ts';
+
+const jwt = (c: object) => `x.${Buffer.from(JSON.stringify(c)).toString('base64url')}.x`;
+const identidad = {
+  nonce: 'n', aud: '96437ad2-7878-4bf1-9418-3ddad181b672', tid: '0e0cb060-09ad-49f5-a005-68b9b49aa1f6',
+  exp: Date.now() / 1000 + 600, preferred_username: 'u20991a234@upc.edu.pe', name: 'Niña Peña',
+};
+const perfil = {
+  codUsuario: 'u20991a234', codAlumno: '20991A234', idBanner: 'N00000001', nombresImag: 'ANA LUZ MARIA', apePatImag: 'PRUEBA',
+  desPrograma: 'CARRERA', desCampus: 'San Miguel', desCiclo: 'Cuarto ciclo', desEstadoAlumno: 'Activo', documenIdentida: '00000000',
+};
+
+test('PKCE coincide con el ejemplo del RFC 7636', () => {
+  const reto = createHash('sha256').update('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk').digest('base64');
+  assert.equal(m.base64Url(reto), 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+});
+
+test('el acceso silencioso no pide nada al usuario', () => {
+  const o = { reto: 'r', estado: 'e', nonce: 'n', codigo: 'U20991A234' };
+  assert.equal(new URL(m.urlAcceso({ ...o, silencioso: true })).searchParams.get('prompt'), 'none');
+  assert.equal(new URL(m.urlAcceso({ ...o, silencioso: false })).searchParams.get('prompt'), null);
+});
+
+test('el retorno exige el mismo estado y distingue sesión vencida de fallo', () => {
+  assert.deepEqual(m.leerRetorno(`${m.REDIRECCION}#code=abc&state=e`, 'e'), { code: 'abc' });
+  assert.deepEqual(m.leerRetorno(`${m.REDIRECCION}#code=abc&state=otro`, 'e'), { error: 'fallo' });
+  assert.deepEqual(m.leerRetorno(`${m.REDIRECCION}#error=login_required&state=e`, 'e'), { error: 'interaccion' });
+  assert.deepEqual(m.leerRetorno(`${m.REDIRECCION}#error=server_error&state=e`, 'e'), { error: 'fallo' });
+});
+
+test('la identidad solo acepta a un estudiante UPC de este inicio de sesión', () => {
+  assert.equal(m.leerIdentidad(jwt(identidad), 'n'), 'U20991A234');
+  for (const cambio of [{ nonce: 'z' }, { aud: 'z' }, { tid: 'z' }, { exp: 1 }, { preferred_username: 'u20991a234@otra.pe' }]) {
+    assert.throws(() => m.leerIdentidad(jwt({ ...identidad, ...cambio }), 'n'), m.ErrorSesion);
+  }
+  assert.throws(() => m.leerIdentidad('basura', 'n'), m.ErrorSesion);
+});
+
+test('el alumno guarda solo lo necesario', () => {
+  const a = m.aAlumno(perfil);
+  assert.equal(a.nombre, 'ANA LUZ PRUEBA');
+  assert.ok(!JSON.stringify(a).includes('00000000'));
+  assert.throws(() => m.aAlumno({ ...perfil, idBanner: '' }), m.ErrorUpc);
+});
+
+test('el horario sale ordenado, con feriados y rangos semanales', () => {
+  const c = (x: object) => ({ titulo: 'Curso', horaInicio: '10:00', horaFin: '11:59', fechaInicio: '2026-12-10', fechaFin: '2026-12-10', ...x });
+  const h = m.aHorario([{
+    listaGeneral: [
+      { detalleHorario: [c({ horaInicio: '19:00' }), c({ horaInicio: '07:00' })] },
+      { detalleHorario: [c({ fechaInicio: '2026-12-01T00:00:00', fechaFin: '2026-12-15T00:00:00' })] },
+    ],
+    feriados: { '08/12/2026': { descripcion: 'Inmaculada Concepción' } },
+  }]);
+  assert.deepEqual(h.clases.map((x) => `${x.fecha} ${x.inicio}`), [
+    '2026-12-01 10:00', '2026-12-08 10:00', '2026-12-10 07:00', '2026-12-10 19:00', '2026-12-15 10:00',
+  ]);
+  assert.equal(h.feriados['2026-12-08'], 'Inmaculada Concepción');
+  assert.throws(() => m.aHorario({}), m.ErrorUpc);
+});
+
+test('una nota ausente no es cero', () => {
+  const [p] = m.aHistorial([{
+    descripcion_programa: 'Carrera', promedio_global_acumulado: 15.5,
+    periodo_academico: [
+      { periodo: '202610', cursos: [{ codigo_curso: 'A', nombre_curso: 'Uno', total_creditos: 4, nota_final: '18.00' }], ponderado_actual: 18 },
+      { periodo: '202620', cursos: [{ codigo_curso: 'B', nombre_curso: 'Dos', total_creditos: 4, nota_final: null }], ponderado_actual: null },
+    ],
+  }]);
+  assert.deepEqual(p.periodos.map((x) => x.periodo), ['202620', '202610']);
+  assert.equal(m.nota(p.periodos[0].cursos[0].nota), 'Sin publicar');
+  assert.equal(m.nota(p.periodos[1].cursos[0].nota), '18');
+  assert.equal(m.nota('0.00'), '0');
+});
+
+test('el TIU exige alumno activo y comprobación reciente', () => {
+  const ahora = Date.now(), hora = 3_600_000;
+  assert.equal(m.estadoTiu('Activo', ahora - hora, ahora), 'vigente');
+  assert.equal(m.estadoTiu('Activo', ahora - 24 * hora, ahora), 'vencida');
+  assert.equal(m.estadoTiu('Activo', ahora + hora, ahora), 'vencida');
+  assert.equal(m.estadoTiu('Retirado', ahora, ahora), 'inactivo');
+});
+
+test('fechas', () => {
+  assert.equal(m.lunesDe('2026-12-13'), '2026-12-07');
+  assert.equal(m.lunesDe('2026-12-07'), '2026-12-07');
+  assert.equal(m.sumarDias('2026-12-31', 1), '2027-01-01');
+  assert.equal(m.fechaLarga(m.deIso('2026-12-12')), 'Sábado, 12 Dic. 2026');
+});

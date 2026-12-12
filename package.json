@@ -1,12 +1,22 @@
 {
-  "name": "app",
+  "name": "tu-upc",
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@expo-google-fonts/bebas-neue": "^0.4.1",
+    "@expo-google-fonts/public-sans": "^0.4.2",
+    "@expo-google-fonts/saira-extra-condensed": "^0.4.2",
     "expo": "~58.1.3",
+    "expo-crypto": "~58.0.9",
+    "expo-font": "~58.0.12",
+    "expo-image-picker": "~58.0.10",
+    "expo-sqlite": "~58.0.19",
     "expo-status-bar": "~58.0.6",
+    "lottie-react-native": "~7.5.0",
     "react": "19.3.0",
-    "react-native": "0.88.2"
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-webview": "14.0.1"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
@@ -16,7 +26,8 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "test": "node --test src/miupc.test.ts src/revisor.test.ts"
   },
   "private": true
 }
