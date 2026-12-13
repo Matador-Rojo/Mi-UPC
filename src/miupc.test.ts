@@ -25,6 +25,12 @@ test('el acceso silencioso no pide nada al usuario', () => {
   assert.equal(new URL(m.urlAcceso({ ...o, silencioso: false })).searchParams.get('prompt'), null);
 });
 
+test('después de cerrar sesión recuerda el correo pero exige la contraseña', () => {
+  const p = new URL(m.urlAcceso({ reto: 'r', estado: 'e', nonce: 'n', codigo: 'U20991A234', silencioso: false, pedirClave: true })).searchParams;
+  assert.equal(p.get('prompt'), 'login');
+  assert.equal(p.get('login_hint'), 'u20991a234@upc.edu.pe');
+});
+
 test('el retorno exige el mismo estado y distingue sesión vencida de fallo', () => {
   assert.deepEqual(m.leerRetorno(`${m.REDIRECCION}#code=abc&state=e`, 'e'), { code: 'abc' });
   assert.deepEqual(m.leerRetorno(`${m.REDIRECCION}#code=abc&state=otro`, 'e'), { error: 'fallo' });
@@ -77,10 +83,29 @@ test('una nota ausente no es cero', () => {
   assert.equal(m.nota('0.00'), '0');
 });
 
+test('un corte breve no se ve como error, y un 401 pide renovar sin confundirse con falta de internet', async (t) => {
+  const acceso = { token: 't', vence: Date.now() + 600_000, codigo: 'U20991A234' };
+  const portal = () => new Response('apiKey:"clave-inventada"');
+  const datos = () => Response.json({ flag: true, data: [perfil] });
+  const corte = () => { throw new TypeError('Network request failed'); };
+  let guion: (() => Response)[] = [];
+  t.mock.method(globalThis, 'fetch', async () => guion.shift()!());
+
+  guion = [corte, portal, () => new Response('', { status: 503 }), datos];
+  assert.equal((await m.leerPerfil(acceso)).codAlumno, perfil.codAlumno);
+  guion = [corte, corte];
+  await assert.rejects(m.leerPerfil(acceso), m.ErrorUpc);
+  guion = [() => new Response('', { status: 401 })];
+  await assert.rejects(m.leerPerfil(acceso), m.ErrorSesion);
+  guion = [portal, datos]; // Tras un 401 vuelve a leer la clave del portal.
+  assert.equal((await m.leerPerfil(acceso)).codAlumno, perfil.codAlumno);
+  assert.equal(guion.length, 0);
+});
+
 test('el TIU exige alumno activo y comprobación reciente', () => {
   const ahora = Date.now(), hora = 3_600_000;
-  assert.equal(m.estadoTiu('Activo', ahora - hora, ahora), 'vigente');
-  assert.equal(m.estadoTiu('Activo', ahora - 24 * hora, ahora), 'vencida');
+  assert.equal(m.estadoTiu('Activo', ahora - 47 * hora, ahora), 'vigente');
+  assert.equal(m.estadoTiu('Activo', ahora - 48 * hora, ahora), 'vencida');
   assert.equal(m.estadoTiu('Activo', ahora + hora, ahora), 'vencida');
   assert.equal(m.estadoTiu('Retirado', ahora, ahora), 'inactivo');
 });

@@ -1,0 +1,76 @@
+import Storage from 'expo-sqlite/kv-store';
+import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { SIN_FOTO } from './CambiarFoto';
+import { enModos, F, useEstilos } from './estilo';
+import { type Alumno } from './miupc';
+
+export type Pagina = { titulo: string; url: string };
+const AYUDA: { texto: string; pagina: Pagina }[] = [
+  { texto: 'Explora UPC: consultas', pagina: { titulo: 'EXPLORA UPC', url: 'https://explora.upc.edu.pe/' } },
+  { texto: 'Cambiar mi contraseña', pagina: { titulo: 'CAMBIAR CLAVE', url: 'https://passwordreset.microsoftonline.com/' } },
+];
+
+type Props = { alumno: Alumno; onModo: () => void; onPagina: (p: Pagina) => void; onSalir: () => void };
+
+export function Perfil({ alumno, onModo, onPagina, onSalir }: Props) {
+  const { modo, C, e, s } = useEstilos(estilos);
+  const foto = Storage.getItemSync(`foto:${alumno.codUsuario}`);
+  const datos = [
+    ['Código de alumno', alumno.codAlumno],
+    ['Correo', `${alumno.codUsuario.toLowerCase()}@upc.edu.pe`],
+    ['Campus', alumno.campus],
+  ];
+  return (
+    <ScrollView contentContainerStyle={e.contenido}>
+      <View style={s.persona}>
+        <Image source={foto ? { uri: foto } : SIN_FOTO[modo]} style={s.foto} accessibilityIgnoresInvertColors />
+        <View style={s.todo}>
+          <Text style={s.nombre}>{alumno.nombre}</Text>
+          <Text style={e.suave}>{alumno.carrera}</Text>
+        </View>
+      </View>
+
+      <View style={[e.tarjeta, s.lista]}>
+        {datos.map(([etiqueta, valor], i) => (
+          <View key={etiqueta} style={[s.dato, i > 0 && s.linea]}>
+            <Text style={e.suave}>{etiqueta}</Text>
+            <Text style={e.titulo} selectable>{valor}</Text>
+          </View>
+        ))}
+      </View>
+
+      <Text style={s.grupo} accessibilityRole="header">Ayuda</Text>
+      <View style={[e.tarjeta, s.lista]}>
+        {AYUDA.map(({ texto, pagina }, i) => (
+          <Pressable key={texto} onPress={() => onPagina(pagina)} style={[e.fila, s.opcion, i > 0 && s.linea]} accessibilityRole="button">
+            <Text style={e.texto}>{texto}</Text>
+            <View style={s.flecha} />
+          </Pressable>
+        ))}
+      </View>
+
+      <Text style={s.grupo} accessibilityRole="header">Ajustes</Text>
+      <View style={[e.tarjeta, s.lista]}>
+        <View style={[e.fila, s.opcion]}>
+          <Text style={e.texto}>Modo oscuro</Text>
+          <Switch value={modo === 'oscuro'} onValueChange={onModo} trackColor={{ false: C.linea, true: C.boton }} thumbColor="#FFFFFF" accessibilityLabel="Modo oscuro" />
+        </View>
+        <Pressable onPress={onSalir} style={[e.fila, s.opcion, s.linea]} accessibilityRole="button"><Text style={s.salir}>Cerrar sesión</Text></Pressable>
+      </View>
+    </ScrollView>
+  );
+}
+
+const estilos = enModos((C) => StyleSheet.create({
+  todo: { flex: 1 },
+  persona: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 20 },
+  foto: { width: 76, height: 76, borderRadius: 38, resizeMode: 'cover' },
+  nombre: { fontFamily: F.editorial, fontSize: 19, lineHeight: 25, fontWeight: '700', color: C.texto, marginBottom: 2 },
+  lista: { paddingVertical: 4 },
+  dato: { paddingVertical: 12, gap: 2 },
+  linea: { borderTopWidth: 1, borderColor: C.atmLinea },
+  grupo: { fontFamily: F.editorial, fontSize: 15, fontWeight: '700', color: C.texto, marginTop: 8, marginBottom: 10 },
+  opcion: { minHeight: 52 },
+  flecha: { width: 8, height: 8, borderTopWidth: 2, borderRightWidth: 2, borderColor: C.suave, transform: [{ rotate: '45deg' }], marginRight: 4 },
+  salir: { fontFamily: F.editorial, fontSize: 15, fontWeight: '600', color: C.rojo },
+}));

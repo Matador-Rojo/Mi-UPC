@@ -48,8 +48,8 @@ export function Notas({ programas }: { programas?: Programa[] }) {
 const estilos = enModos((C) => StyleSheet.create({
   todo: { flex: 1 },
   vacio: { padding: 24, textAlign: 'center' },
-  promedio: { fontFamily: F.texto, fontSize: 40, fontWeight: '700', color: C.texto },
+  promedio: { fontFamily: F.editorial, fontSize: 40, fontWeight: '700', color: C.texto },
   periodo: { minHeight: 44 },
-  signo: { fontFamily: F.texto, fontSize: 24, color: C.suave },
-  curso: { borderTopWidth: 1, borderColor: C.linea, paddingTop: 10, marginTop: 10 },
+  signo: { fontFamily: F.editorial, fontSize: 24, color: C.suave },
+  curso: { borderTopWidth: 1, borderColor: C.atmLinea, paddingTop: 10, marginTop: 10 },
 }));

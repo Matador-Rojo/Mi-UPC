@@ -6,14 +6,17 @@ import { base64Url, canjearCodigo, ErrorSesion, leerRetorno, REDIRECCION, urlAcc
 type Props = {
   /** Silencioso: renueva con la sesión de Microsoft ya abierta, sin mostrar nada. */
   silencioso: boolean;
+  /** Exige la contraseña aunque Microsoft todavía recuerde la sesión. */
+  pedirClave?: boolean;
   codigo?: string;
   onListo: (s: Sesion) => void;
   onError: (motivo: 'sesion' | 'red', mensaje: string) => void;
 };
 
 /** La contraseña se escribe en la página de Microsoft; la app solo lee la dirección de retorno. */
-export function Acceso({ silencioso, codigo, onListo, onError }: Props) {
+export function Acceso({ silencioso, pedirClave, codigo, onListo, onError }: Props) {
   const [url, setUrl] = useState<string>();
+  const [intento, setIntento] = useState(0);
   const terminado = useRef(false);
   const pkce = useRef({ verificador: '', estado: '', nonce: '' });
 
@@ -30,7 +33,7 @@ export function Acceso({ silencioso, codigo, onListo, onError }: Props) {
       const reto = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verificador, { encoding: Crypto.CryptoEncoding.BASE64 });
       if (!vivo) return;
       pkce.current = { verificador, estado: Crypto.randomUUID(), nonce: Crypto.randomUUID() };
-      setUrl(urlAcceso({ reto: base64Url(reto), estado: pkce.current.estado, nonce: pkce.current.nonce, silencioso, codigo }));
+      setUrl(urlAcceso({ reto: base64Url(reto), estado: pkce.current.estado, nonce: pkce.current.nonce, silencioso, pedirClave, codigo }));
     })().catch(() => fallar('red', 'No se pudo preparar el inicio de sesión.'));
     const reloj = silencioso ? setTimeout(() => fallar('red', 'No hay conexión con Microsoft.'), 30_000) : undefined;
     return () => {
@@ -54,14 +57,22 @@ export function Acceso({ silencioso, codigo, onListo, onError }: Props) {
     return false;
   };
 
+  const sinRed = () => {
+    if (terminado.current) return;
+    // Al volver a la app la red puede tardar un momento: se prueba una vez más antes de avisar.
+    if (silencioso && !intento) setTimeout(() => setIntento(1), 2_000);
+    else fallar('red', 'No hay conexión con Microsoft.');
+  };
+
   if (!url) return null;
   return (
     <WebView
+      key={intento}
       source={{ uri: url }}
       onShouldStartLoadWithRequest={(r) => revisar(r.url)}
       // Android no siempre avisa de las redirecciones en el evento anterior.
       onLoadStart={(e) => revisar(e.nativeEvent.url)}
-      onError={() => fallar('red', 'No hay conexión con Microsoft.')}
+      onError={sinRed}
       startInLoadingState={!silencioso}
     />
   );

@@ -1,27 +1,56 @@
+import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
+import { Figtree_500Medium } from '@expo-google-fonts/figtree/500Medium';
+import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
+import { Figtree_700Bold } from '@expo-google-fonts/figtree/700Bold';
+import { Figtree_800ExtraBold } from '@expo-google-fonts/figtree/800ExtraBold';
+import { IBMPlexMono_500Medium } from '@expo-google-fonts/ibm-plex-mono/500Medium';
+import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono/600SemiBold';
+import { Outfit_400Regular } from '@expo-google-fonts/outfit/400Regular';
+import { Outfit_500Medium } from '@expo-google-fonts/outfit/500Medium';
+import { Outfit_600SemiBold } from '@expo-google-fonts/outfit/600SemiBold';
+import { Outfit_700Bold } from '@expo-google-fonts/outfit/700Bold';
+import { PlusJakartaSans_300Light } from '@expo-google-fonts/plus-jakarta-sans/300Light';
+import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
+import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
+import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
 import { PublicSans_400Regular } from '@expo-google-fonts/public-sans/400Regular';
+import { PublicSans_500Medium } from '@expo-google-fonts/public-sans/500Medium';
+import { PublicSans_600SemiBold } from '@expo-google-fonts/public-sans/600SemiBold';
 import { PublicSans_700Bold } from '@expo-google-fonts/public-sans/700Bold';
 import { useFonts } from 'expo-font';
 import Storage from 'expo-sqlite/kv-store';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
 import { Acceso } from './src/Acceso';
-import { Bienvenida } from './src/Bienvenida';
+import { avisar, Avisos } from './src/Avisos';
+import { Bienvenida, FondoAtmosferico, PaginaWeb } from './src/Bienvenida';
+import { type CursoAula } from './src/blackboard';
+import { Curso } from './src/Curso';
+import { Cursos } from './src/Cursos';
 import { comunes, enModos, F, Modo, type ModoColor } from './src/estilo';
 import { Horario } from './src/Horario';
+import { borrarCursos } from './src/Lectura';
+import { ALTO_MENU, Menu, type Seccion } from './src/Menu';
 import {
   aAlumno, cuando, ErrorSesion, estadoTiu, leerHistorial, leerHorario, leerPerfil,
   type Acceso as Sesion, type Alumno, type Horario as DatosHorario, type Programa,
 } from './src/miupc';
 import { Notas } from './src/Notas';
+import { Perfil, type Pagina } from './src/Perfil';
 import { Tiu } from './src/Tiu';
 
 type Datos = { alumno: Alumno; comprobado: number; horario?: DatosHorario; historial?: Programa[] };
-type Seccion = 'Horario' | 'Notas' | 'TIU';
 const CLAVE = 'datos-v1';
 const CLAVE_MODO = 'modo';
+/** Código de la última cuenta que cerró sesión; existe solo hasta que vuelve a entrar. */
+const CLAVE_CUENTA = 'cuenta';
+
+const primerNombre = (nombre: string) => {
+  const n = nombre.split(' ')[0];
+  return n[0] + n.slice(1).toLowerCase();
+};
 
 function guardados(): Datos | null {
   try {
@@ -34,11 +63,56 @@ function guardados(): Datos | null {
 export default function App() {
   const [datos, setDatos] = useState(guardados);
   const [acceso, setAcceso] = useState<'silencioso' | 'visible' | null>(datos ? 'silencioso' : null);
-  const [seccion, setSeccion] = useState<Seccion>('Horario');
+  const [seccion, setSeccion] = useState<Seccion>('Inicio');
+  /** Lo que se abre a pantalla completa, sin encabezado ni menú. */
+  const [encima, setEncima] = useState<'TIU' | Pagina | { curso: CursoAula } | null>(null);
   const [cargando, setCargando] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; entrar?: boolean } | null>(null);
   const [fuentes, errorFuentes] = useFonts([
-    { fontFamily: F.texto, fontDefinitions: [{ path: PublicSans_400Regular, weight: 400, style: 'normal' }, { path: PublicSans_700Bold, weight: 700, style: 'normal' }] },
+    {
+      fontFamily: F.texto,
+      fontDefinitions: [
+        { path: PublicSans_400Regular, weight: 400, style: 'normal' },
+        { path: PublicSans_500Medium, weight: 500, style: 'normal' },
+        { path: PublicSans_600SemiBold, weight: 600, style: 'normal' },
+        { path: PublicSans_700Bold, weight: 700, style: 'normal' },
+      ],
+    },
+    {
+      fontFamily: F.editorial,
+      fontDefinitions: [
+        { path: PlusJakartaSans_300Light, weight: 300, style: 'normal' },
+        { path: PlusJakartaSans_400Regular, weight: 400, style: 'normal' },
+        { path: PlusJakartaSans_600SemiBold, weight: 600, style: 'normal' },
+        { path: PlusJakartaSans_700Bold, weight: 700, style: 'normal' },
+      ],
+    },
+    {
+      fontFamily: F.poster,
+      fontDefinitions: [
+        { path: Outfit_400Regular, weight: 400, style: 'normal' },
+        { path: Outfit_500Medium, weight: 500, style: 'normal' },
+        { path: Outfit_600SemiBold, weight: 600, style: 'normal' },
+        { path: Outfit_700Bold, weight: 700, style: 'normal' },
+      ],
+    },
+    {
+      fontFamily: F.nordico,
+      fontDefinitions: [
+        { path: Figtree_400Regular, weight: 400, style: 'normal' },
+        { path: Figtree_500Medium, weight: 500, style: 'normal' },
+        { path: Figtree_600SemiBold, weight: 600, style: 'normal' },
+        { path: Figtree_700Bold, weight: 700, style: 'normal' },
+        { path: Figtree_800ExtraBold, weight: 800, style: 'normal' },
+      ],
+    },
+    {
+      fontFamily: F.mono,
+      fontDefinitions: [
+        { path: IBMPlexMono_500Medium, weight: 500, style: 'normal' },
+        { path: IBMPlexMono_600SemiBold, weight: 600, style: 'normal' },
+      ],
+    },
     { fontFamily: F.titular, fontDefinitions: [{ path: require('./assets/fonts/Solano-Bold.otf'), weight: 400, style: 'normal' }] },
   ]);
   const sesion = useRef<Sesion | null>(null);
@@ -90,7 +164,7 @@ export default function App() {
     else setAcceso('silencioso');
   }
 
-  // Al volver a la app, actualiza si los datos tienen más de 15 minutos.
+  // Al volver a la app o entrar al TIU, actualiza si los datos tienen más de 15 minutos.
   const alVolver = useRef(() => {});
   alVolver.current = () => {
     if (datos && Date.now() - datos.comprobado > 15 * 60_000) refrescar();
@@ -100,22 +174,49 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
-  const salir = () => Alert.alert('¿Cerrar sesión?', 'Se borrarán tus datos de este teléfono.', [
+  // Si el usuario presiona atrás en Android mientras inicia sesión en Microsoft, vuelve a la bienvenida en vez de salir.
+  useEffect(() => {
+    if (acceso !== 'visible') return;
+    const atras = BackHandler.addEventListener('hardwareBackPress', () => {
+      setAcceso(null);
+      return true;
+    });
+    return () => atras.remove();
+  }, [acceso]);
+
+  // El botón atrás vuelve primero a Inicio. El TIU y las páginas tienen su propio botón atrás, que va antes que este.
+  useEffect(() => {
+    if (!datos || seccion === 'Inicio') return;
+    const atras = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSeccion('Inicio');
+      return true;
+    });
+    return () => atras.remove();
+  }, [!datos, seccion]);
+
+  const salir = () => avisar('¿Cerrar sesión?', 'Se borrarán tus datos de este teléfono. Tu correo quedará guardado para volver a entrar.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Cerrar sesión', style: 'destructive', onPress: () => {
       sesion.current = null;
       Storage.removeItemSync(CLAVE);
-      if (datos) Storage.removeItemSync(`foto:${datos.alumno.codUsuario}`);
+      if (datos) {
+        Storage.removeItemSync(`foto:${datos.alumno.codUsuario}`);
+        borrarCursos(datos.alumno.codUsuario);
+        Storage.setItemSync(CLAVE_CUENTA, datos.alumno.codUsuario);
+      }
       setAcceso(null);
       setAviso(null);
+      setSeccion('Inicio');
       setDatos(null);
     } },
   ]);
 
+  // Las cookies de Microsoft se conservan al cerrar sesión (guardan el "no volver a preguntar"); por eso se exige la contraseña.
+  const cuenta = datos ? null : Storage.getItemSync(CLAVE_CUENTA);
   const panelAcceso = acceso && (
     <Acceso
-      key={acceso} silencioso={acceso === 'silencioso'} codigo={datos?.alumno.codUsuario}
-      onListo={(s) => { sesion.current = s; setAcceso(null); actualizar(s, true); }}
+      key={acceso} silencioso={acceso === 'silencioso'} pedirClave={!!cuenta} codigo={datos?.alumno.codUsuario ?? cuenta ?? undefined}
+      onListo={(s) => { Storage.removeItemSync(CLAVE_CUENTA); sesion.current = s; setAcceso(null); actualizar(s, true); }}
       onError={(motivo, mensaje) => { setAcceso(null); setAviso({ texto: mensaje, entrar: motivo === 'sesion' }); }}
     />
   );
@@ -131,47 +232,47 @@ export default function App() {
             {panelAcceso}
           </View>
         ) : !datos ? (
-          <View style={s.todo}>
-            <Bienvenida aviso={aviso?.texto} cargando={cargando} onEntrar={() => { setAviso(null); setAcceso('visible'); }} />
-            {/* shortcut: en Android `incognito` borra las cookies de Microsoft al montarse; en iPhone habrá que borrarlas de otra forma. */}
-            <View style={s.oculto}><WebView incognito source={{ html: '' }} /></View>
-          </View>
+          <Bienvenida aviso={aviso?.texto} cargando={cargando} onEntrar={() => { setAviso(null); setAcceso('visible'); }} />
         ) : (
-          <>
-            {seccion !== 'TIU' && <View style={[e.fila, s.barra]}>
+          <View style={s.todo}>
+            {!encima && <FondoAtmosferico />}
+            {!encima && <View style={[e.fila, s.barra]}>
               <View style={s.todo}>
-                <Text style={e.titulo}>{seccion}</Text>
-                <Text style={e.suave}>{cargando || acceso ? 'Actualizando…' : `Actualizado ${cuando(datos.comprobado)}`}</Text>
+                <Text style={s.titulo} numberOfLines={1} accessibilityRole="header">{seccion === 'Inicio' ? `Hola, ${primerNombre(datos.alumno.nombre)}` : seccion}</Text>
+                <Text style={e.suave}>{seccion === 'Cursos' ? 'Tu aula virtual de Blackboard' : cargando || acceso ? 'Actualizando…' : `Actualizado ${cuando(datos.comprobado)}`}</Text>
               </View>
-              <Pressable onPress={cambiarModo} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Cambiar a modo ${otroModo}`}><Text style={e.suave}>{otroModo === 'oscuro' ? 'Oscuro' : 'Claro'}</Text></Pressable>
-              <Pressable onPress={refrescar} hitSlop={12} accessibilityRole="button"><Text style={s.enlace}>Actualizar</Text></Pressable>
-              <Pressable onPress={salir} hitSlop={12} accessibilityRole="button"><Text style={e.suave}>Salir</Text></Pressable>
+              {/* Cursos tiene su propia hora y su propio botón: viene de otro servidor. */}
+              {seccion !== 'Cursos' && <Pressable onPress={refrescar} hitSlop={12} accessibilityRole="button"><Text style={s.enlace}>Actualizar</Text></Pressable>}
             </View>}
             {/* Sin internet el TIU se muestra limpio mientras siga vigente. */}
-            {aviso && (seccion !== 'TIU' || estadoTiu(datos.alumno.estado, datos.comprobado) !== 'vigente') && (
+            {aviso && (encima !== 'TIU' || estadoTiu(datos.alumno.estado, datos.comprobado) !== 'vigente') && (
               <View style={[e.fila, s.aviso]}>
                 <Text style={[e.texto, s.todo]}>{aviso.texto}</Text>
                 {aviso.entrar && <Pressable onPress={() => setAcceso('visible')} hitSlop={12} accessibilityRole="button"><Text style={s.enlace}>Entrar</Text></Pressable>}
               </View>
             )}
-            <View style={s.todo}>
-              {seccion === 'Horario' && <Horario datos={datos.horario} />}
-              {seccion === 'Notas' && <Notas key={datos.historial ? 1 : 0} programas={datos.historial} />}
-              {seccion === 'TIU' && (
-                <Tiu alumno={datos.alumno} comprobado={datos.comprobado} actualizando={cargando || !!acceso} onActualizar={refrescar} onVolver={() => setSeccion('Horario')} />
-              )}
-            </View>
-            {seccion !== 'TIU' && <View style={s.pestanas} accessibilityRole="tablist">
-              {(['Horario', 'Notas', 'TIU'] as const).map((x) => (
-                <Pressable key={x} onPress={() => setSeccion(x)} style={s.pestana} accessibilityRole="tab" accessibilityState={{ selected: x === seccion }}>
-                  <Text style={[s.pestanaTexto, x === seccion && s.pestanaActiva]}>{x}</Text>
-                </Pressable>
-              ))}
-            </View>}
+            {encima === 'TIU' ? (
+              <Tiu alumno={datos.alumno} comprobado={datos.comprobado} actualizando={cargando || !!acceso} onActualizar={refrescar} onVolver={() => setEncima(null)} />
+            ) : encima && 'curso' in encima ? (
+              <Curso alumno={datos.alumno} curso={encima.curso} onVolver={() => setEncima(null)} />
+            ) : encima ? (
+              <PaginaWeb {...encima} onVolver={() => setEncima(null)} />
+            ) : (
+              <>
+                <View style={[s.todo, s.seccion]}>
+                  {seccion === 'Inicio' && <Horario datos={datos.horario} />}
+                  {seccion === 'Cursos' && <Cursos alumno={datos.alumno} onCurso={(curso) => setEncima({ curso })} />}
+                  {seccion === 'Académico' && <Notas key={datos.historial ? 1 : 0} programas={datos.historial} />}
+                  {seccion === 'Perfil' && <Perfil alumno={datos.alumno} onModo={cambiarModo} onPagina={setEncima} onSalir={salir} />}
+                </View>
+                <Menu seccion={seccion} onSeccion={setSeccion} onTiu={() => { setEncima('TIU'); alVolver.current(); }} />
+              </>
+            )}
             <View style={s.oculto} pointerEvents="none">{panelAcceso}</View>
-          </>
+          </View>
         )}
       </SafeAreaView>
+      <Avisos />
     </SafeAreaProvider></Modo.Provider>
   );
 }
@@ -180,12 +281,10 @@ const estilos = enModos((C) => StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: C.fondo },
   todo: { flex: 1 },
   cancelar: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' },
-  enlace: { fontFamily: F.texto, color: C.rojo, fontSize: 15, fontWeight: '600' },
-  barra: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: C.tarjeta, gap: 20 },
+  enlace: { fontFamily: F.editorial, color: C.rojo, fontSize: 15, fontWeight: '600' },
+  barra: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, gap: 20 },
+  titulo: { fontFamily: F.editorial, fontSize: 24, lineHeight: 31, fontWeight: '700', letterSpacing: -0.4, color: C.texto },
   aviso: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: C.aviso },
-  pestanas: { flexDirection: 'row', backgroundColor: C.tarjeta, borderTopWidth: 1, borderColor: C.linea },
-  pestana: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
-  pestanaTexto: { fontFamily: F.texto, fontSize: 15, color: C.suave },
-  pestanaActiva: { color: C.rojo, fontWeight: '700' },
+  seccion: { marginBottom: ALTO_MENU },
   oculto: { position: 'absolute', width: 1, height: 1, opacity: 0 },
 }));

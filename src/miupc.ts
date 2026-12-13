@@ -45,12 +45,13 @@ const numero = (v: unknown): number | null => {
 
 export const base64Url = (b64: string) => b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-export function urlAcceso(o: { reto: string; estado: string; nonce: string; silencioso: boolean; codigo?: string }) {
+export function urlAcceso(o: { reto: string; estado: string; nonce: string; silencioso: boolean; pedirClave?: boolean; codigo?: string }) {
   const p = new URLSearchParams({
     client_id: CLIENTE, redirect_uri: REDIRECCION, response_type: 'code', response_mode: 'fragment',
     scope: 'openid profile User.Read', code_challenge: o.reto, code_challenge_method: 'S256', state: o.estado, nonce: o.nonce,
   });
   if (o.silencioso) p.set('prompt', 'none');
+  else if (o.pedirClave) p.set('prompt', 'login');
   if (o.codigo) p.set('login_hint', `${o.codigo.toLowerCase()}@upc.edu.pe`);
   return `${AUTORIDAD}/oauth2/v2.0/authorize?${p}`;
 }
@@ -78,16 +79,18 @@ export function leerIdentidad(idToken: string, nonce: string, ahora = Date.now()
   return m[1].toUpperCase();
 }
 
-async function pedir(url: string, opciones: RequestInit = {}): Promise<Response> {
+/** Una lectura se repite una vez: al volver a la app la red tarda un momento, y UPC a veces falla solo un instante. */
+async function pedir(url: string, opciones: RequestInit = {}, repetir = !opciones.method): Promise<Response> {
   const control = new AbortController();
   const reloj = setTimeout(() => control.abort(), 20_000);
-  try {
-    return await fetch(url, { ...opciones, signal: control.signal });
-  } catch {
-    throw new ErrorUpc('No hay conexión con UPC.');
-  } finally {
-    clearTimeout(reloj);
+  const r = await fetch(url, { ...opciones, signal: control.signal }).catch(() => null);
+  clearTimeout(reloj);
+  if (repetir && !control.signal.aborted && (!r || r.status >= 500)) {
+    await new Promise((listo) => setTimeout(listo, 1_500));
+    return pedir(url, opciones, false);
   }
+  if (!r) throw new ErrorUpc('No hay conexión con UPC.');
+  return r;
 }
 async function json(r: Response): Promise<Fila> {
   const v = await r.json().catch(() => null);
@@ -129,7 +132,10 @@ async function leer(acceso: Acceso, ruta: string, params: Record<string, string>
   const r = await pedir(`${API}${ruta}?${new URLSearchParams(params)}`, {
     headers: { authorization: acceso.token, 'api-lambda-key': await claveDelPortal(), origin: PORTAL, referer: `${PORTAL}/` },
   });
-  if (r.status === 401 || r.status === 403) throw new ErrorSesion('Mi UPC pidió renovar la sesión.');
+  if (r.status === 401 || r.status === 403) {
+    claveWeb = null; // También puede ser que el portal haya cambiado su clave: se vuelve a leer.
+    throw new ErrorSesion('Mi UPC pidió renovar la sesión.');
+  }
   if (!r.ok) throw new ErrorUpc(`Mi UPC no responde (${r.status}).`);
   const b = await json(r);
   if (b.flag !== true) throw new ErrorUpc('Mi UPC no pudo entregar estos datos.');
@@ -242,8 +248,8 @@ export function nota(v: string | null) {
   return v === null ? 'Sin publicar' : n === null ? v : String(n);
 }
 
-export const HORAS_TIU = 24;
-/** Igual que la app oficial: exige alumno activo y, sin conexión, una comprobación de menos de 24 horas. */
+export const HORAS_TIU = 48;
+/** Exige alumno activo y una comprobación reciente. El plazo lo eligió el autor; en la app oficial lo define el servidor de UPC. */
 export function estadoTiu(estado: string, comprobado: number, ahora = Date.now()): 'vigente' | 'vencida' | 'inactivo' {
   if (estado.toLowerCase() !== 'activo') return 'inactivo';
   const edad = ahora - comprobado;

@@ -1,6 +1,6 @@
 # Licencias de terceros
 
-`src/miupc.ts` adapta código de [campus-cli](https://github.com/alejooroncoy/campus-cli).
+`src/miupc.ts` y `src/blackboard.ts` adaptan código de [campus-cli](https://github.com/alejooroncoy/campus-cli).
 
 ISC License
 
@@ -18,10 +18,12 @@ LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
 OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
-Public Sans se usa con la licencia SIL Open Font License 1.1.
+Public Sans, Plus Jakarta Sans, Outfit, Figtree e IBM Plex Mono se usan con la licencia SIL Open Font License 1.1.
 
 `assets/fonts/Solano-Bold.otf` (Solano Gothic MVB Std Bold Caps) se usa en el encabezado y el nombre del TIU, y en los títulos de la bienvenida y de activar cuenta. El autor del prototipo confirmó que su licencia permite usar esta tipografía en el prototipo privado.
 
 `assets/fondo-tiu.json` (animación de la TIU) y `assets/sin-foto.jpg` (silueta sin foto) vienen de la app Mi UPC y pertenecen a UPC. `assets/fondo-tiu-claro.json` y `assets/fondo-tiu-oscuro.json` son ese mismo paisaje redibujado en vector. `assets/sin-foto-oscuro.jpg` es la misma silueta con otros colores. `assets/logo-upc.png` es el logo oficial de la UPC, tomado del archivo en vector de su Portal del Estudiante (estudiante.upc.edu.pe), y también le pertenece. Hay que quitarlas o pedir permiso antes de compartir la app.
 
 El revisor de la foto descarga MediaPipe Tasks Vision y sus modelos, de Google, con licencia Apache 2.0.
+
+El visor de PDF de los cursos descarga PDF.js (`pdfjs-dist`), de Mozilla, con licencia Apache 2.0.
