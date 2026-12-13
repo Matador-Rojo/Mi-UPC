@@ -46,6 +46,10 @@ const CLAVE = 'datos-v1';
 const CLAVE_MODO = 'modo';
 /** Código de la última cuenta que cerró sesión; existe solo hasta que vuelve a entrar. */
 const CLAVE_CUENTA = 'cuenta';
+/** Hora en que se abrió Microsoft; existe solo mientras no termina. */
+const CLAVE_ENTRANDO = 'entrando';
+/** Con poca memoria, el teléfono cierra la app mientras buscas tu código en otra. Al volver se sigue en Microsoft. */
+const seguirEntrando = () => Date.now() - Number(Storage.getItemSync(CLAVE_ENTRANDO) ?? 0) < 15 * 60_000;
 
 const primerNombre = (nombre: string) => {
   const n = nombre.split(' ')[0];
@@ -62,7 +66,7 @@ function guardados(): Datos | null {
 
 export default function App() {
   const [datos, setDatos] = useState(guardados);
-  const [acceso, setAcceso] = useState<'silencioso' | 'visible' | null>(datos ? 'silencioso' : null);
+  const [acceso, setAcceso] = useState<'silencioso' | 'visible' | null>(() => (seguirEntrando() ? 'visible' : datos ? 'silencioso' : null));
   const [seccion, setSeccion] = useState<Seccion>('Inicio');
   /** Lo que se abre a pantalla completa, sin encabezado ni menú. */
   const [encima, setEncima] = useState<'TIU' | Pagina | { curso: CursoAula } | null>(null);
@@ -174,6 +178,14 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
+  const entrar = () => {
+    Storage.setItemSync(CLAVE_ENTRANDO, String(Date.now()));
+    setAcceso('visible');
+  };
+  useEffect(() => {
+    if (acceso !== 'visible') Storage.removeItemSync(CLAVE_ENTRANDO);
+  }, [acceso]);
+
   // Si el usuario presiona atrás en Android mientras inicia sesión en Microsoft, vuelve a la bienvenida en vez de salir.
   useEffect(() => {
     if (acceso !== 'visible') return;
@@ -232,7 +244,7 @@ export default function App() {
             {panelAcceso}
           </View>
         ) : !datos ? (
-          <Bienvenida aviso={aviso?.texto} cargando={cargando} onEntrar={() => { setAviso(null); setAcceso('visible'); }} />
+          <Bienvenida aviso={aviso?.texto} cargando={cargando} onEntrar={() => { setAviso(null); entrar(); }} />
         ) : (
           <View style={s.todo}>
             {!encima && <FondoAtmosferico />}
@@ -248,7 +260,7 @@ export default function App() {
             {aviso && (encima !== 'TIU' || estadoTiu(datos.alumno.estado, datos.comprobado) !== 'vigente') && (
               <View style={[e.fila, s.aviso]}>
                 <Text style={[e.texto, s.todo]}>{aviso.texto}</Text>
-                {aviso.entrar && <Pressable onPress={() => setAcceso('visible')} hitSlop={12} accessibilityRole="button"><Text style={s.enlace}>Entrar</Text></Pressable>}
+                {aviso.entrar && <Pressable onPress={entrar} hitSlop={12} accessibilityRole="button"><Text style={s.enlace}>Entrar</Text></Pressable>}
               </View>
             )}
             {encima === 'TIU' ? (

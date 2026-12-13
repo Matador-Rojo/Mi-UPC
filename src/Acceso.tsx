@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
-import { WebView } from 'react-native-webview';
 import { base64Url, canjearCodigo, ErrorSesion, leerRetorno, REDIRECCION, urlAcceso, type Acceso as Sesion } from './miupc';
+import { Web } from './Web';
 
 type Props = {
   /** Silencioso: renueva con la sesión de Microsoft ya abierta, sin mostrar nada. */
@@ -66,7 +66,7 @@ export function Acceso({ silencioso, pedirClave, codigo, onListo, onError }: Pro
 
   if (!url) return null;
   return (
-    <WebView
+    <Web
       key={intento}
       source={{ uri: url }}
       onShouldStartLoadWithRequest={(r) => revisar(r.url)}

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { type WebView } from 'react-native-webview';
 import { AULA, ENTRAR_AULA, esArchivoDelAula, esDelAula, esMiAula, PAGINA_LIGERA, type RespuestaAula } from './blackboard';
 import { type Alumno } from './miupc';
 import { type Archivo } from './visor';
+import { Web } from './Web';
 
 type Props = {
   alumno: Alumno;
@@ -85,7 +86,7 @@ export function Aula({ alumno, guion, onDatos, onError, onAbrir }: Props) {
 
   return (
     <View style={visible ? StyleSheet.absoluteFill : s.oculto} pointerEvents={visible ? 'auto' : 'none'}>
-      <WebView
+      <Web
         ref={web}
         source={{ uri: entrando ? ENTRAR_AULA : PAGINA_LIGERA }} // Sin `incognito`: en Android borraría las cookies de toda la app.
         setSupportMultipleWindows={false}
@@ -99,6 +100,12 @@ export function Aula({ alumno, guion, onDatos, onError, onAbrir }: Props) {
         }}
         onMessage={(e) => recibir(e.nativeEvent.url, e.nativeEvent.data)}
         onError={sinRed}
+        onReinicio={() => {
+          if (!terminado.current) return;
+          // Ya estaba a la vista: se dibuja otra vez.
+          terminado.current = false;
+          setVisible(false);
+        }}
       />
     </View>
   );

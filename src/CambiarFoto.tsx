@@ -2,9 +2,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
+import { type WebView } from 'react-native-webview';
 import { enModos, useEstilos } from './estilo';
 import { firmaDeEdicion, PAGINA_REVISOR, revisar } from './revisor';
+import { Web } from './Web';
 
 // Lista oficial del trámite "Foto Pregrado y EPE" de UPC, más lo que pide el carné universitario.
 const OBLIGATORIO = [
@@ -122,7 +123,7 @@ export function CambiarFoto({ actual, onCambiar, onCerrar }: Props) {
             {actual && <Pressable onPress={() => onCambiar(null)} hitSlop={12} style={s.quitar} accessibilityRole="button"><Text style={e.suave}>Quitar mi foto</Text></Pressable>}
           </ScrollView>
           <View style={s.oculto} pointerEvents="none">
-            <WebView key={intento} ref={revisor} source={{ html: PAGINA_REVISOR }} onMessage={(ev) => recibir(ev.nativeEvent.data)} onError={fallar} />
+            <Web key={intento} ref={revisor} source={{ html: PAGINA_REVISOR }} onMessage={(ev) => recibir(ev.nativeEvent.data)} onError={fallar} onReinicio={() => setListo(false)} />
           </View>
         </SafeAreaView>
       </SafeAreaProvider>

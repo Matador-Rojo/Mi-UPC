@@ -3,10 +3,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
 import { avisar } from './Avisos';
 import { enModos, ESTILO_INICIAL, F, useEstilos, type EstiloVisual } from './estilo';
 import { Barra } from './Tiu';
+import { Web } from './Web';
 
 // Página de Microsoft a la que lleva la UPC para cambiar la contraseña. Se abre dentro de la app en un WebView; la app no lee lo que escribe el alumno.
 const RECUPERAR = 'https://passwordreset.microsoftonline.com/';
@@ -614,7 +614,7 @@ export function PaginaWeb({ titulo, url, onVolver }: { titulo: string; url: stri
           </Pressable>
         </View>
       ) : (
-        <WebView
+        <Web
           key={intento}
           source={{ uri: url }} // Sin `incognito`: en Android borraría también las cookies del inicio de sesión.
           setSupportMultipleWindows={false} // Si no, los enlaces que piden otra ventana abren el navegador.
