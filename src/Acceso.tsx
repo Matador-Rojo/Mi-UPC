@@ -1,5 +1,5 @@
 import * as Crypto from 'expo-crypto';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { base64Url, canjearCodigo, ErrorSesion, leerRetorno, REDIRECCION, urlAcceso, type Acceso as Sesion } from './miupc';
 import { Web } from './Web';
 
@@ -18,13 +18,18 @@ export function Acceso({ silencioso, pedirClave, codigo, onListo, onError }: Pro
   const [url, setUrl] = useState<string>();
   const [intento, setIntento] = useState(0);
   const terminado = useRef(false);
-  const pkce = useRef({ verificador: '', estado: '', nonce: '' });
+	const pkce = useRef({ verificador: '', estado: '', nonce: '' });
+	const onErrorRef = useRef(onError);
+	
+	useEffect(() => {
+		onErrorRef.current = onError;
+	});
 
-  const fallar = (motivo: 'sesion' | 'red', mensaje: string) => {
-    if (terminado.current) return;
-    terminado.current = true;
-    onError(motivo, mensaje);
-  };
+	const fallar = useCallback((motivo: 'sesion' | 'red', mensaje: string) => {
+		if (terminado.current) return;
+		terminado.current = true;
+		onErrorRef.current(motivo, mensaje);
+	}, []);
 
   useEffect(() => {
     let vivo = true;
@@ -40,7 +45,7 @@ export function Acceso({ silencioso, pedirClave, codigo, onListo, onError }: Pro
       vivo = false;
       clearTimeout(reloj);
     };
-  }, []);
+  }, [codigo, fallar, pedirClave, silencioso]);
 
   /** Devuelve true si la página puede seguir cargando. */
   const revisar = (destino: string) => {

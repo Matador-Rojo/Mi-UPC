@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { enModos, F, useEstilos } from './estilo';
@@ -28,10 +28,10 @@ export function Menu({ seccion, onSeccion, onTiu }: { seccion: Seccion; onSeccio
   const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const x = (OPCIONES.findIndex((o) => o.nombre === seccion) + 0.5) * (width / OPCIONES.length) - ANCHO_PILDORA / 2;
-  const pildora = useRef(new Animated.Value(x)).current;
+  const [pildora] = useState(() => new Animated.Value(x));
   useEffect(() => {
     Animated.spring(pildora, { toValue: x, useNativeDriver: true, speed: 16, bounciness: 7 }).start();
-  }, [x]);
+  }, [pildora, x]);
 
   return (
     <View style={[s.menu, { bottom: -bottom, height: ALTO_CURVA + ALTO_MENU + bottom }]} pointerEvents="box-none">

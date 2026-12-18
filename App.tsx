@@ -58,6 +58,9 @@ const CLAVE_ACT_REVISADO = 'actualizacion:revisado';
 const CLAVE_ACT_OMITIDA = 'actualizacion:omitida';
 /** Con poca memoria, el teléfono cierra la app mientras buscas tu código en otra. Al volver se sigue en Microsoft. */
 const seguirEntrando = () => Date.now() - Number(Storage.getItemSync(CLAVE_ENTRANDO) ?? 0) < 15 * 60_000;
+const revisionPendiente = () =>
+	Date.now() - Number(Storage.getItemSync(CLAVE_ACT_REVISADO) ?? 0) >=
+	HORAS_ENTRE_REVISIONES * 3_600_000;
 
 const primerNombre = (nombre: string) => {
   const n = nombre.split(' ')[0];
@@ -82,7 +85,7 @@ export default function App() {
   const [aviso, setAviso] = useState<{ texto: string; entrar?: boolean } | null>(null);
   const [versionApp, setVersionApp] = useState(appJson.expo.version);
   const [nuevaVersion, setNuevaVersion] = useState<Actualizacion | null>(null);
-  const [buscandoAct, setBuscandoAct] = useState(false);
+  const [buscandoAct, setBuscandoAct] = useState(revisionPendiente);
   const [progresoAct, setProgresoAct] = useState<number | null>(null);
   const [actOmitida, setActOmitida] = useState(() => Storage.getItemSync(CLAVE_ACT_OMITIDA));
   const [fuentes, errorFuentes] = useFonts([
@@ -196,40 +199,52 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
-  // Limpia APK anteriores de la caché y revisa en silencio si hay una versión nueva en GitHub Releases.
+  const comprobar = async () => {
+	const actual = await versionActual();
+	return { actual, encontrada: await consultarActualizacion(actual) };
+  };
+
+  const aplicarResultado = (actual: { version: string }, encontrada: Actualizacion | null) => {
+	setVersionApp(actual.version);
+	Storage.setItemSync(CLAVE_ACT_REVISADO, String(Date.now()));
+	setNuevaVersion(encontrada);
+  };
+	
   const buscarActualizacion = async (manual: boolean) => {
-    if (buscandoAct || progresoAct !== null) return;
-    setBuscandoAct(true);
-    try {
-      const actual = await versionActual();
-      setVersionApp(actual.version);
-      const encontrada = await consultarActualizacion(actual);
-      Storage.setItemSync(CLAVE_ACT_REVISADO, String(Date.now()));
-      setNuevaVersion(encontrada);
-      if (manual) {
-        if (encontrada) {
-          Storage.removeItemSync(CLAVE_ACT_OMITIDA);
-          setActOmitida(null);
-        } else {
-          avisar('Mi UPC está al día', `Ya tienes la versión más reciente (${actual.version}).`, [{ text: 'Aceptar' }]);
-        }
-      }
-    } catch (err) {
-      if (manual) {
-        avisar('No se pudo revisar', (err as Error).message || 'Revisa tu conexión a internet e inténtalo de nuevo.', [{ text: 'Aceptar' }]);
-      }
-    } finally {
-      setBuscandoAct(false);
-    }
+	if (buscandoAct || progresoAct !== null) return;
+	setBuscandoAct(true);
+	try {
+		const { actual, encontrada } = await comprobar();
+		aplicarResultado(actual, encontrada);
+		if (encontrada) {
+			Storage.removeItemSync(CLAVE_ACT_OMITIDA);
+			setActOmitida(null);
+		} else {
+			avisar('Mi UPC está al día', `Ya tienes la versión más reciente (${actual.version}).`, [
+				{ text: 'Aceptar' },
+			]);
+		}
+	} catch (err) {
+		avisar(
+			'No se pudo revisar',
+			(err as Error).message || 'Revisa tu conexión a internet e inténtalo de nuevo.',
+			[{ text: 'Aceptar' }],
+		);
+	} finally {
+		setBuscandoAct(false);
+	}
   };
 
   useEffect(() => {
-    void limpiarCacheApk();
-    void versionActual().then((v) => setVersionApp(v.version));
-    const ultima = Number(Storage.getItemSync(CLAVE_ACT_REVISADO) ?? 0);
-    if (Date.now() - ultima >= HORAS_ENTRE_REVISIONES * 3_600_000) {
-      void buscarActualizacion(false);
-    }
+	void limpiarCacheApk();
+	if (!revisionPendiente()) {
+		void versionActual().then((v) => setVersionApp(v.version));
+		return;
+	}
+	comprobar()
+		.then(({ actual, encontrada }) => aplicarResultado(actual, encontrada))
+		.catch(() => {})
+		.finally(() => setBuscandoAct(false));
   }, []);
 
   const instalarActualizacion = async () => {
@@ -299,7 +314,7 @@ export default function App() {
       return true;
     });
     return () => atras.remove();
-  }, [!datos, seccion]);
+  }, [datos, seccion]);
 
   const salir = () => avisar('¿Cerrar sesión?', 'Se borrarán de este teléfono tus datos, notas y cursos. Tu correo y la foto de tu TIU quedarán guardados para cuando vuelvas.', [
     { text: 'Cancelar', style: 'cancel' },

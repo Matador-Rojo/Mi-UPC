@@ -33,7 +33,7 @@ export function Web({ onReinicio, ...props }: Props) {
     // Reabrirla en segundo plano gastaría la memoria que el teléfono acaba de pedir.
     const sub = AppState.addEventListener('change', (estado) => estado === 'active' && volver());
     return () => sub.remove();
-  }, [caida]);
+  }, [caida, onReinicio]);
 
   return caida ? null : <WebView {...props} onRenderProcessGone={alCaer} onContentProcessDidTerminate={alCaer} />;
 }

@@ -1,6 +1,5 @@
 import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 import appJson from '../app.json';
-import { type VersionLocal } from './actualizador';
 
 type ModuloNativo = {
   versionInstalada(): Promise<{ version: string; versionCode: number }>;

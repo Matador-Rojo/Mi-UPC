@@ -38,7 +38,7 @@ export function Aula({ alumno, guion, onDatos, onError, onAbrir }: Props) {
       ? setTimeout(() => setVisible(true), 8_000)
       : setTimeout(() => terminar(() => onError('Blackboard tardó demasiado en responder.')), 30_000);
     return () => clearTimeout(reloj);
-  }, [entrando, visible]);
+  }, [entrando, onError, visible]);
 
   /** Devuelve true si la página puede seguir cargando. */
   const revisar = (url: string) => {
