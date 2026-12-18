@@ -6,12 +6,12 @@ on:
     branches:
       - master
     paths-ignore:
-      - "**.md"
+      - '**.md'
   pull_request:
     branches:
       - master
     paths-ignore:
-      - "**.md"
+      - '**.md'
 
 permissions:
   contents: write
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    name: "Build"
+    name: 'Build'
     runs-on: ubuntu-latest
 
     steps:
@@ -53,14 +53,14 @@ jobs:
       - name: Prebuild
         run: npx expo prebuild --platform android --no-install
 
-      - name: Build debug APK
+      - name: Build release APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleRelease --no-daemon
 
       - name: Rename APK
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk \
+          cp android/app/build/outputs/apk/release/app-release.apk \
              dist/muapp-nightly-${GITHUB_SHA::7}.apk
 
       - name: Upload artifact
