@@ -1,0 +1,84 @@
+# Arma y firma el APK cuando se sube una etiqueta de versión (v1.0.2) y deja el release en borrador.
+# La llave vive en el entorno "release": GitHub no la entrega hasta que el dueño aprueba esa versión.
+name: Versión
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: version-${{ github.ref }}
+
+jobs:
+  apk:
+    name: APK firmado
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: La etiqueta coincide con app.json
+        run: |
+          version=$(node -p "require('./app.json').expo.version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::La etiqueta es $GITHUB_REF_NAME, pero app.json dice $version."
+            exit 1
+          fi
+          echo "APK=MiUPC-$version.apk" >> "$GITHUB_ENV"
+
+      - name: Instalar y probar
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm test
+
+      - name: Preparar Android
+        run: |
+          [ -d "$ANDROID_HOME/cmake/4.1.2" ] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'cmake;4.1.2'
+          npx expo prebuild --platform android --no-install
+
+      - name: Armar y firmar
+        env:
+          LLAVE: ${{ secrets.MIUPC_LLAVE_BASE64 }}
+          ORG_GRADLE_PROJECT_MIUPC_STORE_FILE: ${{ runner.temp }}/miupc.jks
+          ORG_GRADLE_PROJECT_MIUPC_STORE_PASSWORD: ${{ secrets.MIUPC_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_MIUPC_KEY_ALIAS: miupc
+          ORG_GRADLE_PROJECT_MIUPC_KEY_PASSWORD: ${{ secrets.MIUPC_KEY_PASSWORD }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/miupc.jks"' EXIT
+          printf '%s' "$LLAVE" | base64 --decode > "$RUNNER_TEMP/miupc.jks"
+          cd android
+          ./gradlew assembleRelease --no-daemon --console=plain
+
+      # Con otra llave, los teléfonos que ya tienen la app rechazarían la actualización.
+      - name: Comprobar la firma
+        run: |
+          mkdir dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/$APK"
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs "dist/$APK" | tee firma.txt
+          grep -q 036265f364d09f95852133f9cafe75aed11d08017c77844a7b9bba75aa293d59 firma.txt
+          cd dist
+          sha256sum "$APK" | tee "$APK.sha256" > SHA256SUMS
+
+      - name: Crear el release en borrador
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "Mi UPC ${GITHUB_REF_NAME#v}" --generate-notes
