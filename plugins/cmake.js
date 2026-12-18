@@ -10,17 +10,25 @@ const { withDangerousMod } = require('expo/config-plugins');
 const VERSION = '4.1.2';
 
 module.exports = (config) =>
-  withDangerousMod(config, [
-    'android',
-    (c) => {
-      const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
-      if (!sdk) throw new Error('plugins/cmake.js: falta ANDROID_HOME.');
-      const cmake = path.join(sdk, 'cmake', VERSION);
-      if (!fs.existsSync(cmake)) throw new Error(`plugins/cmake.js: falta ${cmake} (sdkmanager 'cmake/${VERSION}').`);
-      const archivo = path.join(c.modRequest.platformProjectRoot, 'local.properties');
-      const antes = fs.existsSync(archivo) ? fs.readFileSync(archivo, 'utf8').replace(/^cmake\.dir=.*\n?/m, '') : '';
-      // local.properties es formato Java: las barras invertidas y los dos puntos van escapados.
-      fs.writeFileSync(archivo, antes + `cmake.dir=${cmake.replace(/\\/g, '\\\\').replace(/:/g, '\\:')}\n`);
-      return c;
-    },
-  ]);
+	withDangerousMod(config, [
+		'android',
+		(c) => {
+			const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
+			if (!sdk) throw new Error('plugins/cmake.js: falta ANDROID_HOME.');
+			const cmake = path.join(sdk, 'cmake', VERSION);
+			if (!fs.existsSync(cmake))
+				throw new Error(
+					`plugins/cmake.js: falta ${cmake} (sdkmanager 'cmake/${VERSION}').`
+				);
+			const archivo = path.join(c.modRequest.platformProjectRoot, 'local.properties');
+			const antes = fs.existsSync(archivo)
+				? fs.readFileSync(archivo, 'utf8').replace(/^cmake\.dir=.*\n?/m, '')
+				: '';
+			// local.properties es formato Java: las barras invertidas y los dos puntos van escapados.
+			fs.writeFileSync(
+				archivo,
+				antes + `cmake.dir=${cmake.replace(/\\/g, '\\\\').replace(/:/g, '\\:')}\n`
+			);
+			return c;
+		},
+	]);

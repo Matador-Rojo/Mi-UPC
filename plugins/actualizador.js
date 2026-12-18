@@ -3,7 +3,11 @@
 // y un módulo nativo en Kotlin que descarga el APK, comprueba su SHA-256 y abre el instalador de Android.
 const fs = require('fs');
 const path = require('path');
-const { withAndroidManifest, withDangerousMod, withMainApplication } = require('expo/config-plugins');
+const {
+	withAndroidManifest,
+	withDangerousMod,
+	withMainApplication,
+} = require('expo/config-plugins');
 
 const PERMISO_INSTALAR = 'android.permission.REQUEST_INSTALL_PACKAGES';
 const AUTORIDAD_SUFIJO = '.actualizador.fileprovider';
@@ -286,73 +290,86 @@ class ActualizadorPackage : ReactPackage {
 `;
 
 module.exports = (config) => {
-  const paquete = config.android?.package;
-  if (!paquete) throw new Error('plugins/actualizador.js: falta android.package en app.json.');
+	const paquete = config.android?.package;
+	if (!paquete) throw new Error('plugins/actualizador.js: falta android.package en app.json.');
 
-  config = withAndroidManifest(config, (c) => {
-    const manifest = c.modResults.manifest;
-    manifest['uses-permission'] = manifest['uses-permission'] || [];
-    const yaPermiso = manifest['uses-permission'].some(
-      (p) => p.$?.['android:name'] === PERMISO_INSTALAR,
-    );
-    if (!yaPermiso) {
-      manifest['uses-permission'].push({ $: { 'android:name': PERMISO_INSTALAR } });
-    }
+	config = withAndroidManifest(config, (c) => {
+		const manifest = c.modResults.manifest;
+		manifest['uses-permission'] = manifest['uses-permission'] || [];
+		const yaPermiso = manifest['uses-permission'].some(
+			(p) => p.$?.['android:name'] === PERMISO_INSTALAR
+		);
+		if (!yaPermiso) {
+			manifest['uses-permission'].push({ $: { 'android:name': PERMISO_INSTALAR } });
+		}
 
-    const app = manifest.application?.[0];
-    if (!app) throw new Error('plugins/actualizador.js: no se encontró <application> en AndroidManifest.xml.');
-    app.provider = app.provider || [];
-    const autoridad = `\${applicationId}${AUTORIDAD_SUFIJO}`;
-    const yaProvider = app.provider.some((p) => p.$?.['android:authorities'] === autoridad);
-    if (!yaProvider) {
-      app.provider.push({
-        $: {
-          'android:name': 'androidx.core.content.FileProvider',
-          'android:authorities': autoridad,
-          'android:exported': 'false',
-          'android:grantUriPermissions': 'true',
-        },
-        'meta-data': [
-          {
-            $: {
-              'android:name': 'android.support.FILE_PROVIDER_PATHS',
-              'android:resource': RECURSO_RUTAS,
-            },
-          },
-        ],
-      });
-    }
-    return c;
-  });
+		const app = manifest.application?.[0];
+		if (!app)
+			throw new Error(
+				'plugins/actualizador.js: no se encontró <application> en AndroidManifest.xml.'
+			);
+		app.provider = app.provider || [];
+		const autoridad = `\${applicationId}${AUTORIDAD_SUFIJO}`;
+		const yaProvider = app.provider.some((p) => p.$?.['android:authorities'] === autoridad);
+		if (!yaProvider) {
+			app.provider.push({
+				$: {
+					'android:name': 'androidx.core.content.FileProvider',
+					'android:authorities': autoridad,
+					'android:exported': 'false',
+					'android:grantUriPermissions': 'true',
+				},
+				'meta-data': [
+					{
+						$: {
+							'android:name': 'android.support.FILE_PROVIDER_PATHS',
+							'android:resource': RECURSO_RUTAS,
+						},
+					},
+				],
+			});
+		}
+		return c;
+	});
 
-  config = withDangerousMod(config, [
-    'android',
-    (c) => {
-      const main = path.join(c.modRequest.platformProjectRoot, 'app', 'src', 'main');
-      const dirXml = path.join(main, 'res', 'xml');
-      fs.mkdirSync(dirXml, { recursive: true });
-      fs.writeFileSync(path.join(dirXml, 'actualizador_rutas.xml'), XML_RUTAS, 'utf8');
+	config = withDangerousMod(config, [
+		'android',
+		(c) => {
+			const main = path.join(c.modRequest.platformProjectRoot, 'app', 'src', 'main');
+			const dirXml = path.join(main, 'res', 'xml');
+			fs.mkdirSync(dirXml, { recursive: true });
+			fs.writeFileSync(path.join(dirXml, 'actualizador_rutas.xml'), XML_RUTAS, 'utf8');
 
-      const dirJava = path.join(main, 'java', ...paquete.split('.'));
-      fs.mkdirSync(dirJava, { recursive: true });
-      fs.writeFileSync(path.join(dirJava, 'ActualizadorModule.kt'), codigoModulo(paquete), 'utf8');
-      fs.writeFileSync(path.join(dirJava, 'ActualizadorPackage.kt'), codigoPaquete(paquete), 'utf8');
-      return c;
-    },
-  ]);
+			const dirJava = path.join(main, 'java', ...paquete.split('.'));
+			fs.mkdirSync(dirJava, { recursive: true });
+			fs.writeFileSync(
+				path.join(dirJava, 'ActualizadorModule.kt'),
+				codigoModulo(paquete),
+				'utf8'
+			);
+			fs.writeFileSync(
+				path.join(dirJava, 'ActualizadorPackage.kt'),
+				codigoPaquete(paquete),
+				'utf8'
+			);
+			return c;
+		},
+	]);
 
-  config = withMainApplication(config, (c) => {
-    let src = c.modResults.contents;
-    if (!src.includes('ActualizadorPackage()')) {
-      const patron = /PackageList\(this\)\.packages\.apply\s*\{/;
-      if (!patron.test(src)) {
-        throw new Error('plugins/actualizador.js: cambió la plantilla de MainApplication.kt; revisa el registro de paquetes.');
-      }
-      src = src.replace(patron, (m) => `${m}\n          add(ActualizadorPackage())`);
-    }
-    c.modResults.contents = src;
-    return c;
-  });
+	config = withMainApplication(config, (c) => {
+		let src = c.modResults.contents;
+		if (!src.includes('ActualizadorPackage()')) {
+			const patron = /PackageList\(this\)\.packages\.apply\s*\{/;
+			if (!patron.test(src)) {
+				throw new Error(
+					'plugins/actualizador.js: cambió la plantilla de MainApplication.kt; revisa el registro de paquetes.'
+				);
+			}
+			src = src.replace(patron, (m) => `${m}\n          add(ActualizadorPackage())`);
+		}
+		c.modResults.contents = src;
+		return c;
+	});
 
-  return config;
+	return config;
 };

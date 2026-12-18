@@ -2,28 +2,57 @@ import { enBlackboard, enElAula, type Elemento } from './blackboard';
 
 /** Archivo que se abre desde el texto de una página. */
 export type Archivo = { url: string; nombre: string; mime: string };
-type Colores = { fondo: string; tarjeta: string; texto: string; suave: string; rojo: string; boton: string; linea: string };
+type Colores = {
+	fondo: string;
+	tarjeta: string;
+	texto: string;
+	suave: string;
+	rojo: string;
+	boton: string;
+	linea: string;
+};
 
 // Lector de PDF de Mozilla. La huella impide usar un archivo distinto del revisado: corre en la página del aula, con la sesión del alumno.
 const PDFJS = {
-  base: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/',
-  lector: ['legacy/build/pdf.min.mjs', 'sha384-8Nzt4NtLKsO5Ksqwrdc+JzLh0297H8590bi0lcBPKcMRxReio/DNZsRsiBMZydqe'],
-  motor: ['legacy/build/pdf.worker.min.mjs', 'sha384-h2OX4gf3I6e1sZFfB/7wpAKzqaygzUba1e7GWT5x1gZqWrNDRIrSERQHlEFPSfu+'],
-  /** Para imágenes escaneadas y perfiles de color. */
-  apoyo: {
-    'jbig2.wasm': 'sha384-iaCfit7ahDwR6i0sUBtQtjqoUs/cixFPu1hRkl4j14vBZ9WWoGkJhy0wQ9N9P5ED',
-    'openjpeg.wasm': 'sha384-zUaz4HmvfKEHP9lus9TOMat1FFL0UcpbPw5V11mhoW2ma/L1IDw03o1QQqv7AkF2',
-    'qcms_bg.wasm': 'sha384-crXlTk8667X5hvmJDxcg+vc2W/lXGdCsmhGFe3qJ0y9fW6iEm6GpGOa4EZ4oDKBP',
-  },
+	base: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/',
+	lector: [
+		'legacy/build/pdf.min.mjs',
+		'sha384-8Nzt4NtLKsO5Ksqwrdc+JzLh0297H8590bi0lcBPKcMRxReio/DNZsRsiBMZydqe',
+	],
+	motor: [
+		'legacy/build/pdf.worker.min.mjs',
+		'sha384-h2OX4gf3I6e1sZFfB/7wpAKzqaygzUba1e7GWT5x1gZqWrNDRIrSERQHlEFPSfu+',
+	],
+	/** Para imágenes escaneadas y perfiles de color. */
+	apoyo: {
+		'jbig2.wasm': 'sha384-iaCfit7ahDwR6i0sUBtQtjqoUs/cixFPu1hRkl4j14vBZ9WWoGkJhy0wQ9N9P5ED',
+		'openjpeg.wasm': 'sha384-zUaz4HmvfKEHP9lus9TOMat1FFL0UcpbPw5V11mhoW2ma/L1IDw03o1QQqv7AkF2',
+		'qcms_bg.wasm': 'sha384-crXlTk8667X5hvmJDxcg+vc2W/lXGdCsmhGFe3qJ0y9fW6iEm6GpGOa4EZ4oDKBP',
+	},
 };
 
 /** Guion que dibuja un elemento del curso, con los colores de la app, en lugar de la página del aula. */
-export function verEnElAula(curso: string, que: Elemento | Archivo, nota: string, C: Colores, oscuro: boolean) {
-  const pedido = 'tipo' in que
-    ? { curso, id: que.id, partes: que.partes ?? [que.id], archivo: que.tipo === 'archivo', titulo: que.titulo, nota, entregar: que.tipo === 'evaluacion' ? enBlackboard(curso, que) : '' }
-    : { curso, directo: que, titulo: que.nombre, nota: '' };
-  const { fondo, tarjeta, texto, suave, rojo, boton, linea } = C;
-  return enElAula(`
+export function verEnElAula(
+	curso: string,
+	que: Elemento | Archivo,
+	nota: string,
+	C: Colores,
+	oscuro: boolean
+) {
+	const pedido =
+		'tipo' in que
+			? {
+					curso,
+					id: que.id,
+					partes: que.partes ?? [que.id],
+					archivo: que.tipo === 'archivo',
+					titulo: que.titulo,
+					nota,
+					entregar: que.tipo === 'evaluacion' ? enBlackboard(curso, que) : '',
+				}
+			: { curso, directo: que, titulo: que.nombre, nota: '' };
+	const { fondo, tarjeta, texto, suave, rojo, boton, linea } = C;
+	return enElAula(`
     decir({ yo, datos: true });
     (${DIBUJAR})(${JSON.stringify({ ...pedido, C: { fondo, tarjeta, texto, suave, rojo, boton, linea }, oscuro, PDFJS })}, leer, API, decir);`);
 }

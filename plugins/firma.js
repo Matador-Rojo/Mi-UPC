@@ -17,18 +17,23 @@ const BLOQUE = `        release {
 `;
 
 module.exports = (config) =>
-  withAppBuildGradle(config, (c) => {
-    let g = c.modResults.contents;
-    if (!g.includes('MIUPC_STORE_FILE')) {
-      g = g.replace(/signingConfigs \{\n/, (m) => m + BLOQUE);
-      g = g.replace(
-        /(\n\s*release \{\n(?:\s*\/\/.*\n)*\s*)signingConfig signingConfigs\.debug/,
-        '$1signingConfig signingConfigs.release',
-      );
-    }
-    if (!g.includes('MIUPC_STORE_FILE') || !g.includes('signingConfig signingConfigs.release')) {
-      throw new Error('plugins/firma.js: cambió la plantilla de build.gradle; revisa el bloque de firma.');
-    }
-    c.modResults.contents = g;
-    return c;
-  });
+	withAppBuildGradle(config, (c) => {
+		let g = c.modResults.contents;
+		if (!g.includes('MIUPC_STORE_FILE')) {
+			g = g.replace(/signingConfigs \{\n/, (m) => m + BLOQUE);
+			g = g.replace(
+				/(\n\s*release \{\n(?:\s*\/\/.*\n)*\s*)signingConfig signingConfigs\.debug/,
+				'$1signingConfig signingConfigs.release'
+			);
+		}
+		if (
+			!g.includes('MIUPC_STORE_FILE') ||
+			!g.includes('signingConfig signingConfigs.release')
+		) {
+			throw new Error(
+				'plugins/firma.js: cambió la plantilla de build.gradle; revisa el bloque de firma.'
+			);
+		}
+		c.modResults.contents = g;
+		return c;
+	});

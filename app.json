@@ -1,44 +1,47 @@
 {
-  "expo": {
-    "name": "Mi UPC",
-    "slug": "tu-upc",
-    "version": "1.0.1",
-    "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "pe.privado.miupc"
-    },
-    "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false,
-      "package": "pe.privado.miupc",
-      "allowBackup": false,
-      "versionCode": 2
-    },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    },
-    "plugins": [
-      "expo-sqlite",
-      "expo-font",
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "Elige la foto de tu TIU.",
-          "cameraPermission": "Tómate la foto de tu TIU.",
-          "microphonePermission": false
-        }
-      ],
-      "./plugins/firma.js",
-      "./plugins/cmake.js",
-      "./plugins/actualizador.js"
-    ]
-  }
+	"expo": {
+		"name": "Mi UPC",
+		"slug": "tu-upc",
+		"version": "1.0.1",
+		"orientation": "portrait",
+		"icon": "./assets/icon.png",
+		"userInterfaceStyle": "light",
+		"ios": {
+			"supportsTablet": true,
+			"bundleIdentifier": "pe.privado.miupc"
+		},
+		"android": {
+			"adaptiveIcon": {
+				"backgroundColor": "#E6F4FE",
+				"foregroundImage": "./assets/android-icon-foreground.png",
+				"backgroundImage": "./assets/android-icon-background.png",
+				"monochromeImage": "./assets/android-icon-monochrome.png"
+			},
+			"predictiveBackGestureEnabled": false,
+			"package": "pe.privado.miupc",
+			"allowBackup": false,
+			"versionCode": 1
+		},
+		"web": {
+			"favicon": "./assets/favicon.png"
+		},
+		"plugins": [
+			"expo-sqlite",
+			"expo-font",
+			[
+				"expo-image-picker",
+				{
+					"photosPermission": "Elige la foto de tu TIU.",
+					"cameraPermission": "Tómate la foto de tu TIU.",
+					"microphonePermission": false
+				}
+			],
+			"./plugins/firma.js",
+			"./plugins/cmake.js",
+			"./plugins/actualizador.js"
+		],
+		"experiments": {
+			"reactCompiler": true
+		}
+	}
 }
