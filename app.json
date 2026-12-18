@@ -19,7 +19,8 @@
 			},
 			"predictiveBackGestureEnabled": false,
 			"package": "pe.privado.miupc",
-			"allowBackup": false
+			"allowBackup": false,
+			"versionCode": 2
 		},
 		"web": {
 			"favicon": "./assets/favicon.png"
