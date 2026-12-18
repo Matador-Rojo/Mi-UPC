@@ -31,7 +31,9 @@ yarn-error.*
 *.pem
 
 # local env files
-.env*.local
+.env
+.env.*
+!.env.example
 
 # typescript
 *.tsbuildinfo
@@ -39,3 +41,26 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# AI agents
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.claude/
+.codex/
+.gemini/
+.agents/
+
+# Android builds & local signing
+*.apk
+*.aab
+*.keystore
+*.sha256
+SHA256SUMS
+local.properties
+.gradle/
+
+# editors & OS
+.idea/
+Thumbs.db
+*.log

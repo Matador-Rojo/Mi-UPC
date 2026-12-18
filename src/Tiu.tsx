@@ -1,58 +1,114 @@
 import Storage from 'expo-sqlite/kv-store';
-import LottieView from 'lottie-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+	Animated,
+	BackHandler,
+	Easing,
+	Image,
+	PixelRatio,
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	Text,
+	useWindowDimensions,
+	View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CambiarFoto, SIN_FOTO } from './CambiarFoto';
-import { enModos, F, Modo, useEstilos, type ModoColor } from './estilo';
-import { estadoTiu, fechaTiu, horaExacta, HORAS_TIU, type Alumno } from './miupc';
-
-import FONDO from '../assets/fondo-tiu-claro.json';
-
-const AIRE_ARRIBA = 29.6;
-const AIRE_ABAJO = 71.4;
+import { AccesoFotoTiu, useFotoTiu, VistaAccesoFotoTiu } from './AccesoFotoTiu';
+import { SIN_FOTO } from './CambiarFoto';
+import { enModos, F, useEstilos } from './estilo';
+import {
+	claveFotoTiu,
+	estadoTiu,
+	fechaTiu,
+	horaTiu,
+	HORAS_TIU,
+	nombreTiu,
+	type Alumno,
+} from './miupc';
 
 type Props = {
-	modoApp: ModoColor;
 	alumno: Alumno;
+	oid?: string;
 	comprobado: number;
 	actualizando: boolean;
 	onActualizar: () => void;
 	onVolver: () => void;
 };
 
-/** Misma disposición y fondo que la TIU oficial, siempre con los datos que envía UPC: lo único que pone el alumno es la foto. */
-export function Tiu({ modoApp, alumno, comprobado, actualizando, onActualizar, onVolver }: Props) {
-	const { modo, e, s } = useEstilos(estilos);
-	const claveFoto = `foto:${alumno.codUsuario}`;
-	const [foto, setFoto] = useState(() => Storage.getItemSync(claveFoto));
-	const [cambiando, setCambiando] = useState(false);
-	const cambiarFoto = (nueva: string | null) => {
-		if (nueva) Storage.setItemSync(claveFoto, nueva);
-		else Storage.removeItemSync(claveFoto);
-		setFoto(nueva);
-		setCambiando(false);
-	};
+/**
+ * Copia de la pantalla de TIU Offline, con los datos que envía UPC. La foto se carga con la cuenta.
+ * Sus colores son fijos y no salen de `estilo.ts`: el modo oscuro no la cambia.
+ */
+export function Tiu({ alumno, oid, comprobado, actualizando, onActualizar, onVolver }: Props) {
+	const { e, s } = useEstilos(estilos);
 	const [ahora, setAhora] = useState(() => new Date());
-	const dia = ahora.toDateString();
-	const fecha = useMemo(() => fechaTiu(new Date(dia)), [dia]);
-	const { bottom } = useSafeAreaInsets();
-	// Regla medida en la oficial con doce pantallas: ancho menos 180, o lo que quepa entre la fecha y la tarjeta.
-	// En pantallas muy cortas la oficial llega a esconder la foto; aquí queda en 100 y se desliza.
-	const [libre, setLibre] = useState({ width: 0, height: 0 });
-	const circulo = libre.height
-		? Math.max(100, Math.min(libre.width - 180, libre.height - AIRE_ARRIBA - AIRE_ABAJO))
-		: 0;
+	const [foto, setFoto] = useState(() => Storage.getItemSync(claveFotoTiu(alumno.codUsuario)));
+	const fotoTiu = useFotoTiu(alumno, oid, setFoto);
+	const estado = estadoTiu(alumno.estado, comprobado, ahora.getTime());
+	const mostrandoAcceso = fotoTiu.abierto && !foto && estado === 'vigente';
+	useAtras(() => {
+		if (mostrandoAcceso) fotoTiu.cancelar();
+		else onVolver();
+	});
+	const { top, bottom } = useSafeAreaInsets();
+	const { width } = useWindowDimensions();
+	const t = medidas(width, PixelRatio.getFontScale());
 
 	useEffect(() => {
 		const reloj = setInterval(() => setAhora(new Date()), 250);
 		return () => clearInterval(reloj);
 	}, []);
 
-	const estado = estadoTiu(alumno.estado, comprobado, ahora.getTime());
+	if (mostrandoAcceso) {
+		return (
+			<View style={s.pantallaTiu}>
+				<View
+					style={[s.franja, { height: top, top: -top, backgroundColor: '#FFFFFF' }]}
+					pointerEvents="none"
+				/>
+				<View
+					style={[
+						s.franja,
+						{ height: bottom, bottom: -bottom, backgroundColor: '#FFFFFF' },
+					]}
+					pointerEvents="none"
+				/>
+				<VistaAccesoFotoTiu
+					codigo={alumno.codUsuario}
+					pedirCuenta={fotoTiu.pedirCuenta}
+					onCodigo={(code, verificador, nonce) => {
+						void fotoTiu.completar(code, verificador, nonce);
+					}}
+					onCancelar={fotoTiu.cancelar}
+					onError={fotoTiu.fallar}
+				/>
+			</View>
+		);
+	}
 	return (
-		<View style={s.todo}>
-			<Barra titulo="TIU VIRTUAL" onVolver={onVolver} />
+		<View style={s.pantallaTiu}>
+			<View
+				style={[s.franja, { height: top, top: -top, backgroundColor: '#F8FAFF' }]}
+				pointerEvents="none"
+			/>
+			<View
+				style={[s.franja, { height: bottom, bottom: -bottom, backgroundColor: '#FFFFFF' }]}
+				pointerEvents="none"
+			/>
+			<View style={s.cabecera}>
+				<Pressable
+					onPress={onVolver}
+					style={s.volverTiu}
+					accessibilityRole="button"
+					accessibilityLabel="Volver"
+				>
+					<View style={s.flechaTiu} />
+				</Pressable>
+				<Text style={s.tituloTiu} accessibilityRole="header">
+					TIU VIRTUAL
+				</Text>
+			</View>
 			{estado !== 'vigente' ? (
 				<View style={s.aviso}>
 					<Text style={[e.titulo, s.centro]}>
@@ -77,85 +133,78 @@ export function Tiu({ modoApp, alumno, comprobado, actualizando, onActualizar, o
 					</Pressable>
 				</View>
 			) : (
-				<View style={s.todo}>
-					<Fondo />
+				<ScrollView
+					contentContainerStyle={s.contenido}
+					showsVerticalScrollIndicator={false}
+				>
 					<View
-						style={[s.franja, { height: bottom, bottom: -bottom }]}
-						pointerEvents="none"
-					/>
-					<ScrollView contentContainerStyle={s.contenido}>
-						<View style={s.reloj}>
-							<Text style={s.hora}>{horaExacta(ahora)}</Text>
-						</View>
-						<Text style={s.fecha}>{fecha}</Text>
-						<View
-							style={s.centroFoto}
-							onLayout={(ev) => setLibre(ev.nativeEvent.layout)}
-						>
-							<View style={s.aire} />
-							<Pressable
-								onPress={() => setCambiando(true)}
-								style={[
-									s.marcoFoto,
-									{ width: circulo, height: circulo, borderRadius: circulo / 2 },
-								]}
-								accessibilityRole="button"
-								accessibilityLabel={
-									foto
-										? 'Tu foto. Toca para cambiarla'
-										: 'Sin foto. Toca para poner la tuya'
-								}
-							>
-								<Image
-									source={foto ? { uri: foto } : SIN_FOTO[modo]}
-									style={{
-										height: circulo,
-										width: circulo * (foto ? 212 / 254 : 289 / 254),
-									}}
-								/>
-							</Pressable>
-							<View style={s.aireAbajo} />
-						</View>
-						<View style={s.tarjeta}>
-							<Text style={s.nombre} numberOfLines={1} adjustsFontSizeToFit>
-								{alumno.nombre.toUpperCase()}
+						style={[
+							t.carne,
+							!foto && { paddingTop: t.circulo.top + t.circulo.height + 16 },
+						]}
+					>
+						<Cielo ancho={width} />
+						<View style={t.reloj}>
+							<Text style={t.hora} allowFontScaling={false}>
+								{horaTiu(ahora)}
 							</Text>
-							<Text style={s.etiqueta}>Código de alumno:</Text>
-							<Text style={s.valor}>{alumno.codAlumno}</Text>
-							<Text style={s.etiqueta}>ID Banner:</Text>
-							<Text style={s.valor}>{alumno.idBanner}</Text>
-							<Text style={s.nombre} textBreakStrategy="simple">
-								{alumno.nombre.toUpperCase()}
-							</Text>
-							<View style={s.filaCampus}>
-								<View style={s.pin}>
-									<View style={s.aguja} />
-									<View style={s.bolita}>
-										<View style={s.brillo} />
-									</View>
-								</View>
-								<Text style={s.campus}>Campus {alumno.campus}</Text>
-							</View>
 						</View>
-					</ScrollView>
-				</View>
-			)}
-			{cambiando && (
-				<Modo.Provider value={modoApp}>
-					<CambiarFoto
-						actual={foto}
-						onCambiar={cambiarFoto}
-						onCerrar={() => setCambiando(false)}
-					/>
-				</Modo.Provider>
+						<View style={t.dia}>
+							<Text style={t.fecha} allowFontScaling={false}>
+								{fechaTiu(ahora)}
+							</Text>
+						</View>
+						<View style={t.circulo}>
+							<Image
+								source={foto ? { uri: foto } : SIN_FOTO.claro}
+								style={foto ? t.foto : t.sinFoto}
+								fadeDuration={0}
+								accessibilityLabel={foto ? 'Foto de perfil' : 'Sin foto'}
+							/>
+						</View>
+						{!foto && (
+							<AccesoFotoTiu
+								alumno={alumno}
+								actualizando={actualizando}
+								avance={fotoTiu.avance}
+								error={fotoTiu.error}
+								onActualizar={onActualizar}
+								onAbrir={fotoTiu.abrir}
+							/>
+						)}
+						<View style={t.tarjeta}>
+							<Text style={t.nombre} allowFontScaling={false}>
+								{nombreTiu(alumno)}
+							</Text>
+							<Text style={t.etiqueta} allowFontScaling={false}>
+								Código de alumno:
+							</Text>
+							<Text style={t.valor} allowFontScaling={false}>
+								{alumno.codAlumno}
+							</Text>
+							<Text style={t.etiqueta} allowFontScaling={false}>
+								ID Banner:
+							</Text>
+							<Text style={t.valor} allowFontScaling={false}>
+								{alumno.idBanner}
+							</Text>
+							<Text style={[t.valor, t.carrera]} allowFontScaling={false}>
+								{alumno.carrera.toUpperCase()}
+							</Text>
+							<Text
+								style={t.campus}
+								allowFontScaling={false}
+							>{`📍  ${/^campus /i.test(alumno.campus) ? '' : 'Campus '}${alumno.campus}`}</Text>
+						</View>
+					</View>
+				</ScrollView>
 			)}
 		</View>
 	);
 }
 
-/** Encabezado con flecha. El botón atrás del teléfono hace lo mismo que la flecha. */
-export function Barra({ titulo, onVolver }: { titulo: string; onVolver: () => void }) {
-	const { s } = useEstilos(estilos);
+/** El botón atrás del teléfono hace lo mismo que la flecha. */
+function useAtras(onVolver: () => void) {
 	const volver = useRef(onVolver);
 	useEffect(() => {
 		volver.current = onVolver;
@@ -167,6 +216,12 @@ export function Barra({ titulo, onVolver }: { titulo: string; onVolver: () => vo
 		});
 		return () => atras.remove();
 	}, []);
+}
+
+/** Encabezado con flecha de las demás pantallas. */
+export function Barra({ titulo, onVolver }: { titulo: string; onVolver: () => void }) {
+	const { s } = useEstilos(estilos);
+	useAtras(onVolver);
 	return (
 		<View style={s.barra}>
 			<Pressable
@@ -184,39 +239,152 @@ export function Barra({ titulo, onVolver }: { titulo: string; onVolver: () => vo
 	);
 }
 
-/** La app oficial estira el fondo hasta llenar la pantalla; LottieView no tiene ese modo, por eso se escala a mano. */
-function Fondo() {
+// Centro (x, y) y escala de cada nube, sobre un paisaje de 440 x 702.
+const NUBES = [
+	[278.5, 349.5, 0.71287],
+	[185.5, 297.5, 0.54455],
+	[142.25, 376, 0.35705],
+	[361.5, 309.5, 0.35705],
+	[23.5, 365.5, 0.2008],
+	[60.5, 328.5, 0.35705],
+];
+
+/** Paisaje estirado hasta llenar el carné. Las nubes avanzan un ancho de pantalla cada 4 segundos; la segunda copia evita el corte. */
+function Cielo({ ancho }: { ancho: number }) {
 	const { s } = useEstilos(estilos);
-	const [t, setT] = useState({ width: 0, height: 0 });
-	const alto = (t.width * 702) / 440;
+	const [fase] = useState(() => new Animated.Value(0));
+	useEffect(() => {
+		const vuelta = Animated.loop(
+			Animated.timing(fase, {
+				toValue: 1,
+				duration: 4000,
+				easing: Easing.linear,
+				useNativeDriver: true,
+			})
+		);
+		vuelta.start();
+		return () => vuelta.stop();
+	}, [fase]);
 	return (
 		<View
-			style={[StyleSheet.absoluteFill, s.fondo]}
+			style={s.cielo}
 			pointerEvents="none"
 			accessibilityElementsHidden
 			importantForAccessibility="no-hide-descendants"
-			onLayout={(ev) => setT(ev.nativeEvent.layout)}
 		>
-			{alto > 0 && (
-				<LottieView
-					source={FONDO}
-					autoPlay
-					loop
-					style={{
-						width: t.width,
-						height: alto,
-						transform: [{ scaleY: t.height / alto }],
-					}}
-				/>
-			)}
+			<Image source={require('../assets/tiu-cielo.jpg')} style={s.paisaje} fadeDuration={0} />
+			<Animated.View
+				style={[
+					StyleSheet.absoluteFill,
+					{
+						transform: [
+							{
+								translateX: fase.interpolate({
+									inputRange: [0, 1],
+									outputRange: [0, -ancho],
+								}),
+							},
+						],
+					},
+				]}
+			>
+				{[0, 440].flatMap((copia) =>
+					NUBES.map(([x, y, k]) => (
+						<Image
+							key={`${copia}-${x}`}
+							source={require('../assets/tiu-nube.png')}
+							fadeDuration={0}
+							style={[
+								s.nube,
+								{
+									left: `${((x + copia - 50.5 * k) / 440) * 100}%`,
+									top: `${((y - 16 * k) / 702) * 100}%`,
+									width: `${((101 * k) / 440) * 100}%`,
+									height: `${((32 * k) / 702) * 100}%`,
+								},
+							]}
+						/>
+					))
+				)}
+			</Animated.View>
 		</View>
 	);
 }
 
-// Medidas tomadas de la TIU oficial en doce tamaños de pantalla.
+/** Medidas de TIU Offline: están sobre una pantalla de 1080 de ancho. La letra crece además con el ajuste del teléfono. */
+function medidas(ancho: number, letra: number) {
+	const u = (n: number) => (n * ancho) / 1080;
+	const f = (n: number) => u(n) * letra;
+	const gris = { fontFamily: F.texto, color: '#45546C', textAlign: 'center' } as const;
+	return StyleSheet.create({
+		carne: {
+			flexGrow: 1,
+			minHeight: u(2012),
+			paddingTop: u(1115),
+			paddingBottom: u(105),
+			justifyContent: 'flex-end',
+		},
+		reloj: {
+			position: 'absolute',
+			left: u(295),
+			top: u(54),
+			width: u(491),
+			height: u(166),
+			borderRadius: 8,
+			backgroundColor: '#DBD9FF',
+			alignItems: 'center',
+			justifyContent: 'center',
+		},
+		hora: { fontFamily: F.texto, fontSize: f(96), color: '#000000' },
+		dia: {
+			position: 'absolute',
+			left: u(30),
+			top: u(238),
+			width: u(1020),
+			height: u(64),
+			justifyContent: 'center',
+		},
+		fecha: { ...gris, fontSize: f(42) },
+		// La foto mide 370 x 552 y la corta arriba y abajo un círculo más ancho.
+		circulo: {
+			position: 'absolute',
+			left: u(264),
+			top: u(379),
+			width: u(552),
+			height: u(552),
+			borderRadius: u(276),
+			overflow: 'hidden',
+			alignItems: 'center',
+		},
+		foto: { width: u(370), height: u(552) },
+		sinFoto: { width: u(628), height: u(552) },
+		tarjeta: {
+			marginLeft: u(53),
+			width: u(974),
+			borderRadius: 12,
+			backgroundColor: '#FFFFFF',
+			paddingHorizontal: u(42),
+			paddingVertical: u(52),
+		},
+		// paddingTop deja sitio a las tildes, que con lineHeight se recortan; marginBottom compensa ese interlineado.
+		nombre: {
+			fontFamily: F.titular,
+			fontSize: f(105),
+			lineHeight: f(118),
+			paddingTop: f(10.5),
+			marginBottom: -f(7),
+			color: '#EB0029',
+			textAlign: 'center',
+		},
+		etiqueta: { ...gris, fontSize: f(37), paddingTop: u(21) },
+		valor: { ...gris, fontWeight: '700', fontSize: f(42), paddingTop: u(10) },
+		carrera: { paddingTop: u(42) },
+		campus: { ...gris, fontSize: f(42), paddingTop: u(13) },
+	});
+}
+
 const estilos = enModos((C) =>
 	StyleSheet.create({
-		todo: { flex: 1, backgroundColor: C.fondo },
 		barra: {
 			flexDirection: 'row',
 			alignItems: 'center',
@@ -242,93 +410,34 @@ const estilos = enModos((C) =>
 			paddingTop: 3.5,
 			color: C.fuerte,
 		},
+
+		pantallaTiu: { flex: 1, backgroundColor: '#F8FAFF' },
+		// Continúan el color del TIU detrás de la barra de estado y de los botones del teléfono.
+		franja: { position: 'absolute', left: 0, right: 0 },
+		cabecera: {
+			height: 61,
+			borderBottomWidth: 1,
+			borderColor: '#D4DEEF',
+			justifyContent: 'center',
+		},
+		volverTiu: { position: 'absolute', left: 12, top: 2, width: 48, height: 56 },
+		flechaTiu: {
+			position: 'absolute',
+			left: 21.76,
+			top: 23.4,
+			width: 8.49,
+			height: 8.49,
+			borderLeftWidth: 2,
+			borderBottomWidth: 2,
+			borderColor: '#EB0029',
+			transform: [{ rotate: '45deg' }],
+		},
+		tituloTiu: { marginLeft: 72, fontFamily: F.tituloTiu, fontSize: 20, color: '#000000' },
 		aviso: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 },
 		centro: { textAlign: 'center' },
-		fondo: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-		// Continúa el color con que termina el fondo detrás de la barra de gestos o botones del teléfono.
-		franja: { position: 'absolute', left: 0, right: 0, backgroundColor: C.franja },
 		contenido: { flexGrow: 1 },
-		reloj: {
-			alignSelf: 'center',
-			backgroundColor: C.lila,
-			borderRadius: 8,
-			paddingHorizontal: 22,
-			paddingVertical: 8,
-			marginTop: 20,
-		},
-		hora: { fontFamily: F.texto, fontSize: 36, color: C.fuerte },
-		fecha: {
-			fontFamily: F.texto,
-			fontSize: 16,
-			color: C.suave,
-			textAlign: 'center',
-			marginTop: 8,
-		},
-		centroFoto: {
-			flexGrow: 1,
-			paddingTop: AIRE_ARRIBA,
-			paddingBottom: AIRE_ABAJO,
-			alignItems: 'center',
-		},
-		// Lo que sobra de alto se reparte 3 a 7, medido en la oficial.
-		aire: { flexGrow: 3 },
-		aireAbajo: { flexGrow: 7 },
-		// Sin color propio, así las nubes se ven a los costados de la foto vertical.
-		marcoFoto: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-		tarjeta: {
-			backgroundColor: C.tarjeta,
-			borderRadius: 12,
-			marginHorizontal: 20,
-			marginBottom: 40,
-			paddingHorizontal: 16,
-			paddingVertical: 20,
-			alignItems: 'center',
-		},
-		// Si no entra, pasa a otra línea sin achicar la letra, como en la oficial.
-		nombre: {
-			fontFamily: F.titular,
-			fontSize: 39.7,
-			lineHeight: 46.5,
-			paddingTop: 3,
-			color: C.rojo,
-			textAlign: 'center',
-			marginBottom: 4.1,
-		},
-		// Sin lineHeight: con letra grande Android lo agranda menos que la letra y los renglones se juntan.
-		etiqueta: {
-			fontFamily: F.texto,
-			fontSize: 13.6,
-			includeFontPadding: false,
-			color: C.suave,
-		},
-		valor: {
-			fontFamily: F.texto,
-			fontWeight: '700',
-			fontSize: 16,
-			includeFontPadding: false,
-			color: C.suave,
-			marginTop: 6.9,
-			marginBottom: 10.5,
-		},
-		carrera: { textAlign: 'center', marginTop: 9, marginBottom: 7.5 },
-		filaCampus: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-		campus: { fontFamily: F.texto, fontSize: 16, includeFontPadding: false, color: C.suave },
-		pin: { width: 16, height: 15, alignItems: 'center' },
-		bolita: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#DE3434' },
-		brillo: {
-			width: 2.5,
-			height: 2.5,
-			borderRadius: 1.25,
-			marginTop: 2,
-			marginLeft: 3.5,
-			backgroundColor: '#FFB3A8',
-		},
-		aguja: {
-			position: 'absolute',
-			top: 7,
-			width: 1.5,
-			height: 7.5,
-			backgroundColor: '#85766F',
-		},
+		cielo: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+		paisaje: { position: 'absolute', width: '100%', height: '100%', resizeMode: 'stretch' },
+		nube: { position: 'absolute', resizeMode: 'stretch' },
 	})
 );
