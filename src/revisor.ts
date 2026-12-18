@@ -4,64 +4,96 @@
  * y la lista del trámite "Foto Pregrado y EPE". Las manos fuera de la foto las pidió el autor del proyecto.
  */
 export type Medidas = {
-  ancho: number; alto: number; caras: number; // de la foto original
-  giro: number; cabeceo: number; inclinacion: number; // cabeza, en grados
-  desnivel: number; // diferencia de altura entre los dos hombros, en grados; 0 si el cabello los tapa y no se puede medir
-  ojos: number; boca: number; // 0 abiertos / cerrada, 1 cerrados / abierta
-  mirada: number; // 0 a la cámara, 1 hacia abajo, arriba o un lado
-  sonrisa: number; dientes: number; mueca: number; // 0 expresión neutra, 1 muy marcada
-  brillo: number; sombra: number; // luz en la cara: brillo de su parte clara (0 a 255) y diferencia entre los dos lados (0 a 1)
-  recorte: number; // alto del encuadre final, en píxeles de la foto original
-  cortado: number; // ancho de cabello que toca el borde de arriba de la foto original, respecto de la cara
-  cabeza: number; // punto más alejado de la cabeza y el cabello: 1 es el borde del círculo del TIU
-  fondo: number; blanco: number; hombros: number; lentes: number; accesorios: number; manos: number; // proporciones de 0 a 1
-  color: number; nitidez: number;
-  textura: number; // detalle fino de la piel respecto del cabello; 1 si no hay cabello para comparar
-  tinta: number; // parte de la piel más azul o verde que roja, como la tinta de un sello
-  tinte: number; // color del fondo, que debería ser blanco puro
+	ancho: number;
+	alto: number;
+	caras: number; // de la foto original
+	giro: number;
+	cabeceo: number;
+	inclinacion: number; // cabeza, en grados
+	desnivel: number; // diferencia de altura entre los dos hombros, en grados; 0 si el cabello los tapa y no se puede medir
+	ojos: number;
+	boca: number; // 0 abiertos / cerrada, 1 cerrados / abierta
+	mirada: number; // 0 a la cámara, 1 hacia abajo, arriba o un lado
+	sonrisa: number;
+	dientes: number;
+	mueca: number; // 0 expresión neutra, 1 muy marcada
+	brillo: number;
+	sombra: number; // luz en la cara: brillo de su parte clara (0 a 255) y diferencia entre los dos lados (0 a 1)
+	recorte: number; // alto del encuadre final, en píxeles de la foto original
+	cortado: number; // ancho de cabello que toca el borde de arriba de la foto original, respecto de la cara
+	cabeza: number; // punto más alejado de la cabeza y el cabello: 1 es el borde del círculo del TIU
+	fondo: number;
+	blanco: number;
+	hombros: number;
+	lentes: number;
+	accesorios: number;
+	manos: number; // proporciones de 0 a 1
+	color: number;
+	nitidez: number;
+	textura: number; // detalle fino de la piel respecto del cabello; 1 si no hay cabello para comparar
+	tinta: number; // parte de la piel más azul o verde que roja, como la tinta de un sello
+	tinte: number; // color del fondo, que debería ser blanco puro
 };
 
 /** Devuelve qué hay que corregir; vacío si cumple. Límites medidos con retratos de dominio público que cumplen y que no. */
 export function revisar(m: Medidas): string[] {
-  if (m.caras === 0) return ['No se ve una cara de frente.'];
-  if (m.caras > 1) return ['Debes salir solo tú en la foto.'];
-  const reglas: [boolean, string][] = [
-    [m.ancho < 240 || m.alto < 288, 'La foto es muy pequeña: necesita al menos 240 × 288 píxeles.'],
-    [m.fondo < 0.1 || m.blanco < 0.997, 'El fondo debe ser completamente blanco, sin sombras, colores ni objetos.'],
-    [Math.abs(m.giro) > 8, 'Gira la cara hasta quedar de frente a la cámara.'],
-    [m.cabeceo > 14, 'Levanta un poco la cabeza: está inclinada hacia adelante.'],
-    [m.cabeceo < -12, 'Baja un poco la cabeza: está inclinada hacia atrás.'],
-    [Math.abs(m.inclinacion) > 5, 'Endereza la cabeza.'],
-    [Math.abs(m.desnivel) > 8, 'Ponte recto, con los dos hombros a la misma altura y de frente.'],
-    [m.ojos > 0.5, 'Abre bien los ojos: no deben salir cerrados ni semicerrados.'],
-    [m.mirada > 0.65, 'Mira directo a la cámara.'],
-    [m.boca > 0.2 || m.dientes > 0.25 || m.sonrisa > 0.8 || m.mueca > 0.6, 'Pon una expresión neutra: sin sonreír y con la boca cerrada.'],
-    [m.brillo < 90, 'La foto está muy oscura.'],
-    [m.brillo > 240, 'La foto está muy brillante.'],
-    [m.sombra > 0.3, 'Hay sombra en un lado de tu cara: usa una luz pareja.'],
-    [m.recorte < 200, 'Acércate: tu cara sale muy pequeña en la foto.'],
-    [m.cabeza > 1, 'Aléjate un poco: tu cabeza y tu cabello deben entrar completos.'],
-    [m.hombros < 0.8, 'Deben verse tus hombros.'],
-    [m.cortado > 0.15, 'Tu cabello sale cortado arriba: usa una foto donde se vea completo.'],
-    [m.lentes > 0.005, 'Quítate los lentes.'],
-    [m.accesorios > 0.03, 'Quítate la gorra, la capucha o los accesorios.'],
-    [m.manos > 0.02, 'No deben verse manos, brazos ni hombros descubiertos (ropa sin mangas).'],
-    [m.color < 8, 'La foto debe ser a color.'],
-    [m.nitidez < 15, 'La foto está borrosa.'],
-    // shortcut: solo atrapa filtros de belleza fuertes; los suaves se confunden con fotos comprimidas. Mejorarlo si UPC pone un revisor en su servidor.
-    [m.textura < 0.075, 'La piel sale borrada o suavizada: usa la foto original, sin filtro de belleza.'],
-    // shortcut: ve tinta azul, morada o verde sobre la piel; la roja se confunde con la piel y sobre ropa no se distingue.
-    [m.tinta > 0.012, 'Se ve tinta o un sello sobre tu cara o cuello: usa una foto limpia.'],
-    [m.tinte > 4, 'La foto tiene un tinte de color: usa la original, sin filtros.'],
-  ];
-  return reglas.filter(([falla]) => falla).map(([, texto]) => texto);
+	if (m.caras === 0) return ['No se ve una cara de frente.'];
+	if (m.caras > 1) return ['Debes salir solo tú en la foto.'];
+	const reglas: [boolean, string][] = [
+		[
+			m.ancho < 240 || m.alto < 288,
+			'La foto es muy pequeña: necesita al menos 240 × 288 píxeles.',
+		],
+		[
+			m.fondo < 0.1 || m.blanco < 0.997,
+			'El fondo debe ser completamente blanco, sin sombras, colores ni objetos.',
+		],
+		[Math.abs(m.giro) > 8, 'Gira la cara hasta quedar de frente a la cámara.'],
+		[m.cabeceo > 14, 'Levanta un poco la cabeza: está inclinada hacia adelante.'],
+		[m.cabeceo < -12, 'Baja un poco la cabeza: está inclinada hacia atrás.'],
+		[Math.abs(m.inclinacion) > 5, 'Endereza la cabeza.'],
+		[
+			Math.abs(m.desnivel) > 8,
+			'Ponte recto, con los dos hombros a la misma altura y de frente.',
+		],
+		[m.ojos > 0.5, 'Abre bien los ojos: no deben salir cerrados ni semicerrados.'],
+		[m.mirada > 0.65, 'Mira directo a la cámara.'],
+		[
+			m.boca > 0.2 || m.dientes > 0.25 || m.sonrisa > 0.8 || m.mueca > 0.6,
+			'Pon una expresión neutra: sin sonreír y con la boca cerrada.',
+		],
+		[m.brillo < 90, 'La foto está muy oscura.'],
+		[m.brillo > 240, 'La foto está muy brillante.'],
+		[m.sombra > 0.3, 'Hay sombra en un lado de tu cara: usa una luz pareja.'],
+		[m.recorte < 200, 'Acércate: tu cara sale muy pequeña en la foto.'],
+		[m.cabeza > 1, 'Aléjate un poco: tu cabeza y tu cabello deben entrar completos.'],
+		[m.hombros < 0.8, 'Deben verse tus hombros.'],
+		[m.cortado > 0.15, 'Tu cabello sale cortado arriba: usa una foto donde se vea completo.'],
+		[m.lentes > 0.005, 'Quítate los lentes.'],
+		[m.accesorios > 0.03, 'Quítate la gorra, la capucha o los accesorios.'],
+		[m.manos > 0.02, 'No deben verse manos, brazos ni hombros descubiertos (ropa sin mangas).'],
+		[m.color < 8, 'La foto debe ser a color.'],
+		[m.nitidez < 15, 'La foto está borrosa.'],
+		// shortcut: solo atrapa filtros de belleza fuertes; los suaves se confunden con fotos comprimidas. Mejorarlo si UPC pone un revisor en su servidor.
+		[
+			m.textura < 0.075,
+			'La piel sale borrada o suavizada: usa la foto original, sin filtro de belleza.',
+		],
+		// shortcut: ve tinta azul, morada o verde sobre la piel; la roja se confunde con la piel y sobre ropa no se distingue.
+		[m.tinta > 0.012, 'Se ve tinta o un sello sobre tu cara o cuello: usa una foto limpia.'],
+		[m.tinte > 4, 'La foto tiene un tinte de color: usa la original, sin filtros.'],
+	];
+	return reglas.filter(([falla]) => falla).map(([, texto]) => texto);
 }
 
 // Photoshop y Lightroom no están: los estudios los usan para preparar cualquier foto carné.
-const APPS = /instagram|snapchat|snapseed|picsart|facetune|faceapp|remini|beautyplus|beautycam|meitu|youcam|b612|vsco|lensa|airbrush|canva|pixlr|midjourney|stable diffusion|comfyui|dall.?e|firefly|openai|chatgpt|google ai/i;
+const APPS =
+	/instagram|snapchat|snapseed|picsart|facetune|faceapp|remini|beautyplus|beautycam|meitu|youcam|b612|vsco|lensa|airbrush|canva|pixlr|midjourney|stable diffusion|comfyui|dall.?e|firefly|openai|chatgpt|google ai/i;
 /** Muchas apps de filtros y de imágenes con IA firman la foto en sus datos. Si no hay firma no prueba nada: WhatsApp la borra. */
 export const firmaDeEdicion = (exif?: Record<string, unknown> | null) =>
-  ['Software', 'ImageDescription', 'UserComment'].map((x) => String(exif?.[x] ?? '').match(APPS)?.[0]).find(Boolean);
+	['Software', 'ImageDescription', 'UserComment']
+		.map((x) => String(exif?.[x] ?? '').match(APPS)?.[0])
+		.find(Boolean);
 
 const MEDIAPIPE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0';
 const MODELOS = 'https://storage.googleapis.com/mediapipe-models';

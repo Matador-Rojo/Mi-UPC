@@ -3,9 +3,9 @@ import { AppState } from 'react-native';
 import { WebView, type WebViewProps } from 'react-native-webview';
 
 type Props = WebViewProps & {
-  ref?: Ref<WebView<object>>;
-  /** La página se va a abrir de nuevo desde su dirección inicial. */
-  onReinicio?: () => void;
+	ref?: Ref<WebView<object>>;
+	/** La página se va a abrir de nuevo desde su dirección inicial. */
+	onReinicio?: () => void;
 };
 
 /**
@@ -13,27 +13,33 @@ type Props = WebViewProps & {
  * (por ejemplo, buscando el código de verificación) y sin esto queda en blanco para siempre.
  */
 export function Web({ onReinicio, ...props }: Props) {
-  const [caida, setCaida] = useState(false);
-  const abierta = useRef(0);
+	const [caida, setCaida] = useState(false);
+	const abierta = useRef(0);
 
-  const alCaer = (e: any) => {
-    // Si vuelve a caer enseguida y a la vista, reabrirla sería un bucle.
-    if (AppState.currentState === 'active' && Date.now() - abierta.current < 5_000) props.onError?.(e);
-    else setCaida(true);
-  };
+	const alCaer = (e: any) => {
+		// Si vuelve a caer enseguida y a la vista, reabrirla sería un bucle.
+		if (AppState.currentState === 'active' && Date.now() - abierta.current < 5_000)
+			props.onError?.(e);
+		else setCaida(true);
+	};
 
-  useEffect(() => {
-    if (!caida) return;
-    const volver = () => {
-      abierta.current = Date.now();
-      onReinicio?.();
-      setCaida(false);
-    };
-    if (AppState.currentState === 'active') return volver();
-    // Reabrirla en segundo plano gastaría la memoria que el teléfono acaba de pedir.
-    const sub = AppState.addEventListener('change', (estado) => estado === 'active' && volver());
-    return () => sub.remove();
-  }, [caida]);
+	useEffect(() => {
+		if (!caida) return;
+		const volver = () => {
+			abierta.current = Date.now();
+			onReinicio?.();
+			setCaida(false);
+		};
+		if (AppState.currentState === 'active') return volver();
+		// Reabrirla en segundo plano gastaría la memoria que el teléfono acaba de pedir.
+		const sub = AppState.addEventListener(
+			'change',
+			(estado) => estado === 'active' && volver()
+		);
+		return () => sub.remove();
+	}, [caida, onReinicio]);
 
-  return caida ? null : <WebView {...props} onRenderProcessGone={alCaer} onContentProcessDidTerminate={alCaer} />;
+	return caida ? null : (
+		<WebView {...props} onRenderProcessGone={alCaer} onContentProcessDidTerminate={alCaer} />
+	);
 }

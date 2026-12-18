@@ -73,6 +73,7 @@ sha256sum -c MiUPC-1.0.0.apk.sha256
 ## Desarrollo y Expo Go
 
 ### Requisitos
+
 - [Node.js](https://nodejs.org/) instalado en tu computadora.
 - **Expo Go** en tu celular (Android o iPhone), en la **misma red Wi-Fi** que la PC.
 
@@ -86,6 +87,7 @@ npx expo start
 Escanea el código QR desde **Expo Go** (Android) o la **Cámara** (iPhone).
 
 > **¿Se queda cargando en Windows?** Si el Firewall bloquea el puerto `8081`, abre **PowerShell como Administrador** y ejecuta:
+>
 > ```powershell
 > New-NetFirewallRule -DisplayName "Expo Mi UPC" -Direction Inbound -Protocol TCP -LocalPort 8081 -Action Allow -Profile Any
 > ```
