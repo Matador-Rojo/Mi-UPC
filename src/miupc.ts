@@ -235,6 +235,14 @@ export function sumarDias(iso: string, n: number) {
 }
 export const lunesDe = (iso: string) => sumarDias(iso, -((deIso(iso).getDay() + 6) % 7));
 export const fechaLarga = (d: Date) => `${DIAS[d.getDay()]}, ${d.getDate()} ${MESES[d.getMonth()]}. ${d.getFullYear()}`;
+/** La TIU oficial escribe la fecha en el idioma del teléfono: "Dic." en español de Perú, "Dic" en otros españoles, "Dec" en inglés. */
+export function fechaTiu(d: Date, idioma?: string) {
+  const parte = (o: Intl.DateTimeFormatOptions) => {
+    const s = new Intl.DateTimeFormat(idioma, o).format(d);
+    return s[0].toUpperCase() + s.slice(1);
+  };
+  return `${parte({ weekday: 'long' })}, ${d.getDate()} ${parte({ month: 'short' })} ${d.getFullYear()}`;
+}
 export const horaExacta = (d: Date) => `${dos(d.getHours())}:${dos(d.getMinutes())}:${dos(d.getSeconds())}`;
 export function cuando(ms: number, ahora = new Date()) {
   const d = new Date(ms);

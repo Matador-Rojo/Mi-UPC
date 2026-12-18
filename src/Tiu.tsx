@@ -1,18 +1,21 @@
 import Storage from 'expo-sqlite/kv-store';
 import LottieView from 'lottie-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CambiarFoto, SIN_FOTO } from './CambiarFoto';
-import { enModos, F, useEstilos } from './estilo';
-import { estadoTiu, fechaLarga, horaExacta, HORAS_TIU, type Alumno } from './miupc';
+import { enModos, F, Modo, useEstilos, type ModoColor } from './estilo';
+import { estadoTiu, fechaTiu, horaExacta, HORAS_TIU, type Alumno } from './miupc';
 
-export const FONDO = { claro: require('../assets/fondo-tiu-claro.json'), oscuro: require('../assets/fondo-tiu-oscuro.json') };
+const FONDO = require('../assets/fondo-tiu-claro.json');
 
-type Props = { alumno: Alumno; comprobado: number; actualizando: boolean; onActualizar: () => void; onVolver: () => void };
+const AIRE_ARRIBA = 29.6;
+const AIRE_ABAJO = 71.4;
+
+type Props = { modoApp: ModoColor; alumno: Alumno; comprobado: number; actualizando: boolean; onActualizar: () => void; onVolver: () => void };
 
 /** Misma disposición y fondo que la TIU oficial, siempre con los datos que envía UPC: lo único que pone el alumno es la foto. */
-export function Tiu({ alumno, comprobado, actualizando, onActualizar, onVolver }: Props) {
+export function Tiu({ modoApp, alumno, comprobado, actualizando, onActualizar, onVolver }: Props) {
   const { modo, e, s } = useEstilos(estilos);
   const claveFoto = `foto:${alumno.codUsuario}`;
   const [foto, setFoto] = useState(() => Storage.getItemSync(claveFoto));
@@ -24,7 +27,12 @@ export function Tiu({ alumno, comprobado, actualizando, onActualizar, onVolver }
     setCambiando(false);
   };
   const [ahora, setAhora] = useState(() => new Date());
+  const fecha = useMemo(() => fechaTiu(ahora), [ahora.toDateString()]);
   const { bottom } = useSafeAreaInsets();
+  // Regla medida en la oficial con doce pantallas: ancho menos 180, o lo que quepa entre la fecha y la tarjeta.
+  // En pantallas muy cortas la oficial llega a esconder la foto; aquí queda en 100 y se desliza.
+  const [libre, setLibre] = useState({ width: 0, height: 0 });
+  const circulo = libre.height ? Math.max(100, Math.min(libre.width - 180, libre.height - AIRE_ARRIBA - AIRE_ABAJO)) : 0;
 
   useEffect(() => {
     const reloj = setInterval(() => setAhora(new Date()), 250);
@@ -53,16 +61,16 @@ export function Tiu({ alumno, comprobado, actualizando, onActualizar, onVolver }
           <View style={[s.franja, { height: bottom, bottom: -bottom }]} pointerEvents="none" />
           <ScrollView contentContainerStyle={s.contenido}>
             <View style={s.reloj}><Text style={s.hora}>{horaExacta(ahora)}</Text></View>
-            <Text style={s.fecha}>{fechaLarga(ahora)}</Text>
-            <View style={s.centroFoto}>
+            <Text style={s.fecha}>{fecha}</Text>
+            <View style={s.centroFoto} onLayout={(ev) => setLibre(ev.nativeEvent.layout)}>
               <View style={s.aire} />
-              <Pressable onPress={() => setCambiando(true)} style={s.marcoFoto} accessibilityRole="button" accessibilityLabel={foto ? 'Tu foto. Toca para cambiarla' : 'Sin foto. Toca para poner la tuya'}>
-                <Image source={foto ? { uri: foto } : SIN_FOTO[modo]} style={foto ? s.foto : s.sinFoto} />
+              <Pressable onPress={() => setCambiando(true)} style={[s.marcoFoto, { width: circulo, height: circulo, borderRadius: circulo / 2 }]} accessibilityRole="button" accessibilityLabel={foto ? 'Tu foto. Toca para cambiarla' : 'Sin foto. Toca para poner la tuya'}>
+                <Image source={foto ? { uri: foto } : SIN_FOTO[modo]} style={{ height: circulo, width: circulo * (foto ? 212 / 254 : 289 / 254) }} />
               </Pressable>
               <View style={s.aireAbajo} />
             </View>
             <View style={s.tarjeta}>
-              <Text style={s.nombre} numberOfLines={1} adjustsFontSizeToFit>{alumno.nombre.toUpperCase()}</Text>
+              <Text style={s.nombre} textBreakStrategy="simple">{alumno.nombre.toUpperCase()}</Text>
               <Text style={s.etiqueta}>Código de alumno:</Text>
               <Text style={s.valor}>{alumno.codAlumno}</Text>
               <Text style={s.etiqueta}>ID Banner:</Text>
@@ -76,7 +84,7 @@ export function Tiu({ alumno, comprobado, actualizando, onActualizar, onVolver }
           </ScrollView>
         </View>
       )}
-      {cambiando && <CambiarFoto actual={foto} onCambiar={cambiarFoto} onCerrar={() => setCambiando(false)} />}
+      {cambiando && <Modo.Provider value={modoApp}><CambiarFoto actual={foto} onCambiar={cambiarFoto} onCerrar={() => setCambiando(false)} /></Modo.Provider>}
     </View>
   );
 }
@@ -103,7 +111,7 @@ export function Barra({ titulo, onVolver }: { titulo: string; onVolver: () => vo
 
 /** La app oficial estira el fondo hasta llenar la pantalla; LottieView no tiene ese modo, por eso se escala a mano. */
 function Fondo() {
-  const { modo, s } = useEstilos(estilos);
+  const { s } = useEstilos(estilos);
   const [t, setT] = useState({ width: 0, height: 0 });
   const alto = (t.width * 702) / 440;
   return (
@@ -113,7 +121,7 @@ function Fondo() {
     >
       {alto > 0 && (
         <LottieView
-          key={modo} source={FONDO[modo]} autoPlay loop
+          source={FONDO} autoPlay loop
           style={{ width: t.width, height: alto, transform: [{ scaleY: t.height / alto }] }}
         />
       )}
@@ -121,7 +129,7 @@ function Fondo() {
   );
 }
 
-// Medidas tomadas de una captura de la TIU oficial. El alto de línea fijo evita que cada teléfono reparta distinto el espacio.
+// Medidas tomadas de la TIU oficial en doce tamaños de pantalla.
 const estilos = enModos((C) => StyleSheet.create({
   todo: { flex: 1, backgroundColor: C.fondo },
   barra: { flexDirection: 'row', alignItems: 'center', height: 61, borderBottomWidth: 1, borderColor: C.lineaTiu },
@@ -138,21 +146,21 @@ const estilos = enModos((C) => StyleSheet.create({
   reloj: { alignSelf: 'center', backgroundColor: C.lila, borderRadius: 8, paddingHorizontal: 22, paddingVertical: 8, marginTop: 20 },
   hora: { fontFamily: F.texto, fontSize: 36, color: C.fuerte },
   fecha: { fontFamily: F.texto, fontSize: 16, color: C.suave, textAlign: 'center', marginTop: 8 },
-  centroFoto: { flexGrow: 1, paddingTop: 15, paddingBottom: 35, alignItems: 'center' },
-  // Más espacio debajo que encima de la foto, como en la oficial.
+  centroFoto: { flexGrow: 1, paddingTop: AIRE_ARRIBA, paddingBottom: AIRE_ABAJO, alignItems: 'center' },
+  // Lo que sobra de alto se reparte 3 a 7, medido en la oficial.
   aire: { flexGrow: 3 },
   aireAbajo: { flexGrow: 7 },
-  // Medido en la TIU oficial: círculo de 254 sin color propio, así las nubes se ven a los costados de la foto vertical.
-  marcoFoto: { width: 254, height: 254, borderRadius: 127, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  foto: { width: 212, height: 254 },
-  sinFoto: { width: 289, height: 254 },
+  // Sin color propio, así las nubes se ven a los costados de la foto vertical.
+  marcoFoto: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   tarjeta: { backgroundColor: C.tarjeta, borderRadius: 12, marginHorizontal: 20, marginBottom: 40, paddingHorizontal: 16, paddingVertical: 20, alignItems: 'center' },
-  nombre: { fontFamily: F.titular, fontSize: 39.7, lineHeight: 52.4, color: C.rojo, textAlign: 'center', marginBottom: 1.3 },
-  etiqueta: { fontFamily: F.texto, fontSize: 13.6, lineHeight: 17, color: C.suave },
-  valor: { fontFamily: F.texto, fontWeight: '700', fontSize: 16, lineHeight: 19, color: C.suave, marginTop: 6.3, marginBottom: 9.9 },
-  carrera: { textAlign: 'center', marginTop: 8.8, marginBottom: 7.3 },
+  // Si no entra, pasa a otra línea sin achicar la letra, como en la oficial.
+  nombre: { fontFamily: F.titular, fontSize: 39.7, lineHeight: 46.5, paddingTop: 3, color: C.rojo, textAlign: 'center', marginBottom: 4.1 },
+  // Sin lineHeight: con letra grande Android lo agranda menos que la letra y los renglones se juntan.
+  etiqueta: { fontFamily: F.texto, fontSize: 13.6, includeFontPadding: false, color: C.suave },
+  valor: { fontFamily: F.texto, fontWeight: '700', fontSize: 16, includeFontPadding: false, color: C.suave, marginTop: 6.9, marginBottom: 10.5 },
+  carrera: { textAlign: 'center', marginTop: 9, marginBottom: 7.5 },
   filaCampus: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  campus: { fontFamily: F.texto, fontSize: 16, lineHeight: 19, color: C.suave },
+  campus: { fontFamily: F.texto, fontSize: 16, includeFontPadding: false, color: C.suave },
   pin: { width: 16, height: 15, alignItems: 'center' },
   bolita: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#DE3434' },
   brillo: { width: 2.5, height: 2.5, borderRadius: 1.25, marginTop: 2, marginLeft: 3.5, backgroundColor: '#FFB3A8' },

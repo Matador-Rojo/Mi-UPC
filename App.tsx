@@ -135,7 +135,9 @@ export default function App() {
   const sesion = useRef<Sesion | null>(null);
   const [modo, setModo] = useState<ModoColor>(() => (Storage.getItemSync(CLAVE_MODO) === 'oscuro' ? 'oscuro' : 'claro'));
   const otroModo = modo === 'claro' ? 'oscuro' : 'claro';
-  const e = comunes[modo], s = estilos[modo];
+  // El TIU siempre va en claro, como el oficial.
+  const modoVisible = encima === 'TIU' ? 'claro' : modo;
+  const e = comunes[modoVisible], s = estilos[modoVisible];
 
   const cambiarModo = () => {
     Storage.setItemSync(CLAVE_MODO, otroModo);
@@ -296,13 +298,13 @@ export default function App() {
     return () => atras.remove();
   }, [!datos, seccion]);
 
-  const salir = () => avisar('¿Cerrar sesión?', 'Se borrarán tus datos de este teléfono. Tu correo quedará guardado para volver a entrar.', [
+  const salir = () => avisar('¿Cerrar sesión?', 'Se borrarán de este teléfono tus datos, notas y cursos. Tu correo y la foto de tu TIU quedarán guardados para cuando vuelvas.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Cerrar sesión', style: 'destructive', onPress: () => {
       sesion.current = null;
       Storage.removeItemSync(CLAVE);
       if (datos) {
-        Storage.removeItemSync(`foto:${datos.alumno.codUsuario}`);
+        // La foto del TIU se queda: va con el código del alumno, así que otra cuenta no la ve.
         borrarCursos(datos.alumno.codUsuario);
         Storage.setItemSync(CLAVE_CUENTA, datos.alumno.codUsuario);
       }
@@ -325,8 +327,8 @@ export default function App() {
 
   if (!fuentes && !errorFuentes) return null;
   return (
-    <Modo.Provider value={modo}><SafeAreaProvider>
-      <StatusBar style={modo === 'claro' ? 'dark' : 'light'} />
+    <Modo.Provider value={modoVisible}><SafeAreaProvider>
+      <StatusBar style={modoVisible === 'claro' ? 'dark' : 'light'} />
       <SafeAreaView style={s.pantalla}>
         {acceso === 'visible' ? (
           <View style={s.todo}>
@@ -370,7 +372,7 @@ export default function App() {
               </View>
             )}
             {encima === 'TIU' ? (
-              <Tiu alumno={datos.alumno} comprobado={datos.comprobado} actualizando={cargando || !!acceso} onActualizar={refrescar} onVolver={() => setEncima(null)} />
+              <Tiu modoApp={modo} alumno={datos.alumno} comprobado={datos.comprobado} actualizando={cargando || !!acceso} onActualizar={refrescar} onVolver={() => setEncima(null)} />
             ) : encima && 'curso' in encima ? (
               <Curso alumno={datos.alumno} curso={encima.curso} onVolver={() => setEncima(null)} />
             ) : encima ? (

@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -87,6 +88,7 @@ export function CambiarFoto({ actual, onCambiar, onCerrar }: Props) {
   const cumple = resultado?.problemas.length === 0;
   return (
     <Modal animationType="slide" onRequestClose={onCerrar}>
+      <StatusBar style={modo === 'claro' ? 'dark' : 'light'} />
       <SafeAreaProvider>
         <SafeAreaView style={s.pantalla}>
           <ScrollView contentContainerStyle={s.contenido}>

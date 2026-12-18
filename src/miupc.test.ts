@@ -115,4 +115,6 @@ test('fechas', () => {
   assert.equal(m.lunesDe('2026-12-07'), '2026-12-07');
   assert.equal(m.sumarDias('2026-12-31', 1), '2027-01-01');
   assert.equal(m.fechaLarga(m.deIso('2026-12-12')), 'Sábado, 12 Dic. 2026');
+  for (const [idioma, fecha] of [['es-PE', 'Viernes, 18 Dic. 2026'], ['es-US', 'Viernes, 18 Dic 2026'], ['en-US', 'Friday, 18 Dec 2026']])
+    assert.equal(m.fechaTiu(m.deIso('2026-12-18'), idioma), fecha);
 });
