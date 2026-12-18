@@ -1,0 +1,358 @@
+// Configura la actualización propia de Mi UPC desde GitHub Releases (solo Android).
+// Agrega el permiso REQUEST_INSTALL_PACKAGES, un FileProvider privado en cacheDir/actualizaciones/
+// y un módulo nativo en Kotlin que descarga el APK, comprueba su SHA-256 y abre el instalador de Android.
+const fs = require('fs');
+const path = require('path');
+const { withAndroidManifest, withDangerousMod, withMainApplication } = require('expo/config-plugins');
+
+const PERMISO_INSTALAR = 'android.permission.REQUEST_INSTALL_PACKAGES';
+const AUTORIDAD_SUFIJO = '.actualizador.fileprovider';
+const RECURSO_RUTAS = '@xml/actualizador_rutas';
+
+const XML_RUTAS = `<?xml version="1.0" encoding="utf-8"?>
+<paths>
+  <cache-path name="actualizaciones" path="actualizaciones/" />
+</paths>
+`;
+
+const codigoModulo = (paquete) => `package ${paquete}
+
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReactContextBaseJavaModule
+import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.modules.core.DeviceEventManagerModule
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+
+class ActualizadorModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx) {
+  private val descargando = AtomicBoolean(false)
+
+  override fun getName(): String = "ActualizadorApk"
+
+  @ReactMethod
+  fun addListener(eventName: String) {
+    // Requerido por NativeEventEmitter en React Native.
+  }
+
+  @ReactMethod
+  fun removeListeners(count: Int) {
+    // Requerido por NativeEventEmitter en React Native.
+  }
+
+  @ReactMethod
+  fun versionInstalada(promise: Promise) {
+    try {
+      val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.PackageInfoFlags.of(0))
+      } else {
+        @Suppress("DEPRECATION")
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+      }
+      val codigo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        info.longVersionCode
+      } else {
+        @Suppress("DEPRECATION")
+        info.versionCode.toLong()
+      }
+      val mapa = Arguments.createMap().apply {
+        putString("version", info.versionName ?: "0.0.0")
+        putDouble("versionCode", codigo.toDouble())
+      }
+      promise.resolve(mapa)
+    } catch (e: Exception) {
+      promise.reject("VERSION_ERROR", e.message, e)
+    }
+  }
+
+  @ReactMethod
+  fun puedeInstalar(promise: Promise) {
+    try {
+      val permitido = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        ctx.packageManager.canRequestPackageInstalls()
+      } else {
+        true
+      }
+      promise.resolve(permitido)
+    } catch (e: Exception) {
+      promise.reject("PERMISO_ERROR", e.message, e)
+    }
+  }
+
+  @ReactMethod
+  fun abrirPermisoInstalar(promise: Promise) {
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val intent = Intent(
+          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+          Uri.parse("package:\${ctx.packageName}")
+        ).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        ctx.startActivity(intent)
+      }
+      promise.resolve(true)
+    } catch (e: Exception) {
+      promise.reject("AJUSTES_ERROR", e.message, e)
+    }
+  }
+
+  @ReactMethod
+  fun limpiarCache(promise: Promise) {
+    try {
+      val dir = File(ctx.cacheDir, "actualizaciones")
+      if (dir.exists()) {
+        dir.listFiles()?.forEach { it.delete() }
+      }
+      promise.resolve(true)
+    } catch (e: Exception) {
+      promise.reject("LIMPIEZA_ERROR", e.message, e)
+    }
+  }
+
+  @ReactMethod
+  fun descargarEInstalar(urlApk: String, sha256Esperado: String, promise: Promise) {
+    val esperado = sha256Esperado.trim().lowercase()
+    if (!esperado.matches(Regex("^[0-9a-f]{64}$"))) {
+      promise.reject("SHA256_INVALIDO", "La huella SHA-256 esperada no es válida.")
+      return
+    }
+    if (!esUrlGitHubSegura(urlApk)) {
+      promise.reject("URL_NO_PERMITIDA", "La dirección de descarga no corresponde a GitHub Releases.")
+      return
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
+      promise.reject("SIN_PERMISO", "Activa el permiso para instalar aplicaciones desconocidas.")
+      return
+    }
+    if (!descargando.compareAndSet(false, true)) {
+      promise.reject("EN_CURSO", "Ya hay una descarga en progreso.")
+      return
+    }
+
+    Thread {
+      val dir = File(ctx.cacheDir, "actualizaciones").apply { mkdirs() }
+      val temporal = File(dir, "actualizacion.tmp")
+      val destino = File(dir, "actualizacion.apk")
+      try {
+        dir.listFiles()?.forEach { it.delete() }
+        val calculado = descargarConHash(urlApk, temporal)
+        val ok = MessageDigest.isEqual(
+          calculado.toByteArray(Charsets.US_ASCII),
+          esperado.toByteArray(Charsets.US_ASCII)
+        )
+        if (!ok) {
+          temporal.delete()
+          promise.reject("SHA256_NO_COINCIDE", "El archivo descargado no coincide con la firma SHA-256.")
+          return@Thread
+        }
+        if (!temporal.renameTo(destino)) {
+          temporal.copyTo(destino, overwrite = true)
+          temporal.delete()
+        }
+
+        val uri = FileProvider.getUriForFile(ctx, "\${ctx.packageName}${AUTORIDAD_SUFIJO}", destino)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+          setDataAndType(uri, "application/vnd.android.package-archive")
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        ctx.startActivity(intent)
+        emitirProgreso(100)
+        promise.resolve(true)
+      } catch (e: Exception) {
+        temporal.delete()
+        destino.delete()
+        promise.reject("DESCARGA_ERROR", e.message ?: "No se pudo descargar la actualización.", e)
+      } finally {
+        descargando.set(false)
+      }
+    }.start()
+  }
+
+  private fun esUrlGitHubSegura(raw: String): Boolean {
+    return try {
+      val u = URL(raw)
+      if (!u.protocol.equals("https", ignoreCase = true)) return false
+      val host = u.host.lowercase()
+      host == "github.com" ||
+        host == "objects.githubusercontent.com" ||
+        host == "release-assets.githubusercontent.com" ||
+        host == "github-releases.githubusercontent.com"
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  private fun descargarConHash(urlInicial: String, archivo: File): String {
+    var actual = urlInicial
+    var conn: HttpURLConnection? = null
+    for (salto in 0 until 6) {
+      if (!esUrlGitHubSegura(actual)) {
+        throw IllegalArgumentException("Redirección fuera de GitHub Releases.")
+      }
+      val c = (URL(actual).openConnection() as HttpURLConnection).apply {
+        instanceFollowRedirects = false
+        connectTimeout = 25_000
+        readTimeout = 45_000
+        setRequestProperty("User-Agent", "MiUPC-Android")
+      }
+      val codigo = c.responseCode
+      if (codigo in 301..308 && codigo != 304) {
+        val destino = c.getHeaderField("Location")
+        c.disconnect()
+        if (destino.isNullOrBlank()) throw IllegalStateException("Redirección sin destino.")
+        actual = URL(URL(actual), destino).toString()
+        continue
+      }
+      if (codigo != HttpURLConnection.HTTP_OK) {
+        c.disconnect()
+        throw IllegalStateException("GitHub respondió con código $codigo.")
+      }
+      conn = c
+      break
+    }
+
+    val activa = conn ?: throw IllegalStateException("Demasiadas redirecciones al descargar el APK.")
+    try {
+      val total = activa.contentLengthLong
+      val digest = MessageDigest.getInstance("SHA-256")
+      val buffer = ByteArray(64 * 1024)
+      var leidos = 0L
+      var ultimoPct = -1
+
+      activa.inputStream.use { entrada ->
+        FileOutputStream(archivo).use { salida ->
+          while (true) {
+            val n = entrada.read(buffer)
+            if (n <= 0) break
+            salida.write(buffer, 0, n)
+            digest.update(buffer, 0, n)
+            leidos += n
+            if (total > 0) {
+              val pct = ((leidos * 100L) / total).toInt().coerceIn(0, 99)
+              if (pct >= ultimoPct + 2) {
+                ultimoPct = pct
+                emitirProgreso(pct)
+              }
+            }
+          }
+          salida.flush()
+        }
+      }
+      return digest.digest().joinToString("") { "%02x".format(it) }
+    } finally {
+      activa.disconnect()
+    }
+  }
+
+  private fun emitirProgreso(porcentaje: Int) {
+    if (!ctx.hasActiveReactInstance()) return
+    try {
+      ctx
+        .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+        .emit("actualizacionProgreso", porcentaje)
+    } catch (_: Exception) {
+    }
+  }
+}
+`;
+
+const codigoPaquete = (paquete) => `package ${paquete}
+
+import com.facebook.react.ReactPackage
+import com.facebook.react.bridge.NativeModule
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.uimanager.ViewManager
+
+class ActualizadorPackage : ReactPackage {
+  override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> =
+    listOf(ActualizadorModule(reactContext))
+
+  override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> =
+    emptyList()
+}
+`;
+
+module.exports = (config) => {
+  const paquete = config.android?.package;
+  if (!paquete) throw new Error('plugins/actualizador.js: falta android.package en app.json.');
+
+  config = withAndroidManifest(config, (c) => {
+    const manifest = c.modResults.manifest;
+    manifest['uses-permission'] = manifest['uses-permission'] || [];
+    const yaPermiso = manifest['uses-permission'].some(
+      (p) => p.$?.['android:name'] === PERMISO_INSTALAR,
+    );
+    if (!yaPermiso) {
+      manifest['uses-permission'].push({ $: { 'android:name': PERMISO_INSTALAR } });
+    }
+
+    const app = manifest.application?.[0];
+    if (!app) throw new Error('plugins/actualizador.js: no se encontró <application> en AndroidManifest.xml.');
+    app.provider = app.provider || [];
+    const autoridad = `\${applicationId}${AUTORIDAD_SUFIJO}`;
+    const yaProvider = app.provider.some((p) => p.$?.['android:authorities'] === autoridad);
+    if (!yaProvider) {
+      app.provider.push({
+        $: {
+          'android:name': 'androidx.core.content.FileProvider',
+          'android:authorities': autoridad,
+          'android:exported': 'false',
+          'android:grantUriPermissions': 'true',
+        },
+        'meta-data': [
+          {
+            $: {
+              'android:name': 'android.support.FILE_PROVIDER_PATHS',
+              'android:resource': RECURSO_RUTAS,
+            },
+          },
+        ],
+      });
+    }
+    return c;
+  });
+
+  config = withDangerousMod(config, [
+    'android',
+    (c) => {
+      const main = path.join(c.modRequest.platformProjectRoot, 'app', 'src', 'main');
+      const dirXml = path.join(main, 'res', 'xml');
+      fs.mkdirSync(dirXml, { recursive: true });
+      fs.writeFileSync(path.join(dirXml, 'actualizador_rutas.xml'), XML_RUTAS, 'utf8');
+
+      const dirJava = path.join(main, 'java', ...paquete.split('.'));
+      fs.mkdirSync(dirJava, { recursive: true });
+      fs.writeFileSync(path.join(dirJava, 'ActualizadorModule.kt'), codigoModulo(paquete), 'utf8');
+      fs.writeFileSync(path.join(dirJava, 'ActualizadorPackage.kt'), codigoPaquete(paquete), 'utf8');
+      return c;
+    },
+  ]);
+
+  config = withMainApplication(config, (c) => {
+    let src = c.modResults.contents;
+    if (!src.includes('ActualizadorPackage()')) {
+      const patron = /PackageList\(this\)\.packages\.apply\s*\{/;
+      if (!patron.test(src)) {
+        throw new Error('plugins/actualizador.js: cambió la plantilla de MainApplication.kt; revisa el registro de paquetes.');
+      }
+      src = src.replace(patron, (m) => `${m}\n          add(ActualizadorPackage())`);
+    }
+    c.modResults.contents = src;
+    return c;
+  });
+
+  return config;
+};

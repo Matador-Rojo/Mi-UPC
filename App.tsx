@@ -23,7 +23,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import appJson from './app.json';
 import { Acceso } from './src/Acceso';
+import { consultarActualizacion, HORAS_ENTRE_REVISIONES, URL_RELEASES_WEB, type Actualizacion } from './src/actualizador';
 import { avisar, Avisos } from './src/Avisos';
 import { Bienvenida, FondoAtmosferico, PaginaWeb } from './src/Bienvenida';
 import { type CursoAula } from './src/blackboard';
@@ -31,6 +33,10 @@ import { Curso } from './src/Curso';
 import { Cursos } from './src/Cursos';
 import { comunes, enModos, F, Modo, type ModoColor } from './src/estilo';
 import { Horario } from './src/Horario';
+import {
+  abrirPermisoInstalar, descargarEInstalarApk, limpiarCacheApk,
+  puedeInstalarApk, soportaInstalacionApk, versionActual,
+} from './src/instalador';
 import { borrarCursos } from './src/Lectura';
 import { ALTO_MENU, Menu, type Seccion } from './src/Menu';
 import {
@@ -48,6 +54,8 @@ const CLAVE_MODO = 'modo';
 const CLAVE_CUENTA = 'cuenta';
 /** Hora en que se abrió Microsoft; existe solo mientras no termina. */
 const CLAVE_ENTRANDO = 'entrando';
+const CLAVE_ACT_REVISADO = 'actualizacion:revisado';
+const CLAVE_ACT_OMITIDA = 'actualizacion:omitida';
 /** Con poca memoria, el teléfono cierra la app mientras buscas tu código en otra. Al volver se sigue en Microsoft. */
 const seguirEntrando = () => Date.now() - Number(Storage.getItemSync(CLAVE_ENTRANDO) ?? 0) < 15 * 60_000;
 
@@ -72,6 +80,11 @@ export default function App() {
   const [encima, setEncima] = useState<'TIU' | Pagina | { curso: CursoAula } | null>(null);
   const [cargando, setCargando] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; entrar?: boolean } | null>(null);
+  const [versionApp, setVersionApp] = useState(appJson.expo.version);
+  const [nuevaVersion, setNuevaVersion] = useState<Actualizacion | null>(null);
+  const [buscandoAct, setBuscandoAct] = useState(false);
+  const [progresoAct, setProgresoAct] = useState<number | null>(null);
+  const [actOmitida, setActOmitida] = useState(() => Storage.getItemSync(CLAVE_ACT_OMITIDA));
   const [fuentes, errorFuentes] = useFonts([
     {
       fontFamily: F.texto,
@@ -178,6 +191,83 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
+  // Limpia APK anteriores de la caché y revisa en silencio si hay una versión nueva en GitHub Releases.
+  const buscarActualizacion = async (manual: boolean) => {
+    if (buscandoAct || progresoAct !== null) return;
+    setBuscandoAct(true);
+    try {
+      const actual = await versionActual();
+      setVersionApp(actual.version);
+      const encontrada = await consultarActualizacion(actual);
+      Storage.setItemSync(CLAVE_ACT_REVISADO, String(Date.now()));
+      setNuevaVersion(encontrada);
+      if (manual) {
+        if (encontrada) {
+          Storage.removeItemSync(CLAVE_ACT_OMITIDA);
+          setActOmitida(null);
+        } else {
+          avisar('Mi UPC está al día', `Ya tienes la versión más reciente (${actual.version}).`, [{ text: 'Aceptar' }]);
+        }
+      }
+    } catch (err) {
+      if (manual) {
+        avisar('No se pudo revisar', (err as Error).message || 'Revisa tu conexión a internet e inténtalo de nuevo.', [{ text: 'Aceptar' }]);
+      }
+    } finally {
+      setBuscandoAct(false);
+    }
+  };
+
+  useEffect(() => {
+    void limpiarCacheApk();
+    void versionActual().then((v) => setVersionApp(v.version));
+    const ultima = Number(Storage.getItemSync(CLAVE_ACT_REVISADO) ?? 0);
+    if (Date.now() - ultima >= HORAS_ENTRE_REVISIONES * 3_600_000) {
+      void buscarActualizacion(false);
+    }
+  }, []);
+
+  const instalarActualizacion = async () => {
+    if (!nuevaVersion || progresoAct !== null) return;
+    if (!soportaInstalacionApk()) {
+      avisar(
+        `Versión ${nuevaVersion.version} disponible`,
+        'La instalación directa funciona en el APK propio de Android. Puedes ver el lanzamiento en GitHub.',
+        [
+          { text: 'Cerrar', style: 'cancel' },
+          { text: 'Ver release', onPress: () => setEncima({ titulo: 'ACTUALIZACIÓN', url: URL_RELEASES_WEB }) },
+        ],
+      );
+      return;
+    }
+    const permitido = await puedeInstalarApk();
+    if (!permitido) {
+      avisar(
+        'Permiso necesario',
+        'Para actualizar Mi UPC, activa "Permitir desde esta fuente" en los ajustes de Android y vuelve aquí.',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Abrir ajustes', onPress: () => { void abrirPermisoInstalar(); } },
+        ],
+      );
+      return;
+    }
+    setProgresoAct(0);
+    try {
+      await descargarEInstalarApk(nuevaVersion.urlApk, nuevaVersion.sha256, setProgresoAct);
+    } catch (err) {
+      avisar('No se pudo actualizar', (err as Error).message || 'Inténtalo de nuevo más tarde.', [{ text: 'Aceptar' }]);
+    } finally {
+      setProgresoAct(null);
+    }
+  };
+
+  const omitirActualizacion = () => {
+    if (!nuevaVersion) return;
+    Storage.setItemSync(CLAVE_ACT_OMITIDA, nuevaVersion.etiqueta);
+    setActOmitida(nuevaVersion.etiqueta);
+  };
+
   const entrar = () => {
     Storage.setItemSync(CLAVE_ENTRANDO, String(Date.now()));
     setAcceso('visible');
@@ -256,6 +346,22 @@ export default function App() {
               {/* Cursos tiene su propia hora y su propio botón: viene de otro servidor. */}
               {seccion !== 'Cursos' && <Pressable onPress={refrescar} hitSlop={12} accessibilityRole="button"><Text style={s.enlace}>Actualizar</Text></Pressable>}
             </View>}
+            {/* Aviso discreto cuando hay una versión nueva en GitHub Releases. */}
+            {!encima && nuevaVersion && actOmitida !== nuevaVersion.etiqueta && (
+              <View style={[e.fila, s.aviso]}>
+                <Text style={[e.texto, s.todo]}>
+                  {progresoAct !== null
+                    ? `Descargando Mi UPC ${nuevaVersion.version}… ${progresoAct}%`
+                    : `Nueva versión ${nuevaVersion.version} disponible`}
+                </Text>
+                {progresoAct === null && (
+                  <>
+                    <Pressable onPress={omitirActualizacion} hitSlop={10} accessibilityRole="button"><Text style={e.suave}>Después</Text></Pressable>
+                    <Pressable onPress={() => { void instalarActualizacion(); }} hitSlop={10} accessibilityRole="button"><Text style={s.enlace}>Actualizar</Text></Pressable>
+                  </>
+                )}
+              </View>
+            )}
             {/* Sin internet el TIU se muestra limpio mientras siga vigente. */}
             {aviso && (encima !== 'TIU' || estadoTiu(datos.alumno.estado, datos.comprobado) !== 'vigente') && (
               <View style={[e.fila, s.aviso]}>
@@ -275,7 +381,22 @@ export default function App() {
                   {seccion === 'Inicio' && <Horario datos={datos.horario} />}
                   {seccion === 'Cursos' && <Cursos alumno={datos.alumno} onCurso={(curso) => setEncima({ curso })} />}
                   {seccion === 'Académico' && <Notas key={datos.historial ? 1 : 0} programas={datos.historial} />}
-                  {seccion === 'Perfil' && <Perfil alumno={datos.alumno} onModo={cambiarModo} onPagina={setEncima} onSalir={salir} />}
+                  {seccion === 'Perfil' && (
+                    <Perfil
+                      alumno={datos.alumno}
+                      actualizacion={{
+                        versionActual: versionApp,
+                        disponible: nuevaVersion,
+                        buscando: buscandoAct,
+                        progreso: progresoAct,
+                        onBuscar: () => { void buscarActualizacion(true); },
+                        onInstalar: () => { void instalarActualizacion(); },
+                      }}
+                      onModo={cambiarModo}
+                      onPagina={setEncima}
+                      onSalir={salir}
+                    />
+                  )}
                 </View>
                 <Menu seccion={seccion} onSeccion={setSeccion} onTiu={() => { setEncima('TIU'); alVolver.current(); }} />
               </>

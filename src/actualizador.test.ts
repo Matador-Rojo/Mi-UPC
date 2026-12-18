@@ -1,0 +1,95 @@
+// Ejecutar con: npm test. Todos los datos son inventados.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as a from './actualizador.ts';
+
+const HASH_OK = 'a'.repeat(64);
+const releaseBase = (extra: Partial<a.ReleaseGitHub> = {}): a.ReleaseGitHub => ({
+  tag_name: 'v1.1.0',
+  body: 'Mejoras de rendimiento.\nversionCode: 2',
+  draft: false,
+  prerelease: false,
+  assets: [
+    {
+      name: 'MiUPC-1.1.0.apk',
+      browser_download_url: 'https://github.com/Matador-Rojo/Mi-UPC/releases/download/v1.1.0/MiUPC-1.1.0.apk',
+      size: 76_800_000,
+    },
+    {
+      name: 'MiUPC-1.1.0.apk.sha256',
+      browser_download_url: 'https://github.com/Matador-Rojo/Mi-UPC/releases/download/v1.1.0/MiUPC-1.1.0.apk.sha256',
+      size: 82,
+    },
+  ],
+  ...extra,
+});
+
+test('compara versiones semánticas correctamente', () => {
+  assert.equal(a.esVersionMayor('v1.0.1', '1.0.0'), true);
+  assert.equal(a.esVersionMayor('1.1.0', '1.0.9'), true);
+  assert.equal(a.esVersionMayor('2.0.0', '1.9.9'), true);
+  assert.equal(a.esVersionMayor('v1.0.0', '1.0.0'), false);
+  assert.equal(a.esVersionMayor('0.9.9', '1.0.0'), false);
+  assert.equal(a.esVersionMayor('beta', '1.0.0'), false);
+});
+
+test('acepta solo URLs HTTPS de GitHub Releases', () => {
+  assert.equal(a.urlPermitida('https://github.com/Matador-Rojo/Mi-UPC/releases/download/v1.0.0/MiUPC-1.0.0.apk'), true);
+  assert.equal(a.urlPermitida('https://objects.githubusercontent.com/github-production-release-asset/123'), true);
+  assert.equal(a.urlPermitida('http://github.com/Matador-Rojo/Mi-UPC/releases/download/v1.0.0/MiUPC-1.0.0.apk'), false);
+  assert.equal(a.urlPermitida('https://otro-sitio.example/MiUPC.apk'), false);
+});
+
+test('lee la huella SHA-256 de un .sha256 o de SHA256SUMS y rechaza huellas inválidas', () => {
+  assert.equal(a.leerSha256(`${HASH_OK.toUpperCase()}  MiUPC-1.1.0.apk\n`, 'MiUPC-1.1.0.apk'), HASH_OK);
+  assert.equal(a.leerSha256(`${HASH_OK} *MiUPC-1.1.0.apk`, 'MiUPC-1.1.0.apk'), HASH_OK);
+  assert.equal(a.leerSha256(HASH_OK, 'MiUPC-1.1.0.apk'), HASH_OK);
+  assert.equal(
+    a.leerSha256(`${'b'.repeat(64)}  Otro.apk\n${HASH_OK}  MiUPC-1.1.0.apk\n`, 'MiUPC-1.1.0.apk'),
+    HASH_OK,
+  );
+  assert.equal(a.leerSha256(`${HASH_OK}  Otro.apk`, 'MiUPC-1.1.0.apk'), null);
+  assert.equal(a.leerSha256('no-es-un-hash', 'MiUPC-1.1.0.apk'), null);
+});
+
+test('leerRelease exige versión mayor, APK y archivo .sha256 o SHA256SUMS', () => {
+  const ok = a.leerRelease(releaseBase(), { version: '1.0.0', versionCode: 1 });
+  assert.equal(ok?.version, '1.1.0');
+  assert.equal(ok?.versionCode, 2);
+  assert.equal(ok?.nombreApk, 'MiUPC-1.1.0.apk');
+
+  // Misma versión o menor -> null
+  assert.equal(a.leerRelease(releaseBase(), { version: '1.1.0', versionCode: 2 }), null);
+  assert.equal(a.leerRelease(releaseBase({ tag_name: 'v1.0.0', body: '' }), { version: '1.0.0', versionCode: 1 }), null);
+
+  // Borrador o pre-release -> null
+  assert.equal(a.leerRelease(releaseBase({ draft: true }), { version: '1.0.0', versionCode: 1 }), null);
+  assert.equal(a.leerRelease(releaseBase({ prerelease: true }), { version: '1.0.0', versionCode: 1 }), null);
+
+  // Sin archivo .sha256 -> null (nunca instala sin comprobar huella)
+  const sinSha = releaseBase({ assets: [releaseBase().assets![0]] });
+  assert.equal(a.leerRelease(sinSha, { version: '1.0.0', versionCode: 1 }), null);
+
+  // Con SHA256SUMS como alternativa -> válido
+  const conSums = releaseBase({
+    assets: [
+      releaseBase().assets![0],
+      { name: 'SHA256SUMS', browser_download_url: 'https://github.com/Matador-Rojo/Mi-UPC/releases/download/v1.1.0/SHA256SUMS' },
+    ],
+  });
+  assert.equal(a.leerRelease(conSums, { version: '1.0.0', versionCode: 1 })?.urlSha256.endsWith('/SHA256SUMS'), true);
+});
+
+test('consultarActualizacion devuelve la actualización lista con su SHA-256 o null si no hay releases', async () => {
+  const sinReleases = (async () => new Response('', { status: 404 })) as typeof fetch;
+  assert.equal(await a.consultarActualizacion({ version: '1.0.0', versionCode: 1 }, sinReleases), null);
+
+  const falsoFetch = (async (url: string | URL | Request) => {
+    const s = String(url);
+    if (s.includes('/releases/latest')) return new Response(JSON.stringify(releaseBase()), { status: 200 });
+    return new Response(`${HASH_OK}  MiUPC-1.1.0.apk\n`, { status: 200 });
+  }) as typeof fetch;
+  const act = await a.consultarActualizacion({ version: '1.0.0', versionCode: 1 }, falsoFetch);
+  assert.equal(act?.version, '1.1.0');
+  assert.equal(act?.sha256, HASH_OK);
+});

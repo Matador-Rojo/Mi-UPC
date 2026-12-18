@@ -1,5 +1,6 @@
 import Storage from 'expo-sqlite/kv-store';
 import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { formatearTamano, type Actualizacion } from './actualizador';
 import { SIN_FOTO } from './CambiarFoto';
 import { enModos, F, useEstilos } from './estilo';
 import { type Alumno } from './miupc';
@@ -10,11 +11,35 @@ const AYUDA: { texto: string; pagina: Pagina }[] = [
   { texto: 'Cambiar mi contraseña', pagina: { titulo: 'CAMBIAR CLAVE', url: 'https://passwordreset.microsoftonline.com/' } },
 ];
 
-type Props = { alumno: Alumno; onModo: () => void; onPagina: (p: Pagina) => void; onSalir: () => void };
+export type EstadoActualizacion = {
+  versionActual: string;
+  disponible: Actualizacion | null;
+  buscando: boolean;
+  progreso: number | null;
+  onBuscar: () => void;
+  onInstalar: () => void;
+};
 
-export function Perfil({ alumno, onModo, onPagina, onSalir }: Props) {
+type Props = {
+  alumno: Alumno;
+  actualizacion: EstadoActualizacion;
+  onModo: () => void;
+  onPagina: (p: Pagina) => void;
+  onSalir: () => void;
+};
+
+export function Perfil({ alumno, actualizacion, onModo, onPagina, onSalir }: Props) {
   const { modo, C, e, s } = useEstilos(estilos);
   const foto = Storage.getItemSync(`foto:${alumno.codUsuario}`);
+  const tamano = actualizacion.disponible ? formatearTamano(actualizacion.disponible.tamano) : '';
+  const ocupada = actualizacion.buscando || actualizacion.progreso !== null;
+  const subActualizacion = actualizacion.progreso !== null
+    ? `Descargando y verificando… ${actualizacion.progreso}%`
+    : actualizacion.buscando
+      ? 'Buscando actualizaciones…'
+      : actualizacion.disponible
+        ? `Nueva versión ${actualizacion.disponible.version}${tamano ? ` (${tamano})` : ''}`
+        : `Versión ${actualizacion.versionActual}`;
   const datos = [
     ['Código de alumno', alumno.codAlumno],
     ['Correo', `${alumno.codUsuario.toLowerCase()}@upc.edu.pe`],
@@ -55,6 +80,26 @@ export function Perfil({ alumno, onModo, onPagina, onSalir }: Props) {
           <Text style={e.texto}>Modo oscuro</Text>
           <Switch value={modo === 'oscuro'} onValueChange={onModo} trackColor={{ false: C.linea, true: C.boton }} thumbColor="#FFFFFF" accessibilityLabel="Modo oscuro" />
         </View>
+        <Pressable
+          onPress={actualizacion.disponible ? actualizacion.onInstalar : actualizacion.onBuscar}
+          disabled={ocupada}
+          style={[e.fila, s.opcion, s.linea]}
+          accessibilityRole="button"
+        >
+          <View style={s.todo}>
+            <Text style={e.texto}>Actualizaciones</Text>
+            <Text style={e.suave}>{subActualizacion}</Text>
+          </View>
+          <Text style={ocupada ? e.suave : s.accion}>
+            {actualizacion.progreso !== null
+              ? `${actualizacion.progreso}%`
+              : actualizacion.buscando
+                ? 'Revisando'
+                : actualizacion.disponible
+                  ? 'Instalar'
+                  : 'Buscar'}
+          </Text>
+        </Pressable>
         <Pressable onPress={onSalir} style={[e.fila, s.opcion, s.linea]} accessibilityRole="button"><Text style={s.salir}>Cerrar sesión</Text></Pressable>
       </View>
     </ScrollView>
@@ -72,5 +117,6 @@ const estilos = enModos((C) => StyleSheet.create({
   grupo: { fontFamily: F.editorial, fontSize: 15, fontWeight: '700', color: C.texto, marginTop: 8, marginBottom: 10 },
   opcion: { minHeight: 52 },
   flecha: { width: 8, height: 8, borderTopWidth: 2, borderRightWidth: 2, borderColor: C.suave, transform: [{ rotate: '45deg' }], marginRight: 4 },
+  accion: { fontFamily: F.editorial, fontSize: 15, fontWeight: '600', color: C.rojo },
   salir: { fontFamily: F.editorial, fontSize: 15, fontWeight: '600', color: C.rojo },
 }));

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Tu UPC",
+    "name": "Mi UPC",
     "slug": "tu-upc",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -8,7 +8,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "pe.privado.tuupc"
+      "bundleIdentifier": "pe.privado.miupc"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,8 +18,9 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "pe.privado.tuupc",
-      "allowBackup": false
+      "package": "pe.privado.miupc",
+      "allowBackup": false,
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -34,7 +35,10 @@
           "cameraPermission": "Tómate la foto de tu TIU.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "./plugins/firma.js",
+      "./plugins/cmake.js",
+      "./plugins/actualizador.js"
     ]
   }
 }
