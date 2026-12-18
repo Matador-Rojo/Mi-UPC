@@ -1,9 +1,10 @@
 import Storage from 'expo-sqlite/kv-store';
+import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { formatearTamano, type Actualizacion } from './actualizador';
 import { SIN_FOTO } from './CambiarFoto';
 import { enModos, F, useEstilos } from './estilo';
-import { type Alumno } from './miupc';
+import { claveFotoTiu, type Alumno } from './miupc';
 
 export type Pagina = { titulo: string; url: string };
 const AYUDA: { texto: string; pagina: Pagina }[] = [
@@ -36,7 +37,7 @@ type Props = {
 
 export function Perfil({ alumno, actualizacion, onModo, onPagina, onSalir }: Props) {
 	const { modo, C, e, s } = useEstilos(estilos);
-	const foto = Storage.getItemSync(`foto:${alumno.codUsuario}`);
+	const [foto] = useState(() => Storage.getItemSync(claveFotoTiu(alumno.codUsuario)));
 	const tamano = actualizacion.disponible ? formatearTamano(actualizacion.disponible.tamano) : '';
 	const ocupada = actualizacion.buscando || actualizacion.progreso !== null;
 	const subActualizacion =

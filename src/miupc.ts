@@ -5,21 +5,23 @@
 const PORTAL = 'https://estudiante.upc.edu.pe';
 const API = 'https://mibe.upc.edu.pe';
 const TENANT = '0e0cb060-09ad-49f5-a005-68b9b49aa1f6';
-const AUTORIDAD = `https://login.microsoftonline.com/${TENANT}`;
+export const AUTORIDAD = `https://login.microsoftonline.com/${TENANT}`;
 const CLIENTE = '96437ad2-7878-4bf1-9418-3ddad181b672';
 export const REDIRECCION = `${PORTAL}/auth/`;
 
 type Fila = Record<string, any>;
-export type Acceso = { token: string; vence: number; codigo: string };
+export type Acceso = { token: string; vence: number; codigo: string; oid?: string };
 export type Alumno = {
 	codUsuario: string;
 	codAlumno: string;
+	codNivel?: string;
 	idBanner: string;
 	nombre: string;
 	carrera: string;
 	campus: string;
 	ciclo: string;
 	estado: string;
+	apellidos?: string; // Falta en los datos guardados por versiones anteriores, hasta la siguiente actualización.
 };
 export type Clase = {
 	fecha: string;
@@ -106,7 +108,8 @@ export function leerRetorno(
 	return { error: /_required$/.test(p.get('error') ?? '') ? 'interaccion' : 'fallo' };
 }
 
-export function leerIdentidad(idToken: string, nonce: string, ahora = Date.now()): string {
+/** Solo para el id_token recibido directamente de Microsoft en el canje HTTPS del código. */
+function identidadMicrosoft(idToken: string, nonce: string, cliente: string, ahora: number) {
 	let c: Fila;
 	try {
 		const b = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
@@ -114,12 +117,24 @@ export function leerIdentidad(idToken: string, nonce: string, ahora = Date.now()
 	} catch {
 		throw new ErrorSesion('Microsoft devolvió una identidad ilegible.');
 	}
-	// Sin verificar la firma: el token llega directo de Microsoft por HTTPS, no a través de la página.
-	if (c.nonce !== nonce || c.aud !== CLIENTE || c.tid !== TENANT || !(c.exp * 1000 > ahora))
+	if (
+		!objeto(c) ||
+		!nonce ||
+		c.nonce !== nonce ||
+		c.aud !== cliente ||
+		c.tid !== TENANT ||
+		!(c.exp * 1000 > ahora) ||
+		(c.nbf != null && c.nbf * 1000 > ahora + 60_000)
+	) {
 		throw new ErrorSesion('La identidad no corresponde a este inicio de sesión.');
+	}
 	const m = /^(u[a-z0-9]{9})@upc\.edu\.pe$/i.exec(String(c.preferred_username));
 	if (!m) throw new ErrorSesion('Entra con tu correo de estudiante UPC.');
-	return m[1].toUpperCase();
+	return { codigo: m[1].toUpperCase(), oid: texto(c.oid) ?? undefined, emisor: c.iss };
+}
+
+export function leerIdentidad(idToken: string, nonce: string, ahora = Date.now()): string {
+	return identidadMicrosoft(idToken, nonce, CLIENTE, ahora).codigo;
 }
 
 /** Una lectura se repite una vez: al volver a la app la red tarda un momento, y UPC a veces falla solo un instante. */
@@ -172,11 +187,8 @@ export async function canjearCodigo(
 		const codigo = Array.isArray(t.error_codes) ? ` (AADSTS${t.error_codes[0]})` : '';
 		throw new ErrorSesion(`Microsoft no completó el inicio de sesión${codigo}.`);
 	}
-	return {
-		token: t.access_token,
-		vence: Date.now() + t.expires_in * 1000,
-		codigo: leerIdentidad(t.id_token, nonce),
-	};
+	const { codigo, oid } = identidadMicrosoft(t.id_token, nonce, CLIENTE, Date.now());
+	return { token: t.access_token, vence: Date.now() + t.expires_in * 1000, codigo, oid };
 }
 
 // --- Lectura de Mi UPC ---
@@ -235,16 +247,215 @@ export function aAlumno(p: Fila): Alumno {
 		if (!v) throw new ErrorUpc(`Mi UPC no envió un dato del perfil (${k}).`);
 		return v;
 	};
+	const apellidos = exigir('apePatImag');
 	return {
 		codUsuario: exigir('codUsuario').toUpperCase(),
 		codAlumno: exigir('codAlumno'),
+		codNivel: texto(p.codNivel) ?? undefined,
 		idBanner: exigir('idBanner'),
-		nombre: `${exigir('nombresImag').split(/\s+/).slice(0, 2).join(' ')} ${exigir('apePatImag')}`,
+		nombre: `${exigir('nombresImag').split(/\s+/).slice(0, 2).join(' ')} ${apellidos}`,
+		apellidos,
 		carrera: exigir('desPrograma'),
 		campus: exigir('desCampus'),
 		ciclo: texto(p.desCiclo) ?? '',
 		estado: exigir('desEstadoAlumno'),
 	};
+}
+
+// Clave propia: las fotos de galería, Microsoft y del portal web no son la foto del TIU.
+export const claveFotoTiu = (codigo: string) => `foto-upc:v1:${codigo.toUpperCase()}`;
+
+// Cliente público Android de Mi UPC oficial (com.upc.superapp 3.17.3, auth_config_single_account_default_prod.json).
+// Se usa solo en la primera descarga de la foto; el token no se guarda ni se solicita offline_access.
+const CLIENTE_APP = 'facff0ec-9a21-4414-b080-8a01accaebe8';
+export const REDIRECCION_APP = 'msauth://com.upc.superapp/7E4uXkPEFmLsLcVeguq5FQqjCk0%3D';
+const REDIRECCION_APP_PLANA = 'msauth://com.upc.superapp/7E4uXkPEFmLsLcVeguq5FQqjCk0=';
+export const ORIGEN_APP = 'msauth://com.upc.superapp';
+const SCOPE_APP = 'openid profile user.read';
+
+export type AccesoFoto = { uso: 'foto-tiu'; codigo: string; vence: number; token: string };
+
+export function urlAccesoApp(o: {
+	reto: string;
+	estado: string;
+	nonce: string;
+	codigo?: string;
+	pedirCuenta?: boolean;
+}) {
+	const p = new URLSearchParams({
+		client_id: CLIENTE_APP,
+		redirect_uri: REDIRECCION_APP,
+		response_type: 'code',
+		response_mode: 'query',
+		scope: SCOPE_APP,
+		code_challenge: o.reto,
+		code_challenge_method: 'S256',
+		state: o.estado,
+		nonce: o.nonce,
+	});
+	if (o.pedirCuenta) p.set('prompt', 'select_account');
+	if (o.codigo) p.set('login_hint', `${o.codigo.toLowerCase()}@upc.edu.pe`);
+	return `${AUTORIDAD}/oauth2/v2.0/authorize?${p}`;
+}
+
+export function esRetornoApp(url: string): boolean {
+	const base = url.split(/[?#]/, 1)[0];
+	return base === REDIRECCION_APP || base === REDIRECCION_APP_PLANA;
+}
+
+export function leerRetornoApp(
+	url: string,
+	estado: string
+): { code: string } | { error: 'estado' | 'cancelado' | 'fallo'; detalle?: string } {
+	if (!esRetornoApp(url)) return { error: 'fallo' };
+	const sinFragmento = url.split('#', 1)[0];
+	const i = sinFragmento.indexOf('?');
+	const p = new URLSearchParams(i >= 0 ? sinFragmento.slice(i + 1) : '');
+	if (!estado || p.get('state') !== estado) return { error: 'estado' };
+	const code = p.get('code');
+	if (code) return { code };
+	const err = p.get('error') ?? '';
+	if (err === 'access_denied') return { error: 'cancelado' };
+	const aadsts = /AADSTS\d+/.exec(p.get('error_description') ?? '')?.[0];
+	return { error: 'fallo', detalle: aadsts ?? (err || undefined) };
+}
+
+export async function canjearCodigoApp(
+	code: string,
+	verificador: string,
+	nonce: string,
+	principal: Pick<Acceso, 'codigo' | 'oid'>,
+	ahora = Date.now()
+): Promise<AccesoFoto> {
+	const r = await pedir(`${AUTORIDAD}/oauth2/v2.0/token`, {
+		method: 'POST',
+		// Cliente público móvil (msauth://): no se envía cabecera Origin porque Entra ID la reserva para SPA.
+		headers: { 'content-type': 'application/x-www-form-urlencoded' },
+		body: new URLSearchParams({
+			client_id: CLIENTE_APP,
+			redirect_uri: REDIRECCION_APP,
+			grant_type: 'authorization_code',
+			code,
+			code_verifier: verificador,
+			scope: SCOPE_APP,
+		}).toString(),
+	});
+	if (r.status >= 500) throw new ErrorUpc('Microsoft no responde. Intenta de nuevo.');
+	const t = await json(r);
+	const venceEn = Number(t.expires_in);
+	if (
+		!r.ok ||
+		typeof t.access_token !== 'string' ||
+		!texto(t.access_token) ||
+		typeof t.id_token !== 'string' ||
+		!Number.isFinite(venceEn) ||
+		venceEn <= 0
+	) {
+		const codigo = Array.isArray(t.error_codes) ? ` (AADSTS${t.error_codes[0]})` : '';
+		throw new ErrorSesion(`Microsoft no completó el acceso a la foto${codigo}.`);
+	}
+	const identidad = identidadMicrosoft(t.id_token, nonce, CLIENTE_APP, ahora);
+	if (
+		identidad.emisor !== `${AUTORIDAD}/v2.0` ||
+		identidad.codigo !== principal.codigo.toUpperCase() ||
+		(principal.oid && principal.oid !== identidad.oid)
+	) {
+		throw new ErrorSesion('Usa la misma cuenta UPC con la que entraste a la aplicación.');
+	}
+	return {
+		uso: 'foto-tiu',
+		token: t.access_token,
+		codigo: identidad.codigo,
+		vence: ahora + venceEn * 1000,
+	};
+}
+
+function fotoLocal(valor: unknown): string {
+	if (typeof valor !== 'string' || !valor.trim())
+		throw new ErrorUpc('UPC no devolvió una foto para tu TIU.');
+	if (valor.length > 4_200_000) throw new ErrorUpc('La foto del TIU es demasiado grande.');
+	const base64 = valor
+		.replace(/^data:image\/(jpeg|jpg|png|webp);base64,/i, '')
+		.replace(/\s/g, '');
+	if (
+		base64.length < 16 ||
+		base64.length > 4_000_000 ||
+		base64.length % 4 === 1 ||
+		/[^a-zA-Z0-9+/]/.test(base64.replace(/={1,2}$/, ''))
+	) {
+		throw new ErrorUpc('UPC envió una foto dañada.');
+	}
+	const inicio = atob(base64.slice(0, 16));
+	const tipo = inicio.startsWith('\xff\xd8\xff')
+		? 'jpeg'
+		: inicio.startsWith('\x89PNG\r\n\x1a\n')
+			? 'png'
+			: inicio.startsWith('RIFF') && inicio.slice(8) === 'WEBP'
+				? 'webp'
+				: null;
+	if (!tipo) throw new ErrorUpc('La foto del TIU tiene un formato desconocido.');
+	return `data:image/${tipo};base64,${base64}`;
+}
+
+type AlmacenFoto = {
+	getItemSync: (clave: string) => string | null;
+	setItemSync: (clave: string, valor: string) => unknown;
+};
+const pendientes = new Map<string, Promise<string>>();
+
+/** Solo la credencial temporal del TIU puede iniciar una descarga. */
+export async function leerFotoTiu(
+	acceso: AccesoFoto,
+	alumno: Alumno,
+	almacen: AlmacenFoto,
+	validar: (uri: string) => Promise<unknown>
+): Promise<string> {
+	if (acceso.uso !== 'foto-tiu' || acceso.codigo !== alumno.codUsuario)
+		throw new ErrorSesion('La sesión no corresponde al TIU del alumno.');
+	const clave = claveFotoTiu(acceso.codigo);
+	const guardada = almacen.getItemSync(clave);
+	if (guardada) return guardada;
+	if (acceso.vence <= Date.now())
+		throw new ErrorSesion('Actualiza tu sesión para descargar la foto.');
+	const codigoNivel = texto(alumno.codNivel);
+	if (!codigoNivel || !alumno.codAlumno)
+		throw new ErrorUpc('Actualiza tu perfil para descargar la foto del TIU.');
+	const pendiente = pendientes.get(clave);
+	if (pendiente) return pendiente;
+	const descarga = (async () => {
+		const params = new URLSearchParams({ codigoNivel, codAlumno: alumno.codAlumno });
+		// Cabeceras equivalentes a ApiAWS.getStudentPhoto + InterceptorApi en com.upc.superapp 3.17.3.
+		const r = await pedir(
+			`${API}/upc-superapp-orq/data_alumno/v4/foto?${params}`,
+			{
+				headers: {
+					Authorization: `Bearer ${acceso.token}`,
+					ssoToken: acceso.token,
+					'Content-Type': 'application/json',
+					plataforma: 'app',
+				},
+				redirect: 'error',
+			},
+			false
+		);
+		// Una negativa del servicio de fotos no invalida el resto de la sesión.
+		if (r.status === 401 || r.status === 403) {
+			throw new ErrorUpc(`UPC no autorizó la descarga de la foto (${r.status}).`);
+		}
+		if (!r.ok) throw new ErrorUpc(`No se pudo descargar la foto del TIU (${r.status}).`);
+		const imagen = fotoLocal((await json(r)).detalle?.foto);
+		await validar(imagen).catch(() => {
+			throw new ErrorUpc('No se pudo abrir la foto del TIU.');
+		});
+		almacen.setItemSync(clave, imagen);
+		return imagen;
+	})();
+	pendientes.set(clave, descarga);
+	try {
+		return await descarga;
+	} finally {
+		pendientes.delete(clave);
+	}
 }
 
 export async function leerHorario(acceso: Acceso, p: Fila): Promise<Horario> {
@@ -357,16 +568,16 @@ export function sumarDias(iso: string, n: number) {
 export const lunesDe = (iso: string) => sumarDias(iso, -((deIso(iso).getDay() + 6) % 7));
 export const fechaLarga = (d: Date) =>
 	`${DIAS[d.getDay()]}, ${d.getDate()} ${MESES[d.getMonth()]}. ${d.getFullYear()}`;
-/** La TIU oficial escribe la fecha en el idioma del teléfono: "Dic." en español de Perú, "Dic" en otros españoles, "Dec" en inglés. */
-export function fechaTiu(d: Date, idioma?: string) {
-	const parte = (o: Intl.DateTimeFormatOptions) => {
-		const s = new Intl.DateTimeFormat(idioma, o).format(d);
-		return s[0].toUpperCase() + s.slice(1);
-	};
-	return `${parte({ weekday: 'long' })}, ${d.getDate()} ${parte({ month: 'short' })} ${d.getFullYear()}`;
+/** El TIU va siempre en español, sin punto en el mes y con hora de 12 horas, sea cual sea el idioma del teléfono. */
+export const fechaTiu = (d: Date) =>
+	`${DIAS[d.getDay()]}, ${dos(d.getDate())} ${MESES[d.getMonth()]} ${d.getFullYear()}`;
+export const horaTiu = (d: Date) =>
+	`${dos(d.getHours() % 12 || 12)}:${dos(d.getMinutes())}:${dos(d.getSeconds())}`;
+/** Del apellido solo se muestra la inicial: "ANA LUZ P***". Si UPC ya lo envía con asteriscos, queda como vino. */
+export function nombreTiu({ nombre, apellidos }: Pick<Alumno, 'nombre' | 'apellidos'>) {
+	if (!apellidos || apellidos.includes('*')) return nombre.toUpperCase();
+	return `${nombre.slice(0, -apellidos.length)}${[...apellidos][0]}***`.toUpperCase();
 }
-export const horaExacta = (d: Date) =>
-	`${dos(d.getHours())}:${dos(d.getMinutes())}:${dos(d.getSeconds())}`;
 export function cuando(ms: number, ahora = new Date()) {
 	const d = new Date(ms);
 	const dia =

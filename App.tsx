@@ -18,6 +18,7 @@ import { PublicSans_500Medium } from '@expo-google-fonts/public-sans/500Medium';
 import { PublicSans_600SemiBold } from '@expo-google-fonts/public-sans/600SemiBold';
 import { PublicSans_700Bold } from '@expo-google-fonts/public-sans/700Bold';
 import { useFonts } from 'expo-font';
+import { NavigationBar } from 'expo-navigation-bar';
 import Storage from 'expo-sqlite/kv-store';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
@@ -160,8 +161,19 @@ export default function App() {
 				{ path: require('./assets/fonts/Solano-Bold.otf'), weight: 400, style: 'normal' },
 			],
 		},
+		{
+			fontFamily: F.tituloTiu,
+			fontDefinitions: [
+				{
+					path: require('./assets/fonts/Solano-Pro-Bold.otf'),
+					weight: 400,
+					style: 'normal',
+				},
+			],
+		},
 	]);
 	const sesion = useRef<Sesion | null>(null);
+	const [sesionOid, setSesionOid] = useState<{ codigo: string; oid?: string } | null>(null);
 	const [modo, setModo] = useState<ModoColor>(() =>
 		Storage.getItemSync(CLAVE_MODO) === 'oscuro' ? 'oscuro' : 'claro'
 	);
@@ -210,6 +222,7 @@ export default function App() {
 		} catch (x) {
 			if (x instanceof ErrorSesion && !recienAbierta) {
 				sesion.current = null;
+				setSesionOid(null);
 				setAcceso('silencioso');
 			} else setAviso({ texto: (x as Error).message, entrar: x instanceof ErrorSesion });
 		} finally {
@@ -382,6 +395,7 @@ export default function App() {
 					style: 'destructive',
 					onPress: () => {
 						sesion.current = null;
+						setSesionOid(null);
 						Storage.removeItemSync(CLAVE);
 						if (datos) {
 							// La foto del TIU se queda: va con el código del alumno, así que otra cuenta no la ve.
@@ -408,6 +422,7 @@ export default function App() {
 			onListo={(s) => {
 				Storage.removeItemSync(CLAVE_CUENTA);
 				sesion.current = s;
+				setSesionOid({ codigo: s.codigo, oid: s.oid });
 				setAcceso(null);
 				actualizar(s, true);
 			}}
@@ -423,6 +438,8 @@ export default function App() {
 		<Modo.Provider value={modoVisible}>
 			<SafeAreaProvider>
 				<StatusBar style={modoVisible === 'claro' ? 'dark' : 'light'} />
+				{/* Sin esto los botones de Android siguen el modo del teléfono, no el de la app. */}
+				<NavigationBar style={modoVisible === 'claro' ? 'dark' : 'light'} />
 				<SafeAreaView style={s.pantalla}>
 					{acceso === 'visible' ? (
 						<View style={s.todo}>
@@ -529,8 +546,13 @@ export default function App() {
 								)}
 							{encima === 'TIU' ? (
 								<Tiu
-									modoApp={modo}
+									key={datos.alumno.codUsuario}
 									alumno={datos.alumno}
+									oid={
+										sesionOid?.codigo === datos.alumno.codUsuario
+											? sesionOid.oid
+											: undefined
+									}
 									comprobado={datos.comprobado}
 									actualizando={cargando || !!acceso}
 									onActualizar={refrescar}
@@ -562,6 +584,7 @@ export default function App() {
 										)}
 										{seccion === 'Perfil' && (
 											<Perfil
+												key={datos.alumno.codUsuario}
 												alumno={datos.alumno}
 												actualizacion={{
 													versionActual: versionApp,

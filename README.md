@@ -37,7 +37,7 @@
 
 ## Qué incluye
 
-- **TIU virtual sin internet:** abre hasta **48 horas** después de la última actualización, con cambio de foto y revisor automático que corre dentro del teléfono.
+- **TIU virtual sin internet:** abre hasta **48 horas** después de la última actualización de matrícula. La primera vez permite iniciar sesión con tu cuenta de Mi UPC desde el propio TIU para descargar y guardar tu foto en el teléfono; a partir de ahí se muestra directamente.
 - **Inicio de sesión institucional con Microsoft:** dentro de la propia app, con recuperación si Android cierra la página por falta de memoria.
 - **Horario** e **historial de notas**.
 - **Cursos de Blackboard dentro de la app:** carpetas, páginas, archivos, PDF, imágenes, enlaces y evaluaciones sin salir al navegador.
@@ -48,7 +48,7 @@
 
 - **Sin servidor propio ni IA externa:** la app se conecta directamente a los servicios oficiales de Microsoft, Mi UPC y Blackboard.
 - **Tu contraseña** se escribe únicamente en la página oficial de Microsoft; la app nunca la pide, guarda ni registra.
-- **La foto del TIU** se revisa y guarda localmente en tu teléfono.
+- **La foto del TIU** queda guardada por cuenta en este teléfono incluso al cerrar sesión. Si la foto está guardada, el TIU la lee sin conectarse ni volver a pedir permiso. Puedes eliminarla borrando los datos de la aplicación. La vigencia de la matrícula se comprueba por separado.
 
 ## Instalación en Android (APK)
 
@@ -92,6 +92,12 @@ Escanea el código QR desde **Expo Go** (Android) o la **Cámara** (iPhone).
 > New-NetFirewallRule -DisplayName "Expo Mi UPC" -Direction Inbound -Protocol TCP -LocalPort 8081 -Action Allow -Profile Any
 > ```
 
+### Foto del TIU
+
+Cuando el alumno tiene matrícula vigente y aún no hay foto guardada para su cuenta, la pantalla de **TIU** muestra el botón **Iniciar sesión en Mi UPC**. Al pulsarlo, abre el inicio de sesión de Microsoft con código de autorización y PKCE (`S256`) usando el cliente público móvil de Mi UPC (`openid profile user.read`, sin `offline_access`), valida que la identidad coincida con la cuenta activa y descarga la foto una sola vez desde `data_alumno/v4/foto` con las cabeceras de la app oficial (`Authorization`, `ssoToken`, `Content-Type` y `plataforma: app`).
+
+El token temporal se usa únicamente en memoria y no se guarda en el dispositivo. La imagen solo se almacena en SQLite (bajo `foto-upc:v1:<cuenta>`) tras comprobar su formato y lectura. En las siguientes aperturas —incluso sin internet o tras volver a entrar con la misma cuenta— el TIU muestra la foto guardada directamente sin pedir iniciar sesión de nuevo.
+
 ### Pruebas y compilación del APK
 
 ```powershell
@@ -120,10 +126,11 @@ cd android; .\gradlew.bat assembleRelease
 ├── src/
 │   ├── Bienvenida.tsx       # Portada, activación de cuenta y visor web interno
 │   ├── Acceso.tsx           # Inicio de sesión OAuth/PKCE con Microsoft
+│   ├── AccesoFotoTiu.tsx    # Inicio de sesión de Mi UPC en el TIU para la primera descarga de la foto
 │   ├── Web.tsx              # WebView con recuperación ante cierres por memoria
 │   ├── Horario.tsx          # Horario de clases (Inicio)
 │   ├── Cursos.tsx / Curso.tsx / Aula.tsx / visor.ts  # Blackboard integrado
-│   ├── Tiu.tsx / CambiarFoto.tsx / revisor.ts        # TIU sin internet y revisor local
+│   ├── Tiu.tsx              # TIU sin internet y foto institucional
 │   ├── Notas.tsx            # Historial de notas (Académico)
 │   ├── Perfil.tsx           # Datos del alumno, ayuda, modo oscuro y actualizaciones
 │   ├── actualizador.ts / instalador.ts               # Actualizador desde GitHub Releases

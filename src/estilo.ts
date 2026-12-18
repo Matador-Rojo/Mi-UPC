@@ -67,6 +67,7 @@ export const enModos = <T>(crear: (C: typeof claro) => T): Record<ModoColor, T> 
 export const F = {
 	texto: 'PublicSans',
 	titular: 'SolanoBold',
+	tituloTiu: 'SolanoProBold',
 	editorial: 'PlusJakartaSans',
 	poster: 'Outfit',
 	nordico: 'Figtree',
