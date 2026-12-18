@@ -13,7 +13,7 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-24.04
-    environment: release
+    environment: nightly
     timeout-minutes: 60
     concurrency:
       group: nightly-build
