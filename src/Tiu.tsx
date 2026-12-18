@@ -93,7 +93,9 @@ export function Tiu({ modoApp, alumno, comprobado, actualizando, onActualizar, o
 export function Barra({ titulo, onVolver }: { titulo: string; onVolver: () => void }) {
   const { s } = useEstilos(estilos);
   const volver = useRef(onVolver);
-  volver.current = onVolver;
+  useEffect(() => {
+		volver.current = onVolver;
+  });
   useEffect(() => {
     const atras = BackHandler.addEventListener('hardwareBackPress', () => {
       volver.current();

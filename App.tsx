@@ -184,10 +184,13 @@ export default function App() {
   }
 
   // Al volver a la app o entrar al TIU, actualiza si los datos tienen más de 15 minutos.
-  const alVolver = useRef(() => {});
-  alVolver.current = () => {
-    if (datos && Date.now() - datos.comprobado > 15 * 60_000) refrescar();
-  };
+  const alVolver = useRef(() => { });
+	useEffect(() => {
+		alVolver.current = () => {
+			if (datos && Date.now() - datos.comprobado > 15 * 60_000) refrescar();
+		};
+	  
+	});
   useEffect(() => {
     const sub = AppState.addEventListener('change', (estado) => estado === 'active' && alVolver.current());
     return () => sub.remove();

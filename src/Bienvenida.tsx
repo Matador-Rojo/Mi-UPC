@@ -69,7 +69,9 @@ function useActivar(onVolver: () => void) {
   const [copiado, setCopiado] = useState<'numero' | 'frase' | null>(null);
   const reloj = useRef<ReturnType<typeof setTimeout> | null>(null);
   const volverRef = useRef(onVolver);
-  volverRef.current = onVolver;
+  useEffect(() => {
+		volverRef.current = onVolver;
+  });
 
   useEffect(() => {
     const atras = BackHandler.addEventListener('hardwareBackPress', () => {
