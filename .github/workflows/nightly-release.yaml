@@ -61,7 +61,7 @@ jobs:
         run: |
           mkdir -p dist
           cp android/app/build/outputs/apk/release/app-release.apk \
-             dist/muapp-nightly-${GITHUB_SHA::7}.apk
+             dist/muapp-nightly.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
