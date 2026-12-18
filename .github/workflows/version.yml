@@ -1,6 +1,4 @@
-# Arma y firma el APK cuando se sube una etiqueta de versión (v1.0.2) y deja el release en borrador.
-# La llave vive en el entorno "release": GitHub no la entrega hasta que el dueño aprueba esa versión.
-name: Versión
+name: Release Build
 
 on:
   push:
@@ -22,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-node@v7
@@ -48,6 +47,17 @@ jobs:
           npx tsc --noEmit
           npm test
 
+      - name: Fijar versionCode según el número de commits
+        run: |
+          VC=$(git rev-list --count HEAD)
+          echo "versionCode=$VC"
+          VC=$VC node -e "
+            const fs = require('fs');
+            const a = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            a.expo.android = { ...a.expo.android, versionCode: Number(process.env.VC) };
+            fs.writeFileSync('app.json', JSON.stringify(a, null, 2));
+          "
+
       - name: Preparar Android
         run: |
           [ -d "$ANDROID_HOME/cmake/4.1.2" ] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'cmake;4.1.2'
@@ -66,7 +76,6 @@ jobs:
           cd android
           ./gradlew assembleRelease --no-daemon --console=plain
 
-      # Con otra llave, los teléfonos que ya tienen la app rechazarían la actualización.
       - name: Comprobar la firma
         run: |
           mkdir dist
