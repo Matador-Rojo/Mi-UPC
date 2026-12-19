@@ -66,6 +66,7 @@ import {
 } from './src/miupc';
 import { Notas } from './src/Notas';
 import { Perfil, type Pagina } from './src/Perfil';
+import { registrar } from './src/registro';
 import { Tiu } from './src/Tiu';
 
 type Datos = { alumno: Alumno; comprobado: number; horario?: DatosHorario; historial?: Programa[] };
@@ -228,6 +229,7 @@ export default function App() {
 			].filter(Boolean);
 			if (fallas.length) setAviso({ texto: `No se pudo actualizar ${fallas.join(' ni ')}.` });
 		} catch (x) {
+			registrar('MiUPC', `Error al actualizar: ${(x as Error).message}`);
 			if (x instanceof ErrorSesion && !recienAbierta) {
 				sesion.current = null;
 				setAcceso('silencioso');
@@ -428,12 +430,19 @@ export default function App() {
 			pedirClave={!!cuenta}
 			codigo={datos?.alumno.codUsuario ?? cuenta ?? undefined}
 			onListo={(s) => {
+				registrar(
+					'Acceso',
+					acceso === 'silencioso'
+						? 'Sesión renovada en silencio'
+						: 'Inicio de sesión completado'
+				);
 				Storage.removeItemSync(CLAVE_CUENTA);
 				sesion.current = s;
 				setAcceso(null);
 				actualizar(s, true);
 			}}
 			onError={(motivo, mensaje) => {
+				registrar('Acceso', `Error (${motivo}): ${mensaje}`);
 				setAcceso(null);
 				setAviso({ texto: mensaje, entrar: motivo === 'sesion' });
 			}}

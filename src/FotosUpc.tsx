@@ -7,10 +7,12 @@ import {
 	esUrlFotoS3,
 	fotoValidada,
 	guionFotos,
+	MAX_BYTES_FOTO,
 	origenFotos,
 	PAGINA_ACCESO_FOTOS,
 	PORTAL_FOTOS,
 } from './portalFotos';
+import { registrar } from './registro';
 import { Web } from './Web';
 
 export type ResultadoFotos = { aviso: string; foto?: string };
@@ -19,9 +21,18 @@ const MS_ORIGEN = 'https://login.microsoftonline.com';
 const AVISOS: Record<string, string> = {
 	otraCuenta: 'Fotos UPC abrió con otra cuenta.',
 	sinFecha: 'Fotos UPC no permitió distinguir la última foto aprobada.',
-	sinImagen: 'Fotos UPC mostró la foto, pero la app no pudo leer el JPG.',
+	sinImagen: 'Fotos UPC mostró la foto, pero la app no pudo leer la imagen.',
 	sinAprobada: 'No se encontró una foto aprobada en Fotos UPC.',
 	sinCuenta: 'La app no pudo verificar la cuenta de Fotos UPC.',
+};
+
+const rutaSegura = (url: string) => {
+	try {
+		const u = new URL(url);
+		return u.hostname + u.pathname;
+	} catch {
+		return 'url_invalida';
+	}
 };
 
 export function FotosUpc({
@@ -45,22 +56,30 @@ export function FotosUpc({
 		resultado.current = onResultado;
 	});
 
-	const cerrar = (r: ResultadoFotos) => {
+	const cerrar = (r: ResultadoFotos, detalle?: string) => {
 		if (terminado.current) return;
 		terminado.current = true;
+		registrar(
+			'FotosUPC',
+			`${r.foto ? 'OK' : 'Fin'}: ${r.aviso}${detalle ? ` (${detalle})` : ''}`
+		);
 		resultado.current(r);
 	};
 
 	useEffect(() => {
+		registrar('FotosUPC', 'Iniciando búsqueda automática de foto');
 		const reloj = setTimeout(() => {
 			const { enMicrosoft, enAcceso } = estado.current;
-			cerrar({
-				aviso: enMicrosoft
-					? 'Fotos UPC pidió confirmar tu cuenta en Microsoft.'
-					: enAcceso
-						? 'Fotos UPC no abrió con la sesión de Mi UPC.'
-						: 'Fotos UPC tardó demasiado en responder.',
-			});
+			cerrar(
+				{
+					aviso: enMicrosoft
+						? 'Fotos UPC pidió confirmar tu cuenta en Microsoft.'
+						: enAcceso
+							? 'Fotos UPC no abrió con la sesión de Mi UPC.'
+							: 'Fotos UPC tardó demasiado en responder.',
+				},
+				`timeout ms=${enMicrosoft} acc=${enAcceso}`
+			);
 		}, 20_000);
 		return () => clearTimeout(reloj);
 	}, []);
@@ -70,22 +89,29 @@ export function FotosUpc({
 		const origen = origenFotos(url);
 		if (origen === PORTAL_FOTOS || origen === MS_ORIGEN) {
 			const ruta = origen === PORTAL_FOTOS ? new URL(url).pathname : '';
-			if (origen === MS_ORIGEN) estado.current.fueAMicrosoft = true;
+			if (origen === MS_ORIGEN && !estado.current.fueAMicrosoft) {
+				registrar('FotosUPC', 'Saltó a Microsoft con cookies');
+				estado.current.fueAMicrosoft = true;
+			}
 			estado.current.enMicrosoft = origen === MS_ORIGEN;
 			estado.current.enAcceso = origen !== PORTAL_FOTOS || ruta.endsWith('/login');
 			estado.current.enPagina = origen === PORTAL_FOTOS && ruta === '/actualizar-tiu';
 			return true;
 		}
-		cerrar({ aviso: 'Fotos UPC redirigió a una página que la app no puede abrir.' });
+		cerrar(
+			{ aviso: 'Fotos UPC redirigió a una página que la app no puede abrir.' },
+			`bloqueado=${rutaSegura(url)}`
+		);
 		return false;
 	};
 
 	const inyectar = (url: string) => {
 		if (origenFotos(url) !== PORTAL_FOTOS) return;
 		const ruta = new URL(url).pathname;
-		if (ruta === '/actualizar-tiu/login' && !estado.current.fueAMicrosoft)
+		if (ruta === '/actualizar-tiu/login' && !estado.current.fueAMicrosoft) {
 			web.current?.injectJavaScript(ENTRAR_EN_FOTOS);
-		else if (ruta === '/actualizar-tiu') {
+		} else if (ruta === '/actualizar-tiu') {
+			if (!estado.current.enPagina) registrar('FotosUPC', 'Entró a /actualizar-tiu');
 			estado.current.enPagina = true;
 			web.current?.injectJavaScript(guion);
 		}
@@ -93,11 +119,30 @@ export function FotosUpc({
 
 	const descargarFoto = async (urlSegura: string, cuentaMensaje: string) => {
 		try {
-			const resp = await fetch(urlSegura, { credentials: 'omit', redirect: 'error' });
-			if (!resp.ok || !/^image\/jpeg(?:;|$)/i.test(resp.headers.get('content-type') || ''))
-				return cerrar({ aviso: AVISOS.sinImagen });
+			const resp = await fetch(urlSegura, { credentials: 'omit' });
+			const tipo = (resp.headers.get('content-type') || '')
+				.split(';')[0]
+				.trim()
+				.toLowerCase();
+			if (!resp.ok) {
+				return cerrar({ aviso: AVISOS.sinImagen }, `s3_http=${resp.status}`);
+			}
+			if (
+				tipo &&
+				!tipo.startsWith('image/') &&
+				tipo !== 'application/octet-stream' &&
+				tipo !== 'binary/octet-stream'
+			) {
+				return cerrar({ aviso: AVISOS.sinImagen }, `tipo_no_imagen=${tipo}`);
+			}
 			const blob = await resp.blob();
-			if (blob.size > 500_000 || blob.size < 4) return cerrar({ aviso: AVISOS.sinImagen });
+			registrar(
+				'FotosUPC',
+				`S3 ok status=${resp.status} tipo=${tipo || 'vacio'} bytes=${blob.size}`
+			);
+			if (blob.size > MAX_BYTES_FOTO || blob.size < 4) {
+				return cerrar({ aviso: AVISOS.sinImagen }, `tamano=${blob.size}`);
+			}
 			const dataUrl = await new Promise<string | null>((ok) => {
 				const lector = new FileReader();
 				lector.onerror = () => ok(null);
@@ -105,15 +150,20 @@ export function FotosUpc({
 				lector.readAsDataURL(blob);
 			});
 			const foto = fotoValidada({ cuenta: cuentaMensaje, foto: dataUrl }, cuenta);
-			if (!foto) return cerrar({ aviso: AVISOS.sinImagen });
+			if (!foto) {
+				return cerrar({ aviso: AVISOS.sinImagen }, 'formato_invalido');
+			}
 			const { width, height } = await Image.getSize(foto);
-			cerrar(
-				width > 0 && height > 0
-					? { aviso: 'Foto aprobada guardada para el TIU.', foto }
-					: { aviso: AVISOS.sinImagen }
-			);
-		} catch {
-			cerrar({ aviso: AVISOS.sinImagen });
+			if (width > 0 && height > 0) {
+				cerrar(
+					{ aviso: 'Foto aprobada guardada para el TIU.', foto },
+					`${width}x${height}`
+				);
+			} else {
+				cerrar({ aviso: AVISOS.sinImagen }, 'dimensiones=0');
+			}
+		} catch (err) {
+			cerrar({ aviso: AVISOS.sinImagen }, `error_descarga=${(err as Error)?.name || 'red'}`);
 		}
 	};
 
@@ -145,24 +195,36 @@ export function FotosUpc({
 				}}
 				onMessage={(e) => {
 					if (!esMensajeDeFotos(e.nativeEvent.url, estado.current.enPagina)) return;
-					if (e.nativeEvent.data.length > 4_096)
-						return cerrar({ aviso: AVISOS.sinImagen });
+					if (e.nativeEvent.data.length > 8_192) {
+						return cerrar({ aviso: AVISOS.sinImagen }, 'msg_muy_largo');
+					}
 					try {
 						const mensaje = JSON.parse(e.nativeEvent.data);
+						const detalle =
+							typeof mensaje?.detalle === 'string' ? mensaje.detalle : undefined;
 						if (mensaje?.estado === 'descargar') {
+							registrar('FotosUPC', `Foto detectada (${detalle || 'ok'})`);
 							const urlSegura = esUrlFotoS3(mensaje.url);
-							if (!urlSegura || mensaje.cuenta !== cuenta.toUpperCase())
-								return cerrar({ aviso: AVISOS.sinImagen });
+							if (!urlSegura || mensaje.cuenta !== cuenta.toUpperCase()) {
+								return cerrar({ aviso: AVISOS.sinImagen }, 'url_rechazada');
+							}
 							void descargarFoto(urlSegura, mensaje.cuenta);
 						} else if (
 							typeof mensaje?.estado === 'string' &&
 							Object.hasOwn(AVISOS, mensaje.estado)
 						) {
-							cerrar({ aviso: AVISOS[mensaje.estado] });
+							cerrar({ aviso: AVISOS[mensaje.estado] }, detalle || mensaje.estado);
 						}
-					} catch {}
+					} catch {
+						// Ignorar otros mensajes del sitio.
+					}
 				}}
-				onError={() => cerrar({ aviso: 'No se pudo abrir Fotos UPC.' })}
+				onError={(e) =>
+					cerrar(
+						{ aviso: 'No se pudo abrir Fotos UPC.' },
+						`webview=${e.nativeEvent.code}`
+					)
+				}
 			/>
 		</View>
 	);

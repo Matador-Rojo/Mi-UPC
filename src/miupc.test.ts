@@ -10,6 +10,8 @@ import {
 	esUrlFotoS3,
 	fotoValidada,
 	guionFotos,
+	limpiarEvento,
+	normalizarFotoDataUrl,
 	PAGINA_ACCESO_FOTOS,
 	PAGINA_FOTOS,
 	PORTAL_FOTOS,
@@ -250,12 +252,34 @@ test('Fotos UPC ignora el botón decorativo pointer-events:none y valida URL S3 
 	assert.equal(clicsReal, 1);
 	assert.equal(clicsSombra, 0);
 	assert.ok(esUrlFotoS3('https://ue1-s3-upc-webfotosbe-prod.s3.amazonaws.com/foto.jpg'));
+	assert.ok(
+		esUrlFotoS3('https://ue1-s3-upc-webfotosbe-prod.s3.us-east-1.amazonaws.com/foto.PNG')
+	);
+	assert.ok(esUrlFotoS3('https://ue1-s3-upc-webfotosbe-prod.s3.amazonaws.com/foto.jpeg'));
 	assert.equal(esUrlFotoS3('https://otro.example/foto.jpg'), null);
 	assert.equal(esMensajeDeFotos(PORTAL_FOTOS, true), true);
 	assert.equal(esMensajeDeFotos(PORTAL_FOTOS, false), false);
 	assert.equal(esMensajeDeFotos(PAGINA_FOTOS, false), true);
 	assert.equal(esMensajeDeFotos(PAGINA_ACCESO_FOTOS, true), false);
 	assert.equal(esMensajeDeFotos('https://otro.example/actualizar-tiu', true), false);
+	// Normaliza JPEG/PNG/WebP incluso si S3 devuelve application/octet-stream y rechaza datos inválidos.
+	assert.equal(
+		normalizarFotoDataUrl('data:application/octet-stream;base64,/9j/4AAQSkZJRgABAQ=='),
+		'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ=='
+	);
+	assert.equal(
+		normalizarFotoDataUrl('data:application/octet-stream;base64,iVBORw0KGgoAAAANSU=='),
+		'data:image/png;base64,iVBORw0KGgoAAAANSU=='
+	);
+	assert.equal(normalizarFotoDataUrl('data:image/jpeg;base64,AAAA12345678901234'), null);
+	// El registro de eventos redacta correos, códigos y tokens antes de guardar.
+	const limpio = limpiarEvento(
+		'fallo u20991a234@upc.edu.pe U20991A234 eyJhbGciOiJIUzI1NiJ9.abc https://s3/f.jpg?X-Amz-Sig=secret'
+	);
+	assert.ok(!limpio.includes('u20991a234'));
+	assert.ok(!limpio.includes('U20991A234'));
+	assert.ok(!limpio.includes('eyJ'));
+	assert.ok(!limpio.includes('secret'));
 });
 
 test('el horario sale ordenado, con feriados y rangos semanales', () => {
