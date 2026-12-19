@@ -22,13 +22,22 @@ import { NavigationBar } from 'expo-navigation-bar';
 import Storage from 'expo-sqlite/kv-store';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+	AppState,
+	BackHandler,
+	Pressable,
+	StyleSheet,
+	Text,
+	useColorScheme,
+	View,
+} from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import appJson from './app.json';
 import { Acceso } from './src/Acceso';
 import {
 	consultarActualizacion,
 	HORAS_ENTRE_REVISIONES,
+	leerNovedades,
 	URL_RELEASES_WEB,
 	type Actualizacion,
 } from './src/actualizador';
@@ -37,7 +46,7 @@ import { Bienvenida, FondoAtmosferico, PaginaWeb } from './src/Bienvenida';
 import { type CursoAula } from './src/blackboard';
 import { Curso } from './src/Curso';
 import { Cursos } from './src/Cursos';
-import { comunes, enModos, F, Modo, type ModoColor } from './src/estilo';
+import { comunes, enModos, F, Modo, type ModoColor, type Tema } from './src/estilo';
 import { fotoDelAlumno, guardarFotoOficial } from './src/fotoAlumno';
 import { FotosUpc } from './src/FotosUpc';
 import { Horario } from './src/Horario';
@@ -87,6 +96,8 @@ const CLAVE_CUENTA = 'cuenta';
 const CLAVE_ENTRANDO = 'entrando';
 const CLAVE_ACT_REVISADO = 'actualizacion:revisado';
 const CLAVE_ACT_OMITIDA = 'actualizacion:omitida';
+// Notas de la versión que se está instalando: se muestran una vez al abrirla.
+const CLAVE_NOVEDADES = 'actualizacion:novedades';
 const CLAVE_AVISO_ICONO_NAVIDAD = 'icono_navidad:preguntado:2026';
 /** Con poca memoria, el teléfono cierra la app mientras buscas tu código en otra. Al volver se sigue en Microsoft. */
 const seguirEntrando = () =>
@@ -187,20 +198,24 @@ export default function App() {
 	]);
 	const sesion = useRef<Sesion | null>(null);
 	const avisoNavidadMostrado = useRef(false);
+	const novedadesMostradas = useRef(false);
 	const [introActiva, setIntroActiva] = useState(true);
 	const [pruebaFoto, setPruebaFoto] = useState<Sesion | null>(null);
 	const [avisoFoto, setAvisoFoto] = useState<string | null>(null);
-	const [modo, setModo] = useState<ModoColor>(() =>
-		Storage.getItemSync(CLAVE_MODO) === 'oscuro' ? 'oscuro' : 'claro'
-	);
-	const otroModo = modo === 'claro' ? 'oscuro' : 'claro';
+	const [tema, setTema] = useState<Tema>(() => {
+		const guardado = Storage.getItemSync(CLAVE_MODO);
+		return guardado === 'oscuro' || guardado === 'sistema' ? guardado : 'claro';
+	});
+	const modoSistema = useColorScheme();
+	const modo: ModoColor =
+		tema === 'sistema' ? (modoSistema === 'dark' ? 'oscuro' : 'claro') : tema;
 	const modoVisible = encima === 'TIU' ? 'claro' : modo;
 	const e = comunes[modoVisible],
 		s = estilos[modoVisible];
 
-	const cambiarModo = () => {
-		Storage.setItemSync(CLAVE_MODO, otroModo);
-		setModo(otroModo);
+	const cambiarTema = (nuevo: Tema) => {
+		Storage.setItemSync(CLAVE_MODO, nuevo);
+		setTema(nuevo);
 	};
 
 	const guardar = (d: Datos) => {
@@ -314,7 +329,27 @@ export default function App() {
 	};
 
 	useEffect(() => {
+		if (introActiva) return;
+		let guardadas: { version?: string; notas?: string } = {};
+		try {
+			guardadas = JSON.parse(Storage.getItemSync(CLAVE_NOVEDADES) ?? '{}');
+		} catch {}
+		// Si la instalación se canceló, la versión no coincide y se espera a la próxima.
+		if (guardadas.version !== versionApp) return;
+		novedadesMostradas.current = true;
+		const { resumen, puntos } = leerNovedades(guardadas.notas ?? '');
+		avisar(
+			`Mi UPC ${versionApp}`,
+			resumen || `Ya tienes la versión ${versionApp}.`,
+			[{ text: 'Aceptar', onPress: () => Storage.removeItemSync(CLAVE_NOVEDADES) }],
+			{ fijo: true, puntos }
+		);
+	}, [introActiva, versionApp]);
+
+	useEffect(() => {
 		if (!datos || introActiva || acceso === 'visible' || avisoNavidadMostrado.current) return;
+		// Un solo aviso a la vez: el de Navidad espera a la próxima apertura.
+		if (novedadesMostradas.current) return;
 		if (!soportaCambioIcono() || Storage.getItemSync(CLAVE_AVISO_ICONO_NAVIDAD)) return;
 		avisoNavidadMostrado.current = true;
 		let cancelado = false;
@@ -398,6 +433,10 @@ export default function App() {
 			return;
 		}
 		setProgresoAct(0);
+		Storage.setItemSync(
+			CLAVE_NOVEDADES,
+			JSON.stringify({ version: nuevaVersion.version, notas: nuevaVersion.notas })
+		);
 		try {
 			await descargarEInstalarApk(nuevaVersion.urlApk, nuevaVersion.sha256, setProgresoAct);
 		} catch (err) {
@@ -662,7 +701,8 @@ export default function App() {
 														void instalarActualizacion();
 													},
 												}}
-												onModo={cambiarModo}
+												tema={tema}
+												onTema={cambiarTema}
 												onPagina={setEncima}
 												onSalir={salir}
 											/>

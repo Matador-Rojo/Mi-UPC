@@ -60,6 +60,8 @@ const oscuro: typeof claro = {
 };
 
 export type ModoColor = 'claro' | 'oscuro';
+/** Lo que elige el alumno en Ajustes: `sistema` sigue el modo del teléfono. */
+export type Tema = ModoColor | 'sistema';
 export type EstiloVisual = 'atmosferico' | 'poster' | 'nordico';
 export const ESTILO_INICIAL: EstiloVisual = 'atmosferico';
 export const Modo = createContext<ModoColor>('claro');

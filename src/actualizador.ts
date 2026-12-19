@@ -42,6 +42,28 @@ export type Actualizacion = {
 	tamano: number;
 };
 
+export type Novedad = { titulo: string; texto: string };
+
+/** Del texto del release (plantilla de AGENTS.md) toma el primer párrafo y los puntos de "## Novedades". */
+export function leerNovedades(notas: string): { resumen: string; puntos: Novedad[] } {
+	const lineas = notas.replace(/\r/g, '').split('\n');
+	const inicio = lineas.findIndex((l) => /^##\s+Novedades\b/i.test(l));
+	const resumen: string[] = [];
+	for (const l of lineas.slice(0, inicio < 0 ? lineas.length : inicio)) {
+		if (!l.trim()) {
+			if (resumen.length) break;
+		} else if (!/^\s*(#|\||-|\*)/.test(l)) resumen.push(l.trim());
+	}
+	const puntos: Novedad[] = [];
+	for (const l of inicio < 0 ? [] : lineas.slice(inicio + 1)) {
+		if (/^#{1,2}\s/.test(l)) break;
+		const m = /^\s*[-*]\s+(?:\*\*(.+?)\*\*)?\s*(.*)$/.exec(l);
+		if (m && (m[1] || m[2]))
+			puntos.push({ titulo: (m[1] ?? '').trim(), texto: m[2].replace(/\*\*/g, '').trim() });
+	}
+	return { resumen: resumen.join(' ').replace(/\*\*/g, ''), puntos };
+}
+
 /** Convierte "v1.2.3" o "1.2" en [mayor, menor, parche]. Devuelve null si no es una versión válida. */
 export function normalizarVersion(raw: string): [number, number, number] | null {
 	const limpia = raw.trim().replace(/^[vV]/, '');
