@@ -1,0 +1,128 @@
+name: Nightly Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    environment: nightly
+    timeout-minutes: 60
+    concurrency:
+      group: nightly-build
+      cancel-in-progress: true
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Configure nightly app and versionCode
+        run: |
+          VC=$(git rev-list --count HEAD)
+          echo "versionCode=$VC"
+          VC=$VC node -e "
+            const fs = require('fs');
+            const a = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            a.expo.name = 'Mi UPC Nightly';
+            a.expo.android = {
+              ...a.expo.android,
+              package: 'pe.privado.miupc.nightly',
+              versionCode: Number(process.env.VC),
+            };
+            fs.writeFileSync('app.json', JSON.stringify(a, null, 2) + '\n');
+          "
+
+      - name: Install and test
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm test
+
+      - name: Prepare Android
+        run: |
+          [ -d "$ANDROID_HOME/cmake/4.1.2" ] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'cmake;4.1.2'
+          npx expo prebuild --platform android --no-install
+
+      - name: Build and sign
+        env:
+          LLAVE: ${{ secrets.MIUPC_LLAVE_BASE64 }}
+          ORG_GRADLE_PROJECT_MIUPC_STORE_FILE: ${{ runner.temp }}/miupc-nightly.jks
+          ORG_GRADLE_PROJECT_MIUPC_STORE_PASSWORD: ${{ secrets.MIUPC_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_MIUPC_KEY_ALIAS: miupc-nightly
+          ORG_GRADLE_PROJECT_MIUPC_KEY_PASSWORD: ${{ secrets.MIUPC_KEY_PASSWORD }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/miupc-nightly.jks"' EXIT
+          printf '%s' "$LLAVE" | base64 --decode > "$RUNNER_TEMP/miupc-nightly.jks"
+          cd android
+          ./gradlew assembleRelease --no-daemon --console=plain
+
+      - name: Verify signature
+        run: |
+          mkdir dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MiUPC-nightly.apk
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs dist/MiUPC-nightly.apk | tee firma.txt
+          if grep -qi 'CN=Android Debug' firma.txt; then
+            echo '::error::El APK nightly quedó firmado con la llave de pruebas.'
+            exit 1
+          fi
+          if grep -q '036265f364d09f95852133f9cafe75aed11d08017c77844a7b9bba75aa293d59' firma.txt; then
+            echo '::error::El entorno nightly no debe usar la llave oficial de release.'
+            exit 1
+          fi
+          cd dist
+          sha256sum MiUPC-nightly.apk | tee MiUPC-nightly.apk.sha256 > SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nightly-dist
+          path: dist/*
+          retention-days: 1
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: nightly-publish
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nightly-dist
+          path: dist
+
+      - name: Publish nightly release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete nightly --cleanup-tag --yes || true
+          gh release create nightly dist/* \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Mi UPC Nightly" \
+            --notes "Compilación automática de ${GITHUB_SHA::7} desde master (paquete separado pe.privado.miupc.nightly; convive con Mi UPC oficial)."
