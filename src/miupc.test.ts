@@ -1,9 +1,19 @@
 // Ejecutar con: npm test. Todos los datos son inventados.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import * as m from './miupc.ts';
+import {
+	ENTRAR_EN_FOTOS,
+	esMensajeDeFotos,
+	esUrlFotoS3,
+	fotoValidada,
+	guionFotos,
+	PAGINA_ACCESO_FOTOS,
+	PAGINA_FOTOS,
+	PORTAL_FOTOS,
+} from './portalFotos.ts';
 
 const jwt = (c: object) => `x.${Buffer.from(JSON.stringify(c)).toString('base64url')}.x`;
 const identidad = {
@@ -93,6 +103,159 @@ test('el alumno guarda solo lo necesario', () => {
 	assert.equal(a.nombre, 'ANA LUZ PRUEBA');
 	assert.ok(!JSON.stringify(a).includes('00000000'));
 	assert.throws(() => m.aAlumno({ ...perfil, idBanner: '' }), m.ErrorUpc);
+});
+
+test('el TIU protege cada apellido e inicial por separado', () => {
+	assert.equal(m.nombreTiu(m.aAlumno(perfil)), 'ANA LUZ P***');
+	assert.equal(
+		m.nombreTiu(m.aAlumno({ ...perfil, apePatImag: 'PEREZ GOMEZ' })),
+		'ANA LUZ P*** G***'
+	);
+	assert.equal(
+		m.nombreTiu(m.aAlumno({ ...perfil, apePatImag: 'ÑÁÑEZ DE LA CRUZ' })),
+		'ANA LUZ Ñ*** D*** L*** C***'
+	);
+	assert.equal(m.nombreTiu({ nombre: 'ANA LUZ PRUEBA' }), 'ANA L*** P***');
+});
+
+test('Fotos UPC lee la última aprobada de la cuenta correcta', async () => {
+	const cuenta = perfil.codUsuario.toUpperCase();
+	const jpeg = 'data:image/jpeg;base64,/9j/2Q==';
+	const imagen = (seccion: string, fecha: string, archivo: string) => ({
+		currentSrc: 'https://ue1-s3-upc-webfotosbe-prod.s3.amazonaws.com/' + archivo + '.jpg',
+		parentElement: {
+			parentElement: {
+				textContent: fecha,
+				parentElement: { previousElementSibling: { textContent: seccion } },
+			},
+		},
+	});
+	const imagenes = [
+		imagen('Aprobadas', '01/12/2025', 'antigua'),
+		imagen('Denegadas', '18/12/2025', 'denegada'),
+		imagen('Aprobadas', '09/12/2025', 'actual'),
+	];
+
+	const probar = (codigo: string) =>
+		new Promise<{ estado: string; cuenta?: string; url?: string }>((resolver) => {
+			runInNewContext(guionFotos(cuenta), {
+				URL,
+				location: new URL(PAGINA_FOTOS),
+				document: {
+					images: imagenes,
+					querySelectorAll: () => [{ textContent: codigo + ' (Cuenta de prueba)' }],
+				},
+				window: {
+					ReactNativeWebView: { postMessage: (raw: string) => resolver(JSON.parse(raw)) },
+				},
+				MutationObserver: class {
+					observe() {}
+					disconnect() {}
+				},
+				setTimeout: () => {},
+			});
+		});
+	assert.equal((await probar('U000000000')).estado, 'otraCuenta');
+	const ok = await probar(cuenta);
+	assert.equal(ok.estado, 'descargar');
+	assert.equal(ok.cuenta, cuenta);
+	assert.equal(
+		esUrlFotoS3(ok.url),
+		'https://ue1-s3-upc-webfotosbe-prod.s3.amazonaws.com/actual.jpg'
+	);
+	assert.equal(fotoValidada({ cuenta, foto: jpeg }, cuenta), jpeg);
+	assert.equal(fotoValidada({ cuenta: 'U000000000', foto: jpeg }, cuenta), null);
+
+	// Cuando la cabecera ya muestra solo el nombre, valida contra la cuenta MSAL en localStorage.
+	const probarLocal = (correo: string) =>
+		new Promise<{ estado: string; cuenta?: string; url?: string }>((resolver) => {
+			const datos = new Map([
+				[
+					'msal.cuenta',
+					JSON.stringify({
+						homeAccountId: 'h.t',
+						environment: 'login.microsoftonline.com',
+						username: correo,
+					}),
+				],
+			]);
+			runInNewContext(guionFotos(cuenta), {
+				URL,
+				location: new URL(PAGINA_FOTOS),
+				localStorage: {
+					length: datos.size,
+					key: (i: number) => [...datos.keys()][i] ?? null,
+					getItem: (k: string) => datos.get(k) ?? null,
+				},
+				document: {
+					images: imagenes,
+					querySelectorAll: () => [{ textContent: 'ANA LUZ' }],
+				},
+				window: {
+					ReactNativeWebView: { postMessage: (raw: string) => resolver(JSON.parse(raw)) },
+				},
+				MutationObserver: class {
+					observe() {}
+					disconnect() {}
+				},
+				setTimeout: () => {},
+			});
+		});
+	assert.equal((await probarLocal('u000000000@upc.edu.pe')).estado, 'otraCuenta');
+	const respaldo = await probarLocal(cuenta.toLowerCase() + '@upc.edu.pe');
+	assert.equal(respaldo.estado, 'descargar');
+	assert.equal(respaldo.cuenta, cuenta);
+	assert.equal(
+		esUrlFotoS3(respaldo.url),
+		'https://ue1-s3-upc-webfotosbe-prod.s3.amazonaws.com/actual.jpg'
+	);
+});
+
+test('Fotos UPC ignora el botón decorativo pointer-events:none y valida URL S3 y mensajes', () => {
+	let clicsReal = 0;
+	let clicsSombra = 0;
+	const botonReal = {
+		disabled: false,
+		textContent: ' Ingresar ',
+		getClientRects: () => [1],
+		click: () => {
+			clicsReal++;
+		},
+		pe: 'auto',
+	};
+	const botonSombra = {
+		disabled: false,
+		textContent: ' Ingresar ',
+		getClientRects: () => [1],
+		click: () => {
+			clicsSombra++;
+		},
+		pe: 'none',
+	};
+	runInNewContext(ENTRAR_EN_FOTOS, {
+		location: new URL(PAGINA_ACCESO_FOTOS),
+		window: {},
+		document: {
+			querySelector: () => ({ textContent: 'ACTUALIZAR TIU' }),
+			querySelectorAll: () => [botonReal, botonSombra],
+		},
+		getComputedStyle: (el: { pe: string }) => ({ pointerEvents: el.pe }),
+		MutationObserver: class {
+			observe() {}
+			disconnect() {}
+		},
+		setInterval: () => 1,
+		clearInterval: () => {},
+	});
+	assert.equal(clicsReal, 1);
+	assert.equal(clicsSombra, 0);
+	assert.ok(esUrlFotoS3('https://ue1-s3-upc-webfotosbe-prod.s3.amazonaws.com/foto.jpg'));
+	assert.equal(esUrlFotoS3('https://otro.example/foto.jpg'), null);
+	assert.equal(esMensajeDeFotos(PORTAL_FOTOS, true), true);
+	assert.equal(esMensajeDeFotos(PORTAL_FOTOS, false), false);
+	assert.equal(esMensajeDeFotos(PAGINA_FOTOS, false), true);
+	assert.equal(esMensajeDeFotos(PAGINA_ACCESO_FOTOS, true), false);
+	assert.equal(esMensajeDeFotos('https://otro.example/actualizar-tiu', true), false);
 });
 
 test('el horario sale ordenado, con feriados y rangos semanales', () => {
@@ -194,239 +357,6 @@ test('un corte breve no se ve como error, y un 401 pide renovar sin confundirse 
 	assert.equal(guion.length, 0);
 });
 
-const alumnoTiu = m.aAlumno({ ...perfil, codNivel: 'UG' });
-const accesoTiu = {
-	uso: 'foto-tiu' as const,
-	token: 'inventado',
-	codigo: alumnoTiu.codUsuario,
-	vence: Date.now() + 600_000,
-};
-const clienteApp = 'facff0ec-9a21-4414-b080-8a01accaebe8';
-const principal = { codigo: alumnoTiu.codUsuario, oid: 'estudiante-prueba' };
-const identidadTiu = {
-	...identidad,
-	aud: clienteApp,
-	oid: principal.oid,
-	iss: m.AUTORIDAD + '/v2.0',
-};
-const tokenTiu = { id_token: jwt(identidadTiu), access_token: 'inventado', expires_in: 600 };
-
-test('el acceso del TIU usa el cliente móvil oficial con PKCE y retorno msauth://', () => {
-	const u = new URL(m.urlAccesoApp({ reto: 'r', estado: 'e', nonce: 'n', codigo: 'U20991A234' }));
-	assert.equal(u.origin + u.pathname, `${m.AUTORIDAD}/oauth2/v2.0/authorize`);
-	assert.equal(u.searchParams.get('client_id'), clienteApp);
-	assert.equal(u.searchParams.get('redirect_uri'), m.REDIRECCION_APP);
-	assert.equal(u.searchParams.get('response_type'), 'code');
-	assert.equal(u.searchParams.get('response_mode'), 'query');
-	assert.equal(u.searchParams.get('scope'), 'openid profile user.read');
-	assert.equal(u.searchParams.get('code_challenge'), 'r');
-	assert.equal(u.searchParams.get('code_challenge_method'), 'S256');
-	assert.equal(u.searchParams.get('login_hint'), 'u20991a234@upc.edu.pe');
-	assert.equal(u.searchParams.get('prompt'), null);
-	const conCuenta = new URL(
-		m.urlAccesoApp({ reto: 'r', estado: 'e', nonce: 'n', pedirCuenta: true })
-	);
-	assert.equal(conCuenta.searchParams.get('prompt'), 'select_account');
-});
-
-test('el retorno del TIU acepta msauth:// codificado o plano y valida estado y errores', () => {
-	const plana = 'msauth://com.upc.superapp/7E4uXkPEFmLsLcVeguq5FQqjCk0=';
-	assert.equal(m.esRetornoApp(`${m.REDIRECCION_APP}?code=abc&state=e`), true);
-	assert.equal(m.esRetornoApp(`${plana}?code=abc&state=e`), true);
-	assert.equal(
-		m.esRetornoApp('msauth://otra.app/7E4uXkPEFmLsLcVeguq5FQqjCk0%3D?code=abc&state=e'),
-		false
-	);
-	assert.deepEqual(m.leerRetornoApp(`${m.REDIRECCION_APP}?code=abc&state=e`, 'e'), {
-		code: 'abc',
-	});
-	assert.deepEqual(m.leerRetornoApp(`${plana}?code=abc&state=e#ignorar`, 'e'), { code: 'abc' });
-	assert.deepEqual(m.leerRetornoApp(`${m.REDIRECCION_APP}?code=abc&state=otro`, 'e'), {
-		error: 'estado',
-	});
-	assert.deepEqual(m.leerRetornoApp(`${m.REDIRECCION_APP}?error=access_denied&state=e`, 'e'), {
-		error: 'cancelado',
-	});
-	assert.deepEqual(
-		m.leerRetornoApp(
-			`${m.REDIRECCION_APP}?error=invalid_request&error_description=AADSTS50011%3A+bad&state=e`,
-			'e'
-		),
-		{ error: 'fallo', detalle: 'AADSTS50011' }
-	);
-	assert.deepEqual(
-		m.leerRetornoApp('https://estudiante.upc.edu.pe/auth/?code=abc&state=e', 'e'),
-		{ error: 'fallo' }
-	);
-});
-
-test('canjearCodigoApp intercambia el código sin Origin y valida cuenta e identidad', async (t) => {
-	const ahora = Date.now();
-	const red = t.mock.method(globalThis, 'fetch', async () => Response.json(tokenTiu));
-	const acceso = await m.canjearCodigoApp('cod', 'verif', 'n', principal, ahora);
-	assert.deepEqual(acceso, { ...accesoTiu, vence: ahora + 600_000 });
-	const [url, opciones] = red.mock.calls[0].arguments as unknown as [string, RequestInit];
-	assert.equal(url, `${m.AUTORIDAD}/oauth2/v2.0/token`);
-	assert.equal(opciones.method, 'POST');
-	assert.deepEqual(opciones.headers, { 'content-type': 'application/x-www-form-urlencoded' });
-	const body = new URLSearchParams(String(opciones.body));
-	assert.equal(body.get('client_id'), clienteApp);
-	assert.equal(body.get('redirect_uri'), m.REDIRECCION_APP);
-	assert.equal(body.get('grant_type'), 'authorization_code');
-	assert.equal(body.get('code'), 'cod');
-	assert.equal(body.get('code_verifier'), 'verif');
-	assert.equal(body.get('scope'), 'openid profile user.read');
-	// Si aún no hay oid en memoria (p. ej. datos en caché), sigue exigiendo el mismo código de alumno.
-	const sinOid = await m.canjearCodigoApp(
-		'cod',
-		'verif',
-		'n',
-		{ codigo: principal.codigo },
-		ahora
-	);
-	assert.equal(sinOid.codigo, principal.codigo);
-});
-
-test('canjearCodigoApp rechaza otra cuenta, otro cliente, oid distinto o respuestas inválidas', async (t) => {
-	let respuesta: Response = Response.json(tokenTiu);
-	t.mock.method(globalThis, 'fetch', async () => respuesta);
-	for (const cambio of [
-		{ oid: undefined },
-		{ oid: 'otra-persona' },
-		{ preferred_username: 'u20991a235@upc.edu.pe' },
-		{ aud: identidad.aud },
-		{ nonce: 'otro' },
-		{ tid: 'otro' },
-		{ iss: 'otro' },
-		{ exp: 1 },
-	]) {
-		respuesta = Response.json({ ...tokenTiu, id_token: jwt({ ...identidadTiu, ...cambio }) });
-		await assert.rejects(m.canjearCodigoApp('c', 'v', 'n', principal), m.ErrorSesion);
-	}
-	for (const cambio of [
-		{ id_token: undefined },
-		{ access_token: '' },
-		{ expires_in: 0 },
-		{ expires_in: 'no' },
-	]) {
-		respuesta = Response.json({ ...tokenTiu, ...cambio });
-		await assert.rejects(m.canjearCodigoApp('c', 'v', 'n', principal), m.ErrorSesion);
-	}
-	respuesta = Response.json({ error: 'invalid_grant', error_codes: [70000] }, { status: 400 });
-	await assert.rejects(
-		m.canjearCodigoApp('c', 'v', 'n', principal),
-		(e) => e instanceof m.ErrorSesion && e.message.includes('AADSTS70000')
-	);
-	respuesta = new Response('', { status: 503 });
-	await assert.rejects(m.canjearCodigoApp('c', 'v', 'n', principal), m.ErrorUpc);
-});
-
-const fotoBase64 = readFileSync(new URL('../assets/sin-foto.jpg', import.meta.url)).toString(
-	'base64'
-);
-const imagenTiu = `data:image/jpeg;base64,${fotoBase64}`;
-function almacenDePrueba() {
-	const fotos = new Map<string, string>();
-	return {
-		fotos,
-		getItemSync: (k: string) => fotos.get(k) ?? null,
-		setItemSync: (k: string, v: string) => fotos.set(k, v),
-	};
-}
-
-test('TIU pide la foto del perfil autenticado una sola vez incluso si se vuelve a abrir durante la carga', async (t) => {
-	const almacen = almacenDePrueba();
-	const validar = t.mock.fn(async (uri: string) => assert.equal(uri, imagenTiu));
-	const red = t.mock.method(globalThis, 'fetch', async (..._: unknown[]) =>
-		Response.json({
-			detalle: { foto: fotoBase64.slice(0, 76) + '\r\n' + fotoBase64.slice(76) },
-		})
-	);
-	const abrir = () => m.leerFotoTiu(accesoTiu, alumnoTiu, almacen, validar);
-	assert.deepEqual(await Promise.all([abrir(), abrir()]), [imagenTiu, imagenTiu]);
-	assert.equal(almacen.getItemSync(m.claveFotoTiu(perfil.codUsuario)), imagenTiu);
-	const [url, opciones] = red.mock.calls[0].arguments;
-	assert.equal(
-		url,
-		'https://mibe.upc.edu.pe/upc-superapp-orq/data_alumno/v4/foto?codigoNivel=UG&codAlumno=20991A234'
-	);
-	assert.deepEqual((opciones as RequestInit).headers, {
-		Authorization: 'Bearer inventado',
-		ssoToken: 'inventado',
-		'Content-Type': 'application/json',
-		plataforma: 'app',
-	});
-	assert.equal(
-		await m.leerFotoTiu({ ...accesoTiu, vence: 0 }, alumnoTiu, almacen, validar),
-		imagenTiu
-	);
-	assert.equal(red.mock.callCount(), 1);
-	assert.equal(validar.mock.callCount(), 1);
-});
-
-test('TIU no mezcla cuentas, fotos antiguas ni perfiles incompletos', async (t) => {
-	const almacen = almacenDePrueba();
-	almacen.setItemSync(m.claveFotoTiu('U20991A235'), imagenTiu);
-	almacen.setItemSync('foto:' + accesoTiu.codigo, 'anterior');
-	const red = t.mock.method(globalThis, 'fetch', async () => new Response(null));
-	const validar = async () => {};
-	const portal = { codigo: principal.codigo, token: 'portal', vence: accesoTiu.vence };
-	// @ts-expect-error Comprueba que el filtro de tipo también se aplique al ejecutar JavaScript.
-	await assert.rejects(m.leerFotoTiu(portal, alumnoTiu, almacen, validar), m.ErrorSesion);
-	await assert.rejects(
-		m.leerFotoTiu({ ...accesoTiu, codigo: 'U20991A235' }, alumnoTiu, almacen, validar),
-		m.ErrorSesion
-	);
-	await assert.rejects(
-		m.leerFotoTiu({ ...accesoTiu, vence: 0 }, alumnoTiu, almacen, validar),
-		m.ErrorSesion
-	);
-	await assert.rejects(m.leerFotoTiu(accesoTiu, m.aAlumno(perfil), almacen, validar), m.ErrorUpc);
-	assert.equal(red.mock.callCount(), 0);
-});
-
-test('un rechazo del servicio de foto no provoca reintentos, cambios de servidor ni cierre de sesión', async (t) => {
-	const almacen = almacenDePrueba();
-	let status = 401;
-	const red = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status }));
-	for (status of [401, 403, 500]) {
-		await assert.rejects(
-			m.leerFotoTiu(accesoTiu, alumnoTiu, almacen, async () => {}),
-			(e) => e instanceof m.ErrorUpc && e.message.includes(String(status))
-		);
-	}
-	assert.equal(red.mock.callCount(), 3);
-	assert.equal(almacen.fotos.size, 0);
-});
-
-test('TIU solo guarda una imagen válida y permite volver a intentar tras un fallo', async (t) => {
-	const almacen = almacenDePrueba();
-	let foto: unknown;
-	t.mock.method(globalThis, 'fetch', async () => Response.json({ detalle: { foto } }));
-	for (foto of [
-		undefined,
-		null,
-		'',
-		'no es imagen',
-		'a'.repeat(4_000_001),
-		'<html>error</html>',
-	]) {
-		await assert.rejects(
-			m.leerFotoTiu(accesoTiu, alumnoTiu, almacen, async () => {}),
-			m.ErrorUpc
-		);
-	}
-	foto = `data:image/jpg;base64,${fotoBase64}`;
-	await assert.rejects(
-		m.leerFotoTiu(accesoTiu, alumnoTiu, almacen, async () => {
-			throw new Error('ilegible');
-		}),
-		m.ErrorUpc
-	);
-	assert.equal(almacen.fotos.size, 0);
-	assert.equal(await m.leerFotoTiu(accesoTiu, alumnoTiu, almacen, async () => {}), imagenTiu);
-});
-
 test('el TIU exige alumno activo y comprobación reciente', () => {
 	const ahora = Date.now(),
 		hora = 3_600_000;
@@ -441,20 +371,10 @@ test('fechas', () => {
 	assert.equal(m.lunesDe('2026-12-07'), '2026-12-07');
 	assert.equal(m.sumarDias('2026-12-31', 1), '2027-01-01');
 	assert.equal(m.fechaLarga(m.deIso('2026-12-12')), 'Sábado, 12 Dic. 2026');
-	assert.equal(m.fechaTiu(m.deIso('2026-12-18')), 'Viernes, 18 Dic 2026');
-	assert.equal(m.fechaTiu(m.deIso('2026-09-05')), 'Sábado, 05 Sep 2026');
-});
-
-test('el TIU usa hora de 12 horas y solo la inicial del apellido', () => {
-	assert.deepEqual(
-		[0, 9, 12, 16].map((h) => m.horaTiu(new Date(2026, 11, 18, h, 5, 7))),
-		['12:05:07', '09:05:07', '12:05:07', '04:05:07']
-	);
-	assert.equal(m.nombreTiu(m.aAlumno(perfil)), 'ANA LUZ P***');
-	assert.equal(m.nombreTiu(m.aAlumno({ ...perfil, apePatImag: 'de la Cruz' })), 'ANA LUZ D***');
-	assert.equal(
-		m.nombreTiu(m.aAlumno({ ...perfil, apePatImag: 'P*** L***' })),
-		'ANA LUZ P*** L***'
-	);
-	assert.equal(m.nombreTiu({ nombre: 'Ana Prueba' }), 'ANA PRUEBA');
+	for (const [idioma, fecha] of [
+		['es-PE', 'Viernes, 18 Dic. 2026'],
+		['es-US', 'Viernes, 18 Dic 2026'],
+		['en-US', 'Friday, 18 Dec 2026'],
+	])
+		assert.equal(m.fechaTiu(m.deIso('2026-12-18'), idioma), fecha);
 });

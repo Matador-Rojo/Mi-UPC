@@ -38,6 +38,8 @@ import { type CursoAula } from './src/blackboard';
 import { Curso } from './src/Curso';
 import { Cursos } from './src/Cursos';
 import { comunes, enModos, F, Modo, type ModoColor } from './src/estilo';
+import { fotoDelAlumno, guardarFotoOficial } from './src/fotoAlumno';
+import { FotosUpc } from './src/FotosUpc';
 import { Horario } from './src/Horario';
 import {
 	abrirPermisoInstalar,
@@ -173,7 +175,8 @@ export default function App() {
 		},
 	]);
 	const sesion = useRef<Sesion | null>(null);
-	const [sesionOid, setSesionOid] = useState<{ codigo: string; oid?: string } | null>(null);
+	const [pruebaFoto, setPruebaFoto] = useState<Sesion | null>(null);
+	const [avisoFoto, setAvisoFoto] = useState<string | null>(null);
 	const [modo, setModo] = useState<ModoColor>(() =>
 		Storage.getItemSync(CLAVE_MODO) === 'oscuro' ? 'oscuro' : 'claro'
 	);
@@ -195,6 +198,11 @@ export default function App() {
 	async function actualizar(s: Sesion, recienAbierta: boolean) {
 		setCargando(true);
 		setAviso(null);
+		// Arranca Fotos UPC en paralelo con el perfil para tener la foto lista apenas entra.
+		if (recienAbierta || !fotoDelAlumno(s.codigo)) {
+			setAvisoFoto(null);
+			setPruebaFoto(s);
+		}
 		try {
 			const perfil = await leerPerfil(s);
 			if (sesion.current !== s) return; // Cerró sesión mientras cargaba.
@@ -222,7 +230,6 @@ export default function App() {
 		} catch (x) {
 			if (x instanceof ErrorSesion && !recienAbierta) {
 				sesion.current = null;
-				setSesionOid(null);
 				setAcceso('silencioso');
 			} else setAviso({ texto: (x as Error).message, entrar: x instanceof ErrorSesion });
 		} finally {
@@ -395,7 +402,8 @@ export default function App() {
 					style: 'destructive',
 					onPress: () => {
 						sesion.current = null;
-						setSesionOid(null);
+						setPruebaFoto(null);
+						setAvisoFoto(null);
 						Storage.removeItemSync(CLAVE);
 						if (datos) {
 							// La foto del TIU se queda: va con el código del alumno, así que otra cuenta no la ve.
@@ -422,7 +430,6 @@ export default function App() {
 			onListo={(s) => {
 				Storage.removeItemSync(CLAVE_CUENTA);
 				sesion.current = s;
-				setSesionOid({ codigo: s.codigo, oid: s.oid });
 				setAcceso(null);
 				actualizar(s, true);
 			}}
@@ -548,11 +555,7 @@ export default function App() {
 								<Tiu
 									key={datos.alumno.codUsuario}
 									alumno={datos.alumno}
-									oid={
-										sesionOid?.codigo === datos.alumno.codUsuario
-											? sesionOid.oid
-											: undefined
-									}
+									foto={fotoDelAlumno(datos.alumno.codUsuario)}
 									comprobado={datos.comprobado}
 									actualizando={cargando || !!acceso}
 									onActualizar={refrescar}
@@ -586,6 +589,11 @@ export default function App() {
 											<Perfil
 												key={datos.alumno.codUsuario}
 												alumno={datos.alumno}
+												avisoFoto={
+													pruebaFoto
+														? 'Buscando la foto aprobada en Fotos UPC…'
+														: avisoFoto
+												}
 												actualizacion={{
 													versionActual: versionApp,
 													disponible: nuevaVersion,
@@ -618,6 +626,24 @@ export default function App() {
 								{panelAcceso}
 							</View>
 						</View>
+					)}
+					{pruebaFoto && (
+						<FotosUpc
+							key={pruebaFoto.vence}
+							cuenta={pruebaFoto.codigo}
+							onResultado={({ aviso: msg, foto }) => {
+								setPruebaFoto((actual) => (actual === pruebaFoto ? null : actual));
+								if (sesion.current !== pruebaFoto) return;
+								try {
+									if (foto) guardarFotoOficial(pruebaFoto.codigo, foto);
+									setAvisoFoto(msg);
+								} catch {
+									setAvisoFoto(
+										'La foto aprobada se encontró, pero no pudo guardarse en el teléfono.'
+									);
+								}
+							}}
+						/>
 					)}
 				</SafeAreaView>
 				<Avisos />
