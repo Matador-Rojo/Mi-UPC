@@ -1,6 +1,6 @@
 {
 	"name": "tu-upc",
-	"version": "1.0.3",
+	"version": "1.0.4",
 	"main": "index.tsx",
 	"dependencies": {
 		"@expo-google-fonts/bebas-neue": "^0.4.1",
@@ -40,7 +40,7 @@
 		"android": "expo run:android",
 		"ios": "expo run:ios",
 		"web": "expo start --web",
-		"test": "node --test src/miupc.test.ts src/revisor.test.ts src/blackboard.test.ts src/actualizador.test.ts",
+		"test": "node --test src/miupc.test.ts src/revisor.test.ts src/blackboard.test.ts src/actualizador.test.ts src/iconos.test.ts",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"lint": "expo lint",

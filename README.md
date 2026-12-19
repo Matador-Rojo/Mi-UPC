@@ -1,20 +1,23 @@
 <div align="center">
 
 <p>
-  <img src="assets/logo-upc-rojo.png" alt="Mi UPC" width="92" />
+  <img src="assets/iconos/claro.png" alt="Mi UPC" width="110" />
 </p>
 
 <h1>Mi UPC</h1>
 
 <p>
-  App alternativa de <strong>Mi UPC</strong> para Android (React Native + Expo): horario, notas, cursos de Blackboard y TIU disponible sin internet, con actualización automática desde GitHub Releases.
+  App alternativa, rápida y sin servidor propio de <strong>Mi UPC</strong> para Android (React Native + Expo):
+  horario, notas, cursos de Blackboard, TIU disponible sin internet, íconos personalizables y actualización verificada desde GitHub Releases.
 </p>
 
 <p>
-  <a href="https://github.com/Matador-Rojo/Mi-UPC/releases/latest"><img src="https://img.shields.io/github/v/release/Matador-Rojo/Mi-UPC?label=release&style=flat-square&labelColor=141B32&color=E50A17" alt="Última versión"></a>
-  <a href="https://github.com/Matador-Rojo/Mi-UPC/releases"><img src="https://img.shields.io/github/downloads/Matador-Rojo/Mi-UPC/total?label=descargas&style=flat-square&labelColor=141B32&color=E50A17" alt="Descargas"></a>
-  <img src="https://img.shields.io/badge/Android-APK%20propio-E50A17?style=flat-square&labelColor=141B32" alt="Android APK">
-  <a href="LICENCIAS.md"><img src="https://img.shields.io/badge/licencias-ver%20detalle-141B32?style=flat-square&labelColor=141B32&color=42526A" alt="Licencias"></a>
+  <a href="https://github.com/Matador-Rojo/Mi-UPC/releases/latest"><img src="https://img.shields.io/github/v/release/Matador-Rojo/Mi-UPC?label=release&style=flat-square&labelColor=0B1020&color=E50A17" alt="Última versión"></a>
+  <a href="https://github.com/Matador-Rojo/Mi-UPC/releases"><img src="https://img.shields.io/github/downloads/Matador-Rojo/Mi-UPC/total?label=descargas&style=flat-square&labelColor=0B1020&color=E50A17" alt="Descargas"></a>
+  <a href="https://github.com/Matador-Rojo/Mi-UPC/actions/workflows/prs.yaml"><img src="https://img.shields.io/github/actions/workflow/status/Matador-Rojo/Mi-UPC/prs.yaml?branch=master&label=checks&style=flat-square&labelColor=0B1020&color=E50A17" alt="PR Checks"></a>
+  <img src="https://img.shields.io/badge/Android-APK%20firmado-E50A17?style=flat-square&labelColor=0B1020" alt="Android APK">
+  <img src="https://img.shields.io/badge/React%20Native-Expo-1E2447?style=flat-square&labelColor=0B1020&color=42526A" alt="React Native + Expo">
+  <a href="LICENCIAS.md"><img src="https://img.shields.io/badge/licencias-ver%20detalle-1E2447?style=flat-square&labelColor=0B1020&color=42526A" alt="Licencias"></a>
 </p>
 
 <p>
@@ -24,122 +27,230 @@
 </p>
 
 <p>
-  <a href="#instalación-en-android-apk">Instalar APK</a> ·
+  <a href="#por-qué-mi-upc">Por qué Mi UPC</a> ·
   <a href="#qué-incluye">Qué incluye</a> ·
-  <a href="#desarrollo-y-expo-go">Expo Go</a> ·
-  <a href="#estructura-del-proyecto">Estructura</a> ·
-  <a href="LICENCIAS.md">Licencias</a>
+  <a href="#íconos-del-aplicativo">Íconos</a> ·
+  <a href="#arquitectura">Arquitectura</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="#instalación-en-android-apk">Instalar APK</a> ·
+  <a href="#compilación-y-desarrollo">Compilar</a>
 </p>
 
 </div>
 
 ---
 
+## Por qué Mi UPC
+
+La app oficial suele cerrar la sesión ante cortes breves de internet, tarda en abrir o falla al mostrar el TIU justo al entrar al campus. **Mi UPC** nace como un prototipo estudiantil liviano y directo:
+
+- **Sin servidor propio ni intermediarios:** tu teléfono se comunica directamente con los servicios oficiales de Microsoft, Mi UPC, Fotos UPC y Blackboard.
+- **Sin publicidad, sin telemetría y sin cuentas externas:** todos tus datos quedan únicamente en la base local SQLite de tu dispositivo.
+- **Pensada para funcionar sin conexión:** el TIU, el horario y los datos ya consultados siguen abriendo aunque no tengas señal en el campus.
+- **APK nativo propio con auto-actualización:** se compila y firma en GitHub Actions y se actualiza dentro de la misma app comprobando siempre la huella **SHA-256**.
+
 ## Qué incluye
 
-- **TIU virtual sin internet:** abre hasta **48 horas** después de la última actualización de matrícula. La primera vez permite iniciar sesión con tu cuenta de Mi UPC desde el propio TIU para descargar y guardar tu foto en el teléfono; a partir de ahí se muestra directamente.
-- **Inicio de sesión institucional con Microsoft:** dentro de la propia app, con recuperación si Android cierra la página por falta de memoria.
-- **Horario** e **historial de notas**.
-- **Cursos de Blackboard dentro de la app:** carpetas, páginas, archivos, PDF, imágenes, enlaces y evaluaciones sin salir al navegador.
-- **Modo claro y modo oscuro** en toda la app (también en el TIU).
-- **Actualización automática:** consulta GitHub Releases, verifica la huella **SHA-256** antes de instalar y abre el instalador de Android desde **Perfil → Ajustes → Actualizaciones**.
+**Acceso y sesión**
 
-## Privacidad
+- Inicio de sesión institucional con **Microsoft OAuth 2.0 + PKCE (`S256`)** dentro de la propia app.
+- Recuperación automática del flujo si Android cierra el WebView por falta de memoria mientras buscas tu código de verificación (`Web.tsx`).
+- Renovación silenciosa sin cerrar la cuenta ante cortes momentáneos de red.
 
-- **Sin servidor propio ni IA externa:** la app se conecta directamente a los servicios oficiales de Microsoft, Mi UPC y Blackboard.
-- **Tu contraseña** se escribe únicamente en la página oficial de Microsoft; la app nunca la pide, guarda ni registra.
-- **La foto del TIU** queda guardada por cuenta en este teléfono incluso al cerrar sesión. Si la foto está guardada, el TIU la lee sin conectarse ni volver a pedir permiso. Puedes eliminarla borrando los datos de la aplicación. La vigencia de la matrícula se comprueba por separado.
+**TIU virtual y foto del alumno**
+
+- **TIU virtual disponible sin internet** hasta **48 horas** después de la última comprobación de matrícula, siempre en modo claro y con fondo vectorial animado (`Lottie`).
+- **Foto automática desde Fotos UPC** con el mismo inicio de sesión de Microsoft (descarga el JPG aprobado y lo guarda por cuenta en el teléfono, incluso en modo avión).
+- **Cambio manual de foto** en **Perfil → Ajustes → Cambiar foto** con revisor automático local (**MediaPipe** ejecutado dentro del teléfono; la foto nunca se sube a servidores externos).
+
+**Vida académica**
+
+- **Inicio:** saludo personalizado y horario semanal/diario sin depender de conexión continua.
+- **Cursos (Blackboard integrado):** lista de cursos agrupados por ciclo y navegación interna de carpetas, páginas, PDFs, imágenes, videos, enlaces y evaluaciones sin salir al navegador.
+- **Académico:** historial de notas por programa.
+
+**Personalización y herramientas**
+
+- **Diseño Atmosférico** en **modo claro y modo oscuro** (el TIU se mantiene siempre en claro como el oficial).
+- **4 íconos intercambiables** desde **Perfil → Ajustes → Ícono de la app** (con cambio nativo mediante `<activity-alias>` en Android).
+- **Actualizador propio** en **Perfil → Ajustes → Actualizaciones** conectado a GitHub Releases con verificación estricta **SHA-256**.
+- **Registro de eventos técnico** en **Perfil → Ajustes → Registro de eventos** para diagnóstico local, con saneado automático que redacta correos, códigos de alumno y tokens.
+
+## Íconos del aplicativo
+
+El ícono predeterminado es **Claro** y puedes cambiar entre las 4 variantes en cualquier momento desde **Perfil → Ajustes → Ícono de la app**:
+
+<div align="center">
+
+|                      Claro _(predeterminado)_                      |                                Oscuro                                |                                   Claro navideño                                    |                                    Oscuro navideño                                    |
+| :----------------------------------------------------------------: | :------------------------------------------------------------------: | :---------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------: |
+| <img src="assets/iconos/claro.png" alt="Ícono Claro" width="96" /> | <img src="assets/iconos/oscuro.png" alt="Ícono Oscuro" width="96" /> | <img src="assets/iconos/navidad-claro.png" alt="Ícono Claro navideño" width="96" /> | <img src="assets/iconos/navidad-oscuro.png" alt="Ícono Oscuro navideño" width="96" /> |
+
+</div>
+
+## Arquitectura
+
+La app corre **100 % en el dispositivo** (React Native + Expo + módulos nativos Kotlin inyectados por plugins en `prebuild`). No existe backend propio.
+
+### Mapa general
+
+```mermaid
+flowchart TB
+  subgraph Phone["Teléfono Android (APK nativo Mi UPC)"]
+    UI["Pantallas React Native<br/>Bienvenida · Inicio · Cursos · TIU · Académico · Perfil"]
+    Web["WebViews internos (Web.tsx)<br/>Acceso · FotosUpc · Aula · Revisor MediaPipe"]
+    Store["Almacenamiento local<br/>expo-sqlite (kv-store)"]
+    Native["Módulos nativos Kotlin (plugins/)<br/>ActualizadorApk · IconosApp"]
+    UI --> Web
+    UI --> Store
+    UI --> Native
+  end
+
+  MS["Microsoft Entra ID<br/>OAuth 2.0 + PKCE"]
+  UPC["APIs oficiales Mi UPC<br/>Perfil · Horario · Historial"]
+  Fotos["Fotos UPC + Amazon S3<br/>Foto aprobada del TIU"]
+  BB["Blackboard Learn<br/>Cursos y materiales"]
+  GH["GitHub Releases<br/>APK firmado + SHA256SUMS"]
+
+  Web -->|"Login institucional"| MS
+  UI -->|"Consultas autenticadas"| UPC
+  Web -->|"Sesión compartida + descarga JPG"| Fotos
+  Web -->|"Cursos, PDFs y archivos"| BB
+  Native -->|"Descarga + verificación SHA-256"| GH
+```
+
+### Flujo de actualización verificada
+
+```mermaid
+flowchart LR
+  Check["Perfil → Ajustes<br/>consulta GitHub Releases"] --> VerifyMeta["Valida versión mayor<br/>y URL HTTPS oficial"]
+  VerifyMeta --> Hash["Lee SHA256SUMS / .sha256"]
+  Hash --> Download["Descarga APK en cacheDir<br/>(ActualizadorModule.kt)"]
+  Download --> Compare{"¿SHA-256 coincide?"}
+  Compare -->|"Sí"| Install["FileProvider + ACTION_VIEW<br/>Instalador de Android"]
+  Compare -->|"No"| Abort["Borra archivo y cancela"]
+```
+
+### Cómo se guardan tus datos
+
+Toda la información permanece en SQLite local del dispositivo:
+
+| Clave local             | Contenido                                                                          | Se borra al cerrar sesión   |
+| ----------------------- | ---------------------------------------------------------------------------------- | --------------------------- |
+| `datos-v1`              | Perfil, horario, historial y última fecha de comprobación                          | Sí                          |
+| `foto:<usuario>`        | Foto manual elegida por el alumno para el TIU                                      | No _(solo al quitarla)_     |
+| `foto-upc:v1:<usuario>` | Foto oficial descargada desde Fotos UPC                                            | No                          |
+| `modo`                  | Preferencia de modo claro / oscuro                                                 | No                          |
+| `icono_app`             | Ícono activo del aplicativo (`claro`, `oscuro`, `navidad_claro`, `navidad_oscuro`) | No                          |
+| `registro-eventos:v1`   | Últimos 80 eventos técnicos saneados _(sin correos, códigos ni tokens)_            | No _(limpiable en Ajustes)_ |
+
+> [!NOTE]
+> Tu contraseña se escribe exclusivamente en la página oficial de Microsoft. La app nunca la solicita, intercepta, guarda ni registra.
+
+## Roadmap
+
+Cada versión pasa por formato (`prettier`), lint (`expo lint`), tipado estricto (`tsc --noEmit`), pruebas unitarias (`node --test`) y compilación nativa en GitHub Actions antes de publicarse.
+
+| Versión          | Estado        | Qué incluye                                                                                                                                                                             |
+| ---------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **v1.0.0**       | Publicada     | Primera versión APK firmada: inicio con Microsoft, horario, historial de notas, cursos de Blackboard dentro de la app, TIU sin internet y actualizador SHA-256                          |
+| **v1.0.1**       | Publicada     | Mejoras de adaptabilidad del TIU en pantallas chicas y letra grande, alfiler vectorial y mejoras de estabilidad                                                                         |
+| **v1.0.2**       | Publicada     | Descarga automática de foto desde **Fotos UPC** con un solo inicio de sesión (hasta 3 MB), **Registro de eventos** técnico, fondo vectorial Lottie y cabecera `Solano-Pro-Bold`         |
+| **v1.0.3**       | Publicada     | Encuadre `contain` en la foto del TIU, limpieza de activos sin uso, ESLint/Prettier/React Compiler y ajustes de releases                                                                |
+| **v1.0.4**       | Actual        | Nuevo ícono minimalista de Mi UPC, **4 íconos intercambiables** (Claro, Oscuro, Claro navideño y Oscuro navideño) mediante `<activity-alias>` nativo y aviso navideño al iniciar sesión |
+| **v1.1.0**       | Próxima       | Selector de estilos visuales en Configuración (**Atmosférico**, **Póster Solano** y **Nórdico Limpio**), entregas pendientes y avisos en Inicio                                         |
+| **v1.2.0**       | Planificada   | Situación académica, malla curricular, calendario académico y simulador de promedio                                                                                                     |
+| **Más adelante** | En evaluación | Reservas de cubículos, widget de próxima clase y soporte para iOS                                                                                                                       |
 
 ## Instalación en Android (APK)
 
-1. Ve a [GitHub Releases](https://github.com/Matador-Rojo/Mi-UPC/releases/latest) y descarga el archivo `MiUPC-*.apk`.
-2. Abre el archivo en tu teléfono y concede el permiso para instalar aplicaciones de fuentes desconocidas cuando Android lo solicite.
-3. A partir de esta versión podrás actualizar directamente desde **Perfil → Ajustes → Actualizaciones**.
+1. Abre [GitHub Releases](https://github.com/Matador-Rojo/Mi-UPC/releases/latest) y descarga `MiUPC-*.apk`.
+2. Abre el archivo en tu teléfono y habilita **Permitir desde esta fuente** cuando Android lo solicite.
+3. Para futuras versiones ya no necesitas volver a GitHub: actualiza directo desde **Perfil → Ajustes → Actualizaciones**.
 
-### Verificar integridad (SHA-256)
+<details>
+<summary><b>Verificar integridad del APK (SHA-256)</b></summary>
 
-Cada release incluye su archivo `.sha256` y `SHA256SUMS`. Puedes comprobar la huella antes de instalar:
+Cada release incluye su archivo `.sha256` y `SHA256SUMS`:
 
 ```powershell
 # Windows (PowerShell)
-Get-FileHash .\MiUPC-1.0.0.apk -Algorithm SHA256
+Get-FileHash .\MiUPC-1.0.4.apk -Algorithm SHA256
 ```
 
 ```bash
 # Linux / macOS
-sha256sum -c MiUPC-1.0.0.apk.sha256
+sha256sum -c MiUPC-1.0.4.apk.sha256
 ```
 
-## Desarrollo y Expo Go
+</details>
 
-### Requisitos
+## Compilación y desarrollo
 
-- [Node.js](https://nodejs.org/) instalado en tu computadora.
-- **Expo Go** en tu celular (Android o iPhone), en la **misma red Wi-Fi** que la PC.
+La app se compila y prueba directamente como **APK nativo de Android** (no usa Expo Go, ya que incluye módulos nativos propios en Kotlin para el actualizador y el cambio dinámico de ícono).
 
-### Ejecutar en Expo Go
+### Requisitos locales
 
-```powershell
-npm install
-npx expo start
-```
+- **Node.js** 22+
+- **Android SDK** (`ANDROID_HOME`) y **JDK 17** (por ejemplo el JBR de Android Studio en `JAVA_HOME`)
+- Para firmar un release local: llave `.jks` y propiedades de firma en `%USERPROFILE%\.gradle\gradle.properties` (siempre fuera del repositorio)
 
-Escanea el código QR desde **Expo Go** (Android) o la **Cámara** (iPhone).
-
-> **¿Se queda cargando en Windows?** Si el Firewall bloquea el puerto `8081`, abre **PowerShell como Administrador** y ejecuta:
->
-> ```powershell
-> New-NetFirewallRule -DisplayName "Expo Mi UPC" -Direction Inbound -Protocol TCP -LocalPort 8081 -Action Allow -Profile Any
-> ```
-
-### Foto del TIU
-
-Cuando el alumno tiene matrícula vigente y aún no hay foto guardada para su cuenta, la pantalla de **TIU** muestra el botón **Iniciar sesión en Mi UPC**. Al pulsarlo, abre el inicio de sesión de Microsoft con código de autorización y PKCE (`S256`) usando el cliente público móvil de Mi UPC (`openid profile user.read`, sin `offline_access`), valida que la identidad coincida con la cuenta activa y descarga la foto una sola vez desde `data_alumno/v4/foto` con las cabeceras de la app oficial (`Authorization`, `ssoToken`, `Content-Type` y `plataforma: app`).
-
-El token temporal se usa únicamente en memoria y no se guarda en el dispositivo. La imagen solo se almacena en SQLite (bajo `foto-upc:v1:<cuenta>`) tras comprobar su formato y lectura. En las siguientes aperturas —incluso sin internet o tras volver a entrar con la misma cuenta— el TIU muestra la foto guardada directamente sin pedir iniciar sesión de nuevo.
-
-### Pruebas y compilación del APK
+### Validaciones antes de subir cambios
 
 ```powershell
+npm ci
+npm run format:check
+npm run lint
 npx tsc --noEmit
 npm test
 ```
 
-Para armar el APK de release localmente (requiere Android SDK y las propiedades de firma en `%USERPROFILE%\.gradle\gradle.properties`, fuera del repositorio):
+### Armar el APK en Windows (PowerShell)
 
 ```powershell
 npx expo prebuild --platform android --clean
 cd android; .\gradlew.bat assembleRelease
 ```
 
+El APK firmado se genera en `android/app/build/outputs/apk/release/app-release.apk`. En GitHub, los pull requests ejecutan `PR Checks` (`.github/workflows/prs.yaml`) y cada etiqueta `vX.Y.Z` dispara `Release Build` (`.github/workflows/version.yml`), que compila, firma con la llave protegida del entorno `release`, calcula `SHA256SUMS` y crea el borrador en Releases.
+
 ## Estructura del proyecto
 
 ```text
 .
-├── App.tsx                  # Arranque, navegación principal y gestión de actualizaciones
-├── app.json                 # Configuración de Expo, versión y plugins de Android
-├── assets/                  # Íconos, fuentes, animación del TIU y gráficos del menú
+├── App.tsx                         # Arranque, sesión, pestañas, actualizador y aviso navideño
+├── app.json                        # Configuración de Expo, versión y plugins nativos
+├── assets/
+│   ├── iconos/                     # 4 íconos seleccionables + capas adaptativas Android (-fg / -bg)
+│   ├── fonts/                      # Tipografías Solano autorizadas para el TIU
+│   ├── menu/                       # Íconos y curva de la barra inferior
+│   └── fondo-tiu-claro.json        # Animación vectorial Lottie del TIU
 ├── plugins/
-│   ├── actualizador.js      # Módulo nativo Android (FileProvider + SHA-256 + ACTION_VIEW)
-│   ├── cmake.js             # Configuración de CMake para Windows
-│   └── firma.js             # Firma local de release (lee la llave fuera del repo)
+│   ├── actualizador.js             # Módulo nativo Kotlin: descarga, SHA-256, FileProvider e instalador
+│   ├── iconos.js                   # Módulo nativo Kotlin + 4 <activity-alias> para cambio de ícono
+│   ├── cmake.js                    # Ajuste de CMake para rutas largas en Windows
+│   └── firma.js                    # Firma de release leyendo credenciales fuera del repo
 ├── src/
-│   ├── Bienvenida.tsx       # Portada, activación de cuenta y visor web interno
-│   ├── Acceso.tsx           # Inicio de sesión OAuth/PKCE con Microsoft
-│   ├── AccesoFotoTiu.tsx    # Inicio de sesión de Mi UPC en el TIU para la primera descarga de la foto
-│   ├── Web.tsx              # WebView con recuperación ante cierres por memoria
-│   ├── Horario.tsx          # Horario de clases (Inicio)
+│   ├── Bienvenida.tsx              # Portada (Atmosférico, Póster Solano y Nórdico) y activación
+│   ├── Acceso.tsx                  # Inicio de sesión OAuth 2.0 + PKCE con Microsoft
+│   ├── Web.tsx                     # WebView con recuperación ante cierres por memoria
+│   ├── Horario.tsx                 # Horario de clases (Inicio)
 │   ├── Cursos.tsx / Curso.tsx / Aula.tsx / visor.ts  # Blackboard integrado
-│   ├── Tiu.tsx              # TIU sin internet y foto institucional
-│   ├── Notas.tsx            # Historial de notas (Académico)
-│   ├── Perfil.tsx           # Datos del alumno, ayuda, modo oscuro y actualizaciones
+│   ├── Tiu.tsx                     # TIU virtual sin internet
+│   ├── FotosUpc.tsx / portalFotos.ts / fotoAlumno.ts # Descarga automática de foto aprobada
+│   ├── CambiarFoto.tsx / revisor.ts                  # Cambio manual + revisor MediaPipe local
+│   ├── Notas.tsx                   # Historial de notas (Académico)
+│   ├── Perfil.tsx                  # Perfil, ayuda, modo oscuro, selector de íconos, log y updates
+│   ├── iconos.ts / iconosNativo.ts # Catálogo y puente nativo de íconos intercambiables
 │   ├── actualizador.ts / instalador.ts               # Actualizador desde GitHub Releases
-│   ├── miupc.ts / blackboard.ts                      # Consultas y reglas de datos
-│   └── estilo.ts / Avisos.tsx / Menu.tsx             # Sistema visual claro/oscuro
-└── LICENCIAS.md             # Licencias de terceros y avisos de activos
+│   ├── registro.ts                 # Registro técnico local con saneado de privacidad
+│   ├── miupc.ts / blackboard.ts    # Consultas y reglas de negocio
+│   ├── estilo.ts / Avisos.tsx / Menu.tsx             # Paleta claro/oscuro y componentes base
+│   └── *.test.ts                   # Pruebas unitarias (node --test)
+└── LICENCIAS.md                    # Licencias de terceros y avisos de activos
 ```
 
 ## Licencias y avisos
 
-- Proyecto independiente de prototipo estudiantil, no afiliado oficialmente a la UPC.
+- Proyecto independiente de prototipo estudiantil, no afiliado oficialmente a la Universidad Peruana de Ciencias Aplicadas (UPC).
 - Consulta [LICENCIAS.md](LICENCIAS.md) para ver el detalle completo de licencias de terceros (código adaptado de `campus-cli`, tipografías, MediaPipe, PDF.js y activos gráficos).

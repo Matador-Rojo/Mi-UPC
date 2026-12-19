@@ -41,6 +41,7 @@ import { comunes, enModos, F, Modo, type ModoColor } from './src/estilo';
 import { fotoDelAlumno, guardarFotoOficial } from './src/fotoAlumno';
 import { FotosUpc } from './src/FotosUpc';
 import { Horario } from './src/Horario';
+import { aplicarIconoApp, sincronizarIconoActual, soportaCambioIcono } from './src/iconosNativo';
 import {
 	abrirPermisoInstalar,
 	descargarEInstalarApk,
@@ -78,6 +79,7 @@ const CLAVE_CUENTA = 'cuenta';
 const CLAVE_ENTRANDO = 'entrando';
 const CLAVE_ACT_REVISADO = 'actualizacion:revisado';
 const CLAVE_ACT_OMITIDA = 'actualizacion:omitida';
+const CLAVE_AVISO_ICONO_NAVIDAD = 'icono_navidad:preguntado:2026';
 /** Con poca memoria, el teléfono cierra la app mientras buscas tu código en otra. Al volver se sigue en Microsoft. */
 const seguirEntrando = () =>
 	Date.now() - Number(Storage.getItemSync(CLAVE_ENTRANDO) ?? 0) < 15 * 60_000;
@@ -176,6 +178,7 @@ export default function App() {
 		},
 	]);
 	const sesion = useRef<Sesion | null>(null);
+	const avisoNavidadMostrado = useRef(false);
 	const [pruebaFoto, setPruebaFoto] = useState<Sesion | null>(null);
 	const [avisoFoto, setAvisoFoto] = useState<string | null>(null);
 	const [modo, setModo] = useState<ModoColor>(() =>
@@ -298,6 +301,44 @@ export default function App() {
 			setBuscandoAct(false);
 		}
 	};
+
+	useEffect(() => {
+		if (!datos || acceso === 'visible' || avisoNavidadMostrado.current) return;
+		if (!soportaCambioIcono() || Storage.getItemSync(CLAVE_AVISO_ICONO_NAVIDAD)) return;
+		avisoNavidadMostrado.current = true;
+		let cancelado = false;
+		void sincronizarIconoActual().then((actual) => {
+			if (cancelado) return;
+			if (actual === 'navidad_claro' || actual === 'navidad_oscuro') {
+				Storage.setItemSync(CLAVE_AVISO_ICONO_NAVIDAD, 'ya-activo');
+				return;
+			}
+			Storage.setItemSync(CLAVE_AVISO_ICONO_NAVIDAD, 'mostrado');
+			avisar(
+				'Ícono navideño disponible',
+				'¿Quieres cambiar el ícono de Mi UPC a la versión navideña? Siempre podrás cambiarlo en Perfil → Ajustes.',
+				[
+					{
+						text: 'No, mantener claro',
+						style: 'cancel',
+						onPress: () => {
+							Storage.setItemSync(CLAVE_AVISO_ICONO_NAVIDAD, 'no');
+						},
+					},
+					{
+						text: 'Sí, cambiar',
+						onPress: () => {
+							Storage.setItemSync(CLAVE_AVISO_ICONO_NAVIDAD, 'si');
+							void aplicarIconoApp('navidad_claro').catch(() => {});
+						},
+					},
+				]
+			);
+		});
+		return () => {
+			cancelado = true;
+		};
+	}, [datos, acceso]);
 
 	useEffect(() => {
 		void limpiarCacheApk();

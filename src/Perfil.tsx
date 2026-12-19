@@ -1,15 +1,40 @@
 import * as Clipboard from 'expo-clipboard';
 import Storage from 'expo-sqlite/kv-store';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+	Image,
+	type ImageSourcePropType,
+	Modal,
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	Switch,
+	Text,
+	View,
+} from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { formatearTamano, type Actualizacion } from './actualizador';
+import { avisar } from './Avisos';
 import { CambiarFoto, SIN_FOTO } from './CambiarFoto';
 import { enModos, F, useEstilos } from './estilo';
 import { claveFotoElegida, fotoOficialGuardada } from './fotoAlumno';
+import { ICONOS, nombreIcono, type IdIcono } from './iconos';
+import {
+	aplicarIconoApp,
+	leerIconoGuardado,
+	sincronizarIconoActual,
+	soportaCambioIcono,
+} from './iconosNativo';
 import { type Alumno } from './miupc';
 import { leerRegistro, limpiarRegistro, textoRegistro, type Evento } from './registro';
+
+const VISTA_ICONO: Record<IdIcono, ImageSourcePropType> = {
+	claro: require('../assets/iconos/claro.png'),
+	oscuro: require('../assets/iconos/oscuro.png'),
+	navidad_claro: require('../assets/iconos/navidad-claro.png'),
+	navidad_oscuro: require('../assets/iconos/navidad-oscuro.png'),
+};
 
 export type Pagina = { titulo: string; url: string };
 const AYUDA: { texto: string; pagina: Pagina }[] = [
@@ -44,9 +69,50 @@ type Props = {
 export function Perfil({ alumno, avisoFoto, actualizacion, onModo, onPagina, onSalir }: Props) {
 	const { modo, C, e, s } = useEstilos(estilos);
 	const [editando, setEditando] = useState(false);
+	const [viendoIconos, setViendoIconos] = useState(false);
+	const [iconoApp, setIconoApp] = useState<IdIcono>(() => leerIconoGuardado());
+	const [cambiandoIcono, setCambiandoIcono] = useState(false);
 	const [viendoLog, setViendoLog] = useState(false);
 	const [eventos, setEventos] = useState<Evento[]>([]);
 	const [copiado, setCopiado] = useState(false);
+
+	useEffect(() => {
+		let activo = true;
+		void sincronizarIconoActual().then((id) => {
+			if (activo) setIconoApp(id);
+		});
+		return () => {
+			activo = false;
+		};
+	}, []);
+
+	const elegirIcono = async (id: IdIcono) => {
+		if (cambiandoIcono || id === iconoApp) return;
+		if (!soportaCambioIcono()) {
+			avisar(
+				'Disponible en la app instalada',
+				'El cambio de ícono funciona en el APK instalado de Mi UPC en Android.'
+			);
+			return;
+		}
+		setCambiandoIcono(true);
+		try {
+			const aplicado = await aplicarIconoApp(id);
+			setIconoApp(aplicado);
+			setViendoIconos(false);
+			avisar(
+				'Ícono actualizado',
+				'Android puede tardar unos segundos en actualizar el ícono en tu pantalla de inicio.'
+			);
+		} catch (err) {
+			avisar(
+				'No se pudo cambiar el ícono',
+				err instanceof Error ? err.message : 'Intenta nuevamente.'
+			);
+		} finally {
+			setCambiandoIcono(false);
+		}
+	};
 	const clave = claveFotoElegida(alumno.codUsuario);
 	const elegida = Storage.getItemSync(clave);
 	const foto = elegida ?? fotoOficialGuardada(alumno.codUsuario);
@@ -158,6 +224,24 @@ export function Perfil({ alumno, avisoFoto, actualizacion, onModo, onPagina, onS
 					/>
 				</View>
 				<Pressable
+					onPress={() => setViendoIconos(true)}
+					style={[e.fila, s.opcion, s.linea]}
+					accessibilityRole="button"
+				>
+					<View style={s.todo}>
+						<Text style={e.texto}>Ícono de la app</Text>
+						<Text style={e.suave}>{nombreIcono(iconoApp)}</Text>
+					</View>
+					<View style={s.iconoFila}>
+						<Image
+							source={VISTA_ICONO[iconoApp]}
+							style={s.iconoMini}
+							accessibilityIgnoresInvertColors
+						/>
+						<View style={s.flecha} />
+					</View>
+				</Pressable>
+				<Pressable
 					onPress={
 						actualizacion.disponible ? actualizacion.onInstalar : actualizacion.onBuscar
 					}
@@ -205,6 +289,69 @@ export function Perfil({ alumno, avisoFoto, actualizacion, onModo, onPagina, onS
 					onCerrar={() => setEditando(false)}
 				/>
 			)}
+			<Modal
+				visible={viendoIconos}
+				animationType="slide"
+				onRequestClose={() => setViendoIconos(false)}
+			>
+				<StatusBar style={modo === 'claro' ? 'dark' : 'light'} />
+				<SafeAreaProvider>
+					<SafeAreaView style={s.modal}>
+						<View style={[e.fila, s.modalBarra]}>
+							<Text style={[e.titulo, s.todo]} accessibilityRole="header">
+								Ícono de la app
+							</Text>
+							<Pressable
+								onPress={() => setViendoIconos(false)}
+								hitSlop={12}
+								accessibilityRole="button"
+							>
+								<Text style={s.accion}>Cerrar</Text>
+							</Pressable>
+						</View>
+						<ScrollView contentContainerStyle={s.iconosContenido}>
+							<Text style={e.suave}>
+								Elige el ícono que aparecerá en tu pantalla de inicio.
+							</Text>
+							<View style={s.iconosGrid}>
+								{ICONOS.map((item) => {
+									const activo = item.id === iconoApp;
+									return (
+										<Pressable
+											key={item.id}
+											onPress={() => {
+												void elegirIcono(item.id);
+											}}
+											disabled={cambiandoIcono}
+											style={[
+												s.iconoTarjeta,
+												activo && s.iconoTarjetaActiva,
+												cambiandoIcono && s.iconoDeshabilitado,
+											]}
+											accessibilityRole="button"
+											accessibilityState={{ selected: activo }}
+										>
+											<Image
+												source={VISTA_ICONO[item.id]}
+												style={s.iconoPreview}
+												accessibilityIgnoresInvertColors
+											/>
+											<Text style={s.iconoNombre}>{item.nombre}</Text>
+											<Text style={activo ? s.iconoActivo : e.suave}>
+												{activo ? 'Activo' : item.etiqueta}
+											</Text>
+										</Pressable>
+									);
+								})}
+							</View>
+							<Text style={s.iconoNota}>
+								Al cambiar el ícono, Android puede tardar unos segundos o cerrar
+								brevemente la app para actualizar tu pantalla de inicio.
+							</Text>
+						</ScrollView>
+					</SafeAreaView>
+				</SafeAreaProvider>
+			</Modal>
 			<Modal
 				visible={viendoLog}
 				animationType="slide"
@@ -325,5 +472,60 @@ const estilos = enModos((C) =>
 		logItem: { paddingVertical: 10, gap: 3 },
 		logMeta: { fontFamily: F.mono, fontSize: 11.5, color: C.suave },
 		logTexto: { fontFamily: F.mono, fontSize: 12.5, lineHeight: 18, color: C.texto },
+		iconoFila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+		iconoMini: {
+			width: 34,
+			height: 34,
+			borderRadius: 9,
+			borderWidth: 1,
+			borderColor: C.atmLinea,
+		},
+		iconosContenido: { paddingHorizontal: 20, paddingBottom: 32, gap: 16 },
+		iconosGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+		iconoTarjeta: {
+			width: '48%',
+			alignItems: 'center',
+			paddingVertical: 18,
+			paddingHorizontal: 12,
+			borderRadius: 18,
+			borderWidth: 1,
+			borderColor: C.atmLinea,
+			backgroundColor: C.atmSuperficie,
+			gap: 6,
+		},
+		iconoTarjetaActiva: {
+			borderWidth: 2,
+			borderColor: C.rojo,
+			backgroundColor: C.rojoSuave,
+		},
+		iconoDeshabilitado: { opacity: 0.6 },
+		iconoPreview: {
+			width: 84,
+			height: 84,
+			borderRadius: 20,
+			marginBottom: 4,
+			borderWidth: 1,
+			borderColor: C.atmLinea,
+		},
+		iconoNombre: {
+			fontFamily: F.editorial,
+			fontSize: 15,
+			fontWeight: '700',
+			color: C.texto,
+			textAlign: 'center',
+		},
+		iconoActivo: {
+			fontFamily: F.editorial,
+			fontSize: 12.5,
+			fontWeight: '700',
+			color: C.rojo,
+		},
+		iconoNota: {
+			fontFamily: F.editorial,
+			fontSize: 12.5,
+			lineHeight: 18,
+			color: C.suave,
+			marginTop: 4,
+		},
 	})
 );

@@ -2,7 +2,7 @@
 	"expo": {
 		"name": "Mi UPC",
 		"slug": "tu-upc",
-		"version": "1.0.3",
+		"version": "1.0.4",
 		"orientation": "portrait",
 		"icon": "./assets/icon.png",
 		"userInterfaceStyle": "light",
@@ -12,7 +12,7 @@
 		},
 		"android": {
 			"adaptiveIcon": {
-				"backgroundColor": "#E6F4FE",
+				"backgroundColor": "#F9FAFF",
 				"foregroundImage": "./assets/android-icon-foreground.png",
 				"backgroundImage": "./assets/android-icon-background.png",
 				"monochromeImage": "./assets/android-icon-monochrome.png"
@@ -20,7 +20,7 @@
 			"predictiveBackGestureEnabled": false,
 			"package": "pe.privado.miupc",
 			"allowBackup": false,
-			"versionCode": 4
+			"versionCode": 5
 		},
 		"web": {
 			"favicon": "./assets/favicon.png"
@@ -38,7 +38,8 @@
 			],
 			"./plugins/firma.js",
 			"./plugins/cmake.js",
-			"./plugins/actualizador.js"
+			"./plugins/actualizador.js",
+			"./plugins/iconos.js"
 		],
 		"experiments": {
 			"reactCompiler": true
