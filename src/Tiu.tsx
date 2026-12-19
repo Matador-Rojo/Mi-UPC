@@ -6,8 +6,6 @@ import { SIN_FOTO } from './CambiarFoto';
 import { enModos, F, useEstilos } from './estilo';
 import { estadoTiu, fechaTiu, horaExacta, HORAS_TIU, nombreTiu, type Alumno } from './miupc';
 
-// Fondo vectorial activo por defecto. Los archivos assets/tiu-cielo.jpg y assets/tiu-nube.png
-// (junto con la opción del emoji 📍) se conservan en el repo como respaldo por si a futuro se retira Lottie.
 const FONDO_LOTTIE = require('../assets/fondo-tiu-claro.json');
 const AIRE_ARRIBA = 29.6;
 const AIRE_ABAJO = 71.4;
