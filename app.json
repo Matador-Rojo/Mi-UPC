@@ -2,7 +2,7 @@
 	"expo": {
 		"name": "Mi UPC",
 		"slug": "tu-upc",
-		"version": "1.0.4",
+		"version": "1.0.5",
 		"orientation": "portrait",
 		"icon": "./assets/icon.png",
 		"userInterfaceStyle": "light",
@@ -20,7 +20,7 @@
 			"predictiveBackGestureEnabled": false,
 			"package": "pe.privado.miupc",
 			"allowBackup": false,
-			"versionCode": 5
+			"versionCode": 6
 		},
 		"web": {
 			"favicon": "./assets/favicon.png"
@@ -39,7 +39,8 @@
 			"./plugins/firma.js",
 			"./plugins/cmake.js",
 			"./plugins/actualizador.js",
-			"./plugins/iconos.js"
+			"./plugins/iconos.js",
+			"./plugins/splash.js"
 		],
 		"experiments": {
 			"reactCompiler": true

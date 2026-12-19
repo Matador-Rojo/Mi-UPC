@@ -66,6 +66,7 @@ import {
 	type Programa,
 } from './src/miupc';
 import { Notas } from './src/Notas';
+import { PantallaCarga } from './src/PantallaCarga';
 import { Perfil, type Pagina } from './src/Perfil';
 import { registrar } from './src/registro';
 import { Tiu } from './src/Tiu';
@@ -179,6 +180,7 @@ export default function App() {
 	]);
 	const sesion = useRef<Sesion | null>(null);
 	const avisoNavidadMostrado = useRef(false);
+	const [introActiva, setIntroActiva] = useState(true);
 	const [pruebaFoto, setPruebaFoto] = useState<Sesion | null>(null);
 	const [avisoFoto, setAvisoFoto] = useState<string | null>(null);
 	const [modo, setModo] = useState<ModoColor>(() =>
@@ -303,7 +305,7 @@ export default function App() {
 	};
 
 	useEffect(() => {
-		if (!datos || acceso === 'visible' || avisoNavidadMostrado.current) return;
+		if (!datos || introActiva || acceso === 'visible' || avisoNavidadMostrado.current) return;
 		if (!soportaCambioIcono() || Storage.getItemSync(CLAVE_AVISO_ICONO_NAVIDAD)) return;
 		avisoNavidadMostrado.current = true;
 		let cancelado = false;
@@ -338,7 +340,7 @@ export default function App() {
 		return () => {
 			cancelado = true;
 		};
-	}, [datos, acceso]);
+	}, [datos, acceso, introActiva]);
 
 	useEffect(() => {
 		void limpiarCacheApk();
@@ -490,7 +492,7 @@ export default function App() {
 		/>
 	);
 
-	if (!fuentes && !errorFuentes) return null;
+	const fuentesListas = !!(fuentes || errorFuentes);
 	return (
 		<Modo.Provider value={modoVisible}>
 			<SafeAreaProvider>
@@ -498,7 +500,7 @@ export default function App() {
 				{/* Sin esto los botones de Android siguen el modo del teléfono, no el de la app. */}
 				<NavigationBar style={modoVisible === 'claro' ? 'dark' : 'light'} />
 				<SafeAreaView style={s.pantalla}>
-					{acceso === 'visible' ? (
+					{!fuentesListas ? null : acceso === 'visible' ? (
 						<View style={s.todo}>
 							<Pressable
 								onPress={() => setAcceso(null)}
@@ -696,6 +698,9 @@ export default function App() {
 						/>
 					)}
 				</SafeAreaView>
+				{introActiva && (
+					<PantallaCarga listo={fuentesListas} onTerminar={() => setIntroActiva(false)} />
+				)}
 				<Avisos />
 			</SafeAreaProvider>
 		</Modo.Provider>
