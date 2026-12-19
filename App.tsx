@@ -36,6 +36,7 @@ import appJson from './app.json';
 import { Acceso } from './src/Acceso';
 import {
 	consultarActualizacion,
+	consultarNotas,
 	HORAS_ENTRE_REVISIONES,
 	leerNovedades,
 	URL_RELEASES_WEB,
@@ -98,6 +99,8 @@ const CLAVE_ACT_REVISADO = 'actualizacion:revisado';
 const CLAVE_ACT_OMITIDA = 'actualizacion:omitida';
 // Notas de la versión que se está instalando: se muestran una vez al abrirla.
 const CLAVE_NOVEDADES = 'actualizacion:novedades';
+// Última versión que ya mostró sus novedades (o que se instaló de cero).
+const CLAVE_VERSION_VISTA = 'actualizacion:vista';
 const CLAVE_AVISO_ICONO_NAVIDAD = 'icono_navidad:preguntado:2026';
 /** Con poca memoria, el teléfono cierra la app mientras buscas tu código en otra. Al volver se sigue en Microsoft. */
 const seguirEntrando = () =>
@@ -334,16 +337,43 @@ export default function App() {
 		try {
 			guardadas = JSON.parse(Storage.getItemSync(CLAVE_NOVEDADES) ?? '{}');
 		} catch {}
+		const vista = Storage.getItemSync(CLAVE_VERSION_VISTA);
+		const marcarVista = () => {
+			Storage.removeItemSync(CLAVE_NOVEDADES);
+			Storage.setItemSync(CLAVE_VERSION_VISTA, versionApp);
+		};
+		const mostrar = (notas: string) => {
+			const { resumen, puntos } = leerNovedades(notas);
+			avisar(
+				`Mi UPC ${versionApp}`,
+				resumen || `Ya tienes la versión ${versionApp}.`,
+				[{ text: 'Aceptar', onPress: marcarVista }],
+				{ fijo: true, puntos }
+			);
+		};
 		// Si la instalación se canceló, la versión no coincide y se espera a la próxima.
-		if (guardadas.version !== versionApp) return;
+		if (guardadas.version === versionApp) {
+			novedadesMostradas.current = true;
+			mostrar(guardadas.notas ?? '');
+			return;
+		}
+		if (vista === versionApp) return;
+		// Instalación nueva (sin versión anterior ni sesión) o Nightly: sin aviso.
+		if ((!vista && !guardados()) || appJson.expo.name !== 'Mi UPC') {
+			marcarVista();
+			return;
+		}
+		// Actualizada sin notas guardadas: desde una versión que no las guardaba o con el APK a mano.
 		novedadesMostradas.current = true;
-		const { resumen, puntos } = leerNovedades(guardadas.notas ?? '');
-		avisar(
-			`Mi UPC ${versionApp}`,
-			resumen || `Ya tienes la versión ${versionApp}.`,
-			[{ text: 'Aceptar', onPress: () => Storage.removeItemSync(CLAVE_NOVEDADES) }],
-			{ fijo: true, puntos }
-		);
+		let cancelado = false;
+		void consultarNotas(versionApp).then((notas) => {
+			if (cancelado || notas === null) return; // Sin internet: se intenta en la próxima apertura.
+			if (notas) mostrar(notas);
+			else marcarVista();
+		});
+		return () => {
+			cancelado = true;
+		};
 	}, [introActiva, versionApp]);
 
 	useEffect(() => {

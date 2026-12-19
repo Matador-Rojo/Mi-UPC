@@ -221,6 +221,28 @@ export async function consultarActualizacion(
 	return { ...candidato, sha256 };
 }
 
+/**
+ * Notas del release publicado de `version`. Devuelve '' si no hay release publicado
+ * y null si GitHub no respondió (para intentarlo en la próxima apertura).
+ */
+export async function consultarNotas(
+	version: string,
+	fetchFn: typeof fetch = fetch
+): Promise<string | null> {
+	try {
+		const resp = await fetchFn(
+			`https://api.github.com/repos/${REPO_ACTUALIZACIONES}/releases/tags/v${version}`,
+			{ headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'MiUPC-Android' } }
+		);
+		if (resp.status === 404) return '';
+		if (!resp.ok) return null;
+		const rel = (await resp.json()) as Partial<ReleaseGitHub>;
+		return rel.draft || rel.prerelease || typeof rel.body !== 'string' ? '' : rel.body;
+	} catch {
+		return null;
+	}
+}
+
 export function formatearTamano(bytes: number): string {
 	if (!bytes || bytes <= 0) return '';
 	const mb = bytes / (1024 * 1024);
