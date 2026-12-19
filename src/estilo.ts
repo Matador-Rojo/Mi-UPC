@@ -28,6 +28,9 @@ const claro = {
 	atmMarcaAgua: 'rgba(229, 10, 23, 0.085)',
 	atmLinea: 'rgba(20, 27, 50, 0.14)',
 	atmSuperficie: 'rgba(255, 255, 255, 0.72)',
+	/** Intro: luz detrás de la flama y haces de su interior; el primero es la base. */
+	introBrillo: 'rgba(229, 10, 23, 0.30)',
+	introHaces: ['#E50A17', '#F4525B', '#B80711', '#FF9BA0', '#CF0914', '#FFD9DB', '#9C0510'],
 };
 // El rojo de la marca resalta demasiado sobre oscuro: aquí va más suave, y más oscuro en los rellenos con letra blanca.
 const oscuro: typeof claro = {
@@ -52,6 +55,8 @@ const oscuro: typeof claro = {
 	atmMarcaAgua: 'rgba(222, 92, 98, 0.13)',
 	atmLinea: 'rgba(174, 185, 210, 0.20)',
 	atmSuperficie: 'rgba(17, 23, 42, 0.72)',
+	introBrillo: 'rgba(222, 92, 98, 0.55)',
+	introHaces: ['#7E252C', '#B23A40', '#4A1520', '#DE5C62', '#96303A', '#33101C'],
 };
 
 export type ModoColor = 'claro' | 'oscuro';

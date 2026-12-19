@@ -62,5 +62,6 @@ local.properties
 
 # editors & OS
 .idea/
+.vscode/
 Thumbs.db
 *.log

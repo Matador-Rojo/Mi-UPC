@@ -158,7 +158,8 @@ Cada versión pasa por formato (`prettier`), lint (`expo lint`), tipado estricto
 | **v1.0.2**       | Publicada     | Descarga automática de foto desde **Fotos UPC** con un solo inicio de sesión (hasta 3 MB), **Registro de eventos** técnico, fondo vectorial Lottie y cabecera `Solano-Pro-Bold`         |
 | **v1.0.3**       | Publicada     | Encuadre `contain` en la foto del TIU, limpieza de activos sin uso, ESLint/Prettier/React Compiler y ajustes de releases                                                                |
 | **v1.0.4**       | Publicada     | Nuevo ícono minimalista de Mi UPC, **4 íconos intercambiables** (Claro, Oscuro, Claro navideño y Oscuro navideño) mediante `<activity-alias>` nativo y aviso navideño al iniciar sesión |
-| **v1.0.5**       | Actual        | Pantalla de inicio animada sobre el fondo Atmosférico y arranque nativo de Android sin ícono con borde                                                                                  |
+| **v1.0.5**       | Publicada     | Pantalla de inicio animada sobre el fondo Atmosférico y arranque nativo de Android sin ícono con borde                                                                                  |
+| **v1.0.6**       | Preparada     | Nueva animación de entrada con la flama de la UPC y haces de luz en los modos claro y oscuro. Limpieza de archivos y dependencias sin uso                                               |
 | **v1.1.0**       | Próxima       | Selector de estilos visuales en Configuración (**Atmosférico**, **Póster Solano** y **Nórdico Limpio**), entregas pendientes y avisos en Inicio                                         |
 | **v1.2.0**       | Planificada   | Situación académica, malla curricular, calendario académico y simulador de promedio                                                                                                     |
 | **Más adelante** | En evaluación | Reservas de cubículos, widget de próxima clase y soporte para iOS                                                                                                                       |
@@ -176,12 +177,12 @@ Cada release incluye su archivo `.sha256` y `SHA256SUMS`:
 
 ```powershell
 # Windows (PowerShell)
-Get-FileHash .\MiUPC-1.0.5.apk -Algorithm SHA256
+Get-FileHash .\MiUPC-1.0.6.apk -Algorithm SHA256
 ```
 
 ```bash
 # Linux / macOS
-sha256sum -c MiUPC-1.0.5.apk.sha256
+sha256sum -c MiUPC-1.0.6.apk.sha256
 ```
 
 </details>
@@ -223,6 +224,7 @@ El APK firmado se genera en `android/app/build/outputs/apk/release/app-release.a
 ├── app.json                        # Configuración de Expo, versión y plugins nativos
 ├── assets/
 │   ├── iconos/                     # 4 íconos seleccionables + capas adaptativas Android (-fg / -bg)
+│   ├── intro/                      # Piezas del logo y brillo de la animación de entrada
 │   ├── fonts/                      # Tipografías Solano autorizadas para el TIU
 │   ├── menu/                       # Íconos y curva de la barra inferior
 │   └── fondo-tiu-claro.json        # Animación vectorial Lottie del TIU
@@ -233,7 +235,7 @@ El APK firmado se genera en `android/app/build/outputs/apk/release/app-release.a
 │   ├── cmake.js                    # Ajuste de CMake para rutas largas en Windows
 │   └── firma.js                    # Firma de release leyendo credenciales fuera del repo
 ├── src/
-│   ├── PantallaCarga.tsx           # Pantalla de inicio animada a 60 fps al abrir la app
+│   ├── PantallaCarga.tsx           # Intro al abrir la app: se enciende la flama y se abre en haces de luz
 │   ├── Bienvenida.tsx              # Portada (Atmosférico, Póster Solano y Nórdico) y activación
 │   ├── Acceso.tsx                  # Inicio de sesión OAuth 2.0 + PKCE con Microsoft
 │   ├── Web.tsx                     # WebView con recuperación ante cierres por memoria

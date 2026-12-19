@@ -277,7 +277,7 @@ export default function App() {
 		setNuevaVersion(encontrada);
 	};
 
-	const buscarActualizacion = async (manual: boolean) => {
+	const buscarActualizacion = async () => {
 		if (buscandoAct || progresoAct !== null) return;
 		setBuscandoAct(true);
 		try {
@@ -652,7 +652,7 @@ export default function App() {
 													buscando: buscandoAct,
 													progreso: progresoAct,
 													onBuscar: () => {
-														void buscarActualizacion(true);
+														void buscarActualizacion();
 													},
 													onInstalar: () => {
 														void instalarActualizacion();
