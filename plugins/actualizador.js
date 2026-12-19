@@ -43,6 +43,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 class ActualizadorModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx) {
   private val descargando = AtomicBoolean(false)
 
+  // Huella SHA-256 del certificado de la llave oficial (miupc.jks). El SHA-256 del archivo solo
+  // prueba que la descarga coincide con lo publicado; esto exige además que el APK esté firmado
+  // con nuestra llave, aun en una instalación nueva o si alguien subiera otro APK al repositorio.
+  private val FIRMA_OFICIAL = "036265f364d09f95852133f9cafe75aed11d08017c77844a7b9bba75aa293d59"
+
   override fun getName(): String = "ActualizadorApk"
 
   @ReactMethod
@@ -166,6 +171,13 @@ class ActualizadorModule(private val ctx: ReactApplicationContext) : ReactContex
           temporal.delete()
         }
 
+        val firmas = firmaDelApk(destino.absolutePath)
+        if (firmas.size != 1 || !firmas.contains(FIRMA_OFICIAL)) {
+          destino.delete()
+          promise.reject("FIRMA_NO_COINCIDE", "La actualización no está firmada con la llave oficial de Mi UPC.")
+          return@Thread
+        }
+
         val uri = FileProvider.getUriForFile(ctx, "\${ctx.packageName}${AUTORIDAD_SUFIJO}", destino)
         val intent = Intent(Intent.ACTION_VIEW).apply {
           setDataAndType(uri, "application/vnd.android.package-archive")
@@ -183,6 +195,24 @@ class ActualizadorModule(private val ctx: ReactApplicationContext) : ReactContex
         descargando.set(false)
       }
     }.start()
+  }
+
+  // Huellas SHA-256 de los certificados que firman el APK descargado, sin instalarlo.
+  private fun firmaDelApk(ruta: String): Set<String> {
+    val pm = ctx.packageManager
+    val certs: Array<android.content.pm.Signature> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      val info = pm.getPackageArchiveInfo(ruta, PackageManager.GET_SIGNING_CERTIFICATES)
+      val firmante = info?.signingInfo ?: return emptySet()
+      if (firmante.hasMultipleSigners()) firmante.apkContentsSigners else firmante.apkContentsSigners
+    } else {
+      @Suppress("DEPRECATION")
+      val info = pm.getPackageArchiveInfo(ruta, PackageManager.GET_SIGNATURES)
+      @Suppress("DEPRECATION")
+      info?.signatures ?: return emptySet()
+    }
+    return certs.map { c ->
+      MessageDigest.getInstance("SHA-256").digest(c.toByteArray()).joinToString("") { "%02x".format(it) }
+    }.toSet()
   }
 
   private fun esUrlGitHubSegura(raw: String): Boolean {

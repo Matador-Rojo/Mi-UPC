@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { AppState } from 'react-native';
 import { WebView, type WebViewProps } from 'react-native-webview';
+import { esCargable } from './miupc';
 
 type Props = WebViewProps & {
 	ref?: Ref<WebView<object>>;
@@ -40,6 +41,15 @@ export function Web({ onReinicio, ...props }: Props) {
 	}, [caida, onReinicio]);
 
 	return caida ? null : (
-		<WebView {...props} onRenderProcessGone={alCaer} onContentProcessDidTerminate={alCaer} />
+		<WebView
+			{...props}
+			// Sin esto, la librería pasa a otras apps del teléfono todo enlace que no sea http(s).
+			originWhitelist={['*']}
+			onShouldStartLoadWithRequest={(r) =>
+				esCargable(r.url) && (props.onShouldStartLoadWithRequest?.(r) ?? true)
+			}
+			onRenderProcessGone={alCaer}
+			onContentProcessDidTerminate={alCaer}
+		/>
 	);
 }

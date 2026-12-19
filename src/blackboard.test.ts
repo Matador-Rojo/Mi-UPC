@@ -95,6 +95,8 @@ test('se acepta el mensaje del aula como lo firma Android o iPhone, y ninguno aj
 	assert.ok(esDelAula('https://aulavirtual.upc.edu.pe/learn/api/public/v1/system/version'));
 	assert.ok(!esDelAula('https://aulavirtual.upc.edu.pe.otro.com'));
 	assert.ok(!esDelAula('https://login.microsoftonline.com'));
+	assert.ok(esArchivoDelAula('https://x.blackboard.com/archivo.pdf'));
+	assert.ok(!esArchivoDelAula('https://evil.com\\.blackboard.com/archivo.pdf'));
 });
 
 test('la lectura recorre todas las páginas y solo entrega lo necesario', async () => {

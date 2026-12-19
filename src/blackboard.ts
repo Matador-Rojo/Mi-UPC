@@ -1,6 +1,7 @@
 // Lectura de Blackboard (aula virtual), sin dependencias de React Native.
 // Rutas y dirección de acceso adaptadas de campus-cli (ISC, © 2026 Alejandro Oroncoy). Ver LICENCIAS.md.
 // Solo lectura: este archivo no entrega tareas ni responde exámenes.
+import { hostDe } from './miupc.ts';
 
 export const AULA = 'https://aulavirtual.upc.edu.pe';
 /** Página mínima del aula: desde ella se leen los datos con la sesión que guarda el WebView. */
@@ -240,6 +241,5 @@ export const enBlackboard = (curso: string, x: { id: string; padre: string }) =>
 
 /** Los archivos del aula pueden venir también del servidor de archivos de Blackboard. */
 export function esArchivoDelAula(url: string) {
-	const origen = /^https:\/\/([^/?#@:]+)(?:[/?#]|$)/i.exec(url)?.[1] ?? '';
-	return esDelAula(url) || /(^|\.)blackboard\.com$/i.test(origen);
+	return esDelAula(url) || /(^|\.)blackboard\.com$/.test(hostDe(url));
 }

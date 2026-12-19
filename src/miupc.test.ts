@@ -428,3 +428,31 @@ test('fechas', () => {
 	])
 		assert.equal(m.fechaTiu(m.deIso('2026-12-18'), idioma), fecha);
 });
+
+test('las páginas solo abren web cifrada, y el inicio de sesión solo páginas de Microsoft', () => {
+	assert.equal(m.hostDe('https://Login.MicrosoftOnline.com/x'), 'login.microsoftonline.com');
+	for (const engano of [
+		'https://evil.com\\.microsoftonline.com/',
+		'https://login.microsoftonline.com@evil.com/',
+		'https://login.microsoftonline.com:8443/',
+		'http://login.microsoftonline.com/',
+	])
+		assert.equal(m.hostDe(engano), '', engano);
+	assert.ok(m.esPaginaDeAcceso('https://login.microsoftonline.com/x/oauth2/v2.0/authorize?a=1'));
+	assert.ok(m.esPaginaDeAcceso('https://mysignins.microsoft.com/security-info'));
+	assert.ok(m.esPaginaDeAcceso('about:blank'));
+	assert.ok(!m.esPaginaDeAcceso('https://microsoftonline.com.evil.com/'));
+	assert.ok(!m.esPaginaDeAcceso('https://evilmicrosoft.com/'));
+	assert.ok(!m.esPaginaDeAcceso('https://estudiante.upc.edu.pe/otra'));
+	for (const ok of ['https://a.b/', 'about:blank', 'data:text/html,x', 'blob:https://a.b/1'])
+		assert.ok(m.esCargable(ok), ok);
+	for (const no of [
+		'intent://x#Intent;end',
+		'tel:1',
+		'market://details?id=x',
+		'file:///sdcard',
+		'javascript:1',
+		'http://a.b/',
+	])
+		assert.ok(!m.esCargable(no), no);
+});
