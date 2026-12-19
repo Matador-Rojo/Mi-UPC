@@ -2,9 +2,10 @@ import Storage from 'expo-sqlite/kv-store';
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { formatearTamano, type Actualizacion } from './actualizador';
-import { SIN_FOTO } from './CambiarFoto';
+import { CambiarFoto, SIN_FOTO } from './CambiarFoto';
 import { enModos, F, useEstilos } from './estilo';
-import { claveFotoTiu, type Alumno } from './miupc';
+import { claveFotoElegida, fotoOficialGuardada } from './fotoAlumno';
+import { type Alumno } from './miupc';
 
 export type Pagina = { titulo: string; url: string };
 const AYUDA: { texto: string; pagina: Pagina }[] = [
@@ -29,15 +30,24 @@ export type EstadoActualizacion = {
 
 type Props = {
 	alumno: Alumno;
+	avisoFoto: string | null;
 	actualizacion: EstadoActualizacion;
 	onModo: () => void;
 	onPagina: (p: Pagina) => void;
 	onSalir: () => void;
 };
 
-export function Perfil({ alumno, actualizacion, onModo, onPagina, onSalir }: Props) {
+export function Perfil({ alumno, avisoFoto, actualizacion, onModo, onPagina, onSalir }: Props) {
 	const { modo, C, e, s } = useEstilos(estilos);
-	const [foto] = useState(() => Storage.getItemSync(claveFotoTiu(alumno.codUsuario)));
+	const [editando, setEditando] = useState(false);
+	const clave = claveFotoElegida(alumno.codUsuario);
+	const elegida = Storage.getItemSync(clave);
+	const foto = elegida ?? fotoOficialGuardada(alumno.codUsuario);
+	const guardarFoto = (nueva: string | null) => {
+		if (nueva) Storage.setItemSync(clave, nueva);
+		else Storage.removeItemSync(clave);
+		setEditando(false);
+	};
 	const tamano = actualizacion.disponible ? formatearTamano(actualizacion.disponible.tamano) : '';
 	const ocupada = actualizacion.buscando || actualizacion.progreso !== null;
 	const subActualizacion =
@@ -99,7 +109,22 @@ export function Perfil({ alumno, actualizacion, onModo, onPagina, onSalir }: Pro
 				Ajustes
 			</Text>
 			<View style={[e.tarjeta, s.lista]}>
-				<View style={[e.fila, s.opcion]}>
+				<Pressable
+					style={[e.fila, s.opcion]}
+					onPress={() => setEditando(true)}
+					accessibilityRole="button"
+				>
+					<View style={s.todo}>
+						<Text style={e.texto}>Cambiar foto</Text>
+						{!!avisoFoto && (
+							<Text style={e.suave} accessibilityLiveRegion="polite">
+								{avisoFoto}
+							</Text>
+						)}
+					</View>
+					<View style={s.flecha} />
+				</Pressable>
+				<View style={[e.fila, s.opcion, s.linea]}>
 					<Text style={e.texto}>Modo oscuro</Text>
 					<Switch
 						value={modo === 'oscuro'}
@@ -139,6 +164,13 @@ export function Perfil({ alumno, actualizacion, onModo, onPagina, onSalir }: Pro
 					<Text style={s.salir}>Cerrar sesión</Text>
 				</Pressable>
 			</View>
+			{editando && (
+				<CambiarFoto
+					actual={elegida}
+					onCambiar={guardarFoto}
+					onCerrar={() => setEditando(false)}
+				/>
+			)}
 		</ScrollView>
 	);
 }

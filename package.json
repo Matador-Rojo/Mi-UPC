@@ -1,6 +1,6 @@
 {
 	"name": "tu-upc",
-	"version": "1.0.1",
+	"version": "1.0.2-rc.1",
 	"main": "index.tsx",
 	"dependencies": {
 		"@expo-google-fonts/bebas-neue": "^0.4.1",
@@ -19,6 +19,7 @@
 		"expo-navigation-bar": "~58.0.4",
 		"expo-sqlite": "~58.0.19",
 		"expo-status-bar": "~58.0.6",
+		"lottie-react-native": "~7.5.0",
 		"react": "19.3.0",
 		"react-native": "0.88.2",
 		"react-native-safe-area-context": "~5.11.1",
