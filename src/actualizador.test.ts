@@ -169,3 +169,16 @@ test('las novedades salen del resumen y de "## Novedades", sin descargas ni huel
 		puntos: [],
 	});
 });
+
+test('las notas de la versión abierta: 404 sin notas, pre-release ignorado, sin red se reintenta', async () => {
+	const resp = (status: number, cuerpo: unknown) =>
+		(async () => new Response(JSON.stringify(cuerpo), { status })) as typeof fetch;
+	assert.equal(await a.consultarNotas('1.0.9', resp(200, releaseBase({ body: 'Hola' }))), 'Hola');
+	assert.equal(await a.consultarNotas('1.0.9', resp(404, {})), '');
+	assert.equal(await a.consultarNotas('1.0.9', resp(200, releaseBase({ prerelease: true }))), '');
+	assert.equal(await a.consultarNotas('1.0.9', resp(500, {})), null);
+	const sinRed = (async () => {
+		throw new Error('sin red');
+	}) as typeof fetch;
+	assert.equal(await a.consultarNotas('1.0.9', sinRed), null);
+});
