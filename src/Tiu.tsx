@@ -22,7 +22,7 @@ import {
 	type Alumno,
 	type ComprobacionTiu,
 } from './miupc';
-import { useEstadoTiuAndroid } from './relojTiu';
+import { useEstadoTiuAndroid, useSinCapturas } from './relojTiu';
 
 const FONDO_LOTTIE = require('../assets/fondo-tiu-claro.json');
 const AIRE_ARRIBA = 29.6;
@@ -51,6 +51,7 @@ export function Tiu({
 	onVolver,
 }: Props) {
 	const { modo, e, s } = useEstilos(estilos);
+	useSinCapturas();
 	const [ahora, setAhora] = useState(() => new Date());
 	const fecha = useMemo(() => fechaTiu(ahora), [ahora]);
 	const { bottom } = useSafeAreaInsets();

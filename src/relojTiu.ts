@@ -7,7 +7,10 @@ import {
 	type LecturaRelojTiu,
 } from './miupc';
 
-type ModuloReloj = { leer(arranqueAnterior: number): Promise<LecturaRelojTiu> };
+type ModuloReloj = {
+	leer(arranqueAnterior: number): Promise<LecturaRelojTiu>;
+	proteger(si: boolean): void;
+};
 const modulo =
 	Platform.OS === 'android' ? (NativeModules.RelojTiu as ModuloReloj | undefined) : undefined;
 
@@ -17,6 +20,14 @@ async function leerReloj(arranqueAnterior = -1): Promise<LecturaRelojTiu | null>
 	} catch {
 		return null;
 	}
+}
+
+/** Mientras el TIU está en pantalla no se puede capturar ni grabar, ni se ve en apps recientes. */
+export function useSinCapturas() {
+	useEffect(() => {
+		modulo?.proteger(true);
+		return () => modulo?.proteger(false);
+	}, []);
 }
 
 export async function comprobarRelojTiu(

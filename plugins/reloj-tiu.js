@@ -7,6 +7,7 @@ const codigo = (paquete) => `package ${paquete}
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.WindowManager
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.NativeModule
@@ -33,6 +34,16 @@ class RelojTiuModule(private val ctx: ReactApplicationContext) : ReactContextBas
       putDouble("transcurrido", SystemClock.elapsedRealtime().toDouble())
       if (satelite == null) putNull("satelite") else putDouble("satelite", satelite.toDouble())
     })
+  }
+
+  // El TIU es un documento de identidad: mientras se ve, Android no deja capturarlo ni grabarlo.
+  @ReactMethod
+  fun proteger(si: Boolean) {
+    val actividad = ctx.currentActivity ?: return
+    actividad.runOnUiThread {
+      if (si) actividad.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+      else actividad.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
   }
 
   // Lee una hora que Android ya obtuvo. No solicita una lectura de ubicación.

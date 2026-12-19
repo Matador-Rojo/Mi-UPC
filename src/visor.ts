@@ -202,7 +202,10 @@ const DIBUJAR = String.raw`async (P, leer, API, decir) => {
     d.querySelectorAll('a[href],iframe').forEach((e) => {
       const url = e.getAttribute('href') || e.getAttribute('src') || '';
       if (!esArchivo(url)) {
-        if (e.tagName === 'IFRAME') { if (/^https:/.test(url)) e.allowFullscreen = true; else e.remove(); }
+        if (e.tagName === 'IFRAME') {
+          // sandbox sin allow-top-navigation: un video incrustado no puede reemplazar la página del aula.
+          if (/^https:/.test(url)) { e.allowFullscreen = true; e.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation'); } else e.remove();
+        }
         return;
       }
       let dato = {};

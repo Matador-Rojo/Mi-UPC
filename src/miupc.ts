@@ -9,6 +9,20 @@ export const AUTORIDAD = `https://login.microsoftonline.com/${TENANT}`;
 const CLIENTE = '96437ad2-7878-4bf1-9418-3ddad181b672';
 export const REDIRECCION = `${PORTAL}/auth/`;
 
+/** Servidor de una dirección https, en minúsculas; vacío si no es https o es ambigua (usuario, puerto, `\`). */
+export const hostDe = (url: string) =>
+	(/^https:\/\/([^/?#@:\\]+)(?:[/?#]|$)/i.exec(url)?.[1] ?? '').toLowerCase();
+
+/** Lo único que una página puede abrir: web cifrada y páginas internas, nunca otras apps. */
+export const esCargable = (url: string) => /^(https|about|data|blob):/i.test(url);
+
+/** El inicio de sesión de la UPC es solo de Microsoft (sin otro proveedor): nada más puede cargarse ahí. */
+export const esPaginaDeAcceso = (url: string) =>
+	url.startsWith('about:') ||
+	/(^|\.)(microsoftonline\.com|microsoft\.com|live\.com|windowsazure\.com|aka\.ms|msauth\.net|msftauth\.net)$/.test(
+		hostDe(url)
+	);
+
 type Fila = Record<string, any>;
 export type Acceso = { token: string; vence: number; codigo: string };
 export type Alumno = {

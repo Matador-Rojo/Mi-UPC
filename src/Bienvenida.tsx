@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { avisar } from './Avisos';
 import { enModos, ESTILO_INICIAL, F, useEstilos, type EstiloVisual } from './estilo';
 import { Barra } from './Tiu';
+import { hostDe } from './miupc';
 import { Web } from './Web';
 
 // Página de Microsoft a la que lleva la UPC para cambiar la contraseña. Se abre dentro de la app en un WebView; la app no lee lo que escribe el alumno.
@@ -766,10 +767,19 @@ export function PaginaWeb({
 	const { s } = useEstilos(estilosWeb);
 	const [fallo, setFallo] = useState(false);
 	const [intento, setIntento] = useState(0);
+	// Sin barra de direcciones, una página falsa de Microsoft no se distinguiría de la real.
+	const [direccion, setDireccion] = useState(hostDe(url));
 
 	return (
 		<View style={s.todo}>
 			<Barra titulo={titulo} onVolver={onVolver} />
+			<Text
+				style={s.direccion}
+				numberOfLines={1}
+				accessibilityLabel={`Dirección: ${direccion}`}
+			>
+				{direccion}
+			</Text>
 			{fallo ? (
 				<View style={s.errorWeb}>
 					<Text style={s.errorWebTitulo}>No se pudo cargar la página</Text>
@@ -795,6 +805,7 @@ export function PaginaWeb({
 					allowsFullscreenVideo
 					downloadingMessage="Guardando en Descargas…"
 					lackPermissionToDownloadMessage="Falta el permiso para guardar archivos."
+					onNavigationStateChange={(nav) => setDireccion(hostDe(nav.url))}
 					onError={() => setFallo(true)}
 					onHttpError={({ nativeEvent }) => {
 						if (nativeEvent.statusCode >= 500) setFallo(true);
@@ -1560,6 +1571,14 @@ const estilosNordico = enModos((C) =>
 const estilosWeb = enModos((C) =>
 	StyleSheet.create({
 		todo: { flex: 1, backgroundColor: C.fondo },
+		direccion: {
+			fontFamily: F.mono,
+			fontSize: 12,
+			color: C.suave,
+			textAlign: 'center',
+			paddingHorizontal: 20,
+			paddingBottom: 6,
+		},
 		errorWeb: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 },
 		errorWebTitulo: {
 			fontFamily: F.editorial,

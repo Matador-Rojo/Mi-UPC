@@ -4,6 +4,7 @@ import {
 	base64Url,
 	canjearCodigo,
 	ErrorSesion,
+	esPaginaDeAcceso,
 	leerRetorno,
 	REDIRECCION,
 	urlAcceso,
@@ -72,7 +73,7 @@ export function Acceso({ silencioso, pedirClave, codigo, onListo, onError }: Pro
 
 	/** Devuelve true si la página puede seguir cargando. */
 	const revisar = (destino: string) => {
-		if (!destino.startsWith(REDIRECCION)) return /^(https:|about:)/.test(destino);
+		if (!destino.startsWith(REDIRECCION)) return esPaginaDeAcceso(destino);
 		if (terminado.current) return false;
 		const retorno = leerRetorno(destino, pkce.current.estado);
 		if ('error' in retorno) {

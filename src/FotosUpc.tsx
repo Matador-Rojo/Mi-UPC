@@ -119,7 +119,11 @@ export function FotosUpc({
 
 	const descargarFoto = async (urlSegura: string, cuentaMensaje: string) => {
 		try {
-			const resp = await fetch(urlSegura, { credentials: 'omit' });
+			// no-store: el enlace firmado y la foto no quedan en la caché de red del teléfono.
+			const resp = await fetch(urlSegura, {
+				credentials: 'omit',
+				headers: { 'Cache-Control': 'no-store' },
+			});
 			const tipo = (resp.headers.get('content-type') || '')
 				.split(';')[0]
 				.trim()
@@ -177,7 +181,6 @@ export function FotosUpc({
 			<Web
 				ref={web}
 				source={{ uri: PAGINA_ACCESO_FOTOS }}
-				originWhitelist={['*']}
 				sharedCookiesEnabled
 				setSupportMultipleWindows={false}
 				onShouldStartLoadWithRequest={(r) =>
