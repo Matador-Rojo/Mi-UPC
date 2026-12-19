@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { enModos, F, useEstilos } from './estilo';
 
 type Boton = { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void };
-type Aviso = { titulo: string; texto: string; botones: Boton[] };
+type Punto = { titulo: string; texto: string };
+/** `fijo`: solo se cierra con sus botones, ni tocando afuera ni con atrás. */
+type Opciones = { fijo?: boolean; puntos?: Punto[] };
+type Aviso = Opciones & { titulo: string; texto: string; botones: Boton[] };
 
 let mostrar: (aviso: Aviso) => void = () => {};
 
@@ -11,8 +14,9 @@ let mostrar: (aviso: Aviso) => void = () => {};
 export const avisar = (
 	titulo: string,
 	texto: string,
-	botones: Boton[] = [{ text: 'Cerrar', style: 'cancel' }]
-) => mostrar({ titulo, texto, botones });
+	botones: Boton[] = [{ text: 'Cerrar', style: 'cancel' }],
+	opciones: Opciones = {}
+) => mostrar({ titulo, texto, botones, ...opciones });
 
 /** Dibuja los avisos de toda la app. Va una sola vez, en App.tsx. */
 export function Avisos() {
@@ -27,21 +31,35 @@ export function Avisos() {
 	const cerrar = () => setAviso(null);
 
 	if (!aviso) return null;
+	const cerrarFuera = aviso.fijo ? () => {} : cerrar;
 	return (
 		<Modal
 			transparent
 			statusBarTranslucent
 			navigationBarTranslucent
 			animationType="fade"
-			onRequestClose={cerrar}
+			onRequestClose={cerrarFuera}
 		>
 			<View style={s.velo}>
-				<Pressable style={StyleSheet.absoluteFill} onPress={cerrar} accessible={false} />
+				<Pressable
+					style={StyleSheet.absoluteFill}
+					onPress={cerrarFuera}
+					accessible={false}
+				/>
 				<View style={s.caja} accessibilityViewIsModal>
 					<Text style={s.titulo} accessibilityRole="header">
 						{aviso.titulo}
 					</Text>
-					<Text style={[e.texto, s.texto]}>{aviso.texto}</Text>
+					<ScrollView style={s.cuerpo}>
+						<Text style={[e.texto, s.texto]}>{aviso.texto}</Text>
+						{aviso.puntos?.map((p, i) => (
+							<Text key={i} style={[e.texto, s.texto]}>
+								{'• '}
+								{!!p.titulo && <Text style={s.fuerte}>{p.titulo} </Text>}
+								{p.texto}
+							</Text>
+						))}
+					</ScrollView>
 					<View style={s.botones}>
 						{aviso.botones.map((b) => (
 							<Pressable
@@ -81,12 +99,15 @@ const estilos = enModos((C) =>
 			borderRadius: 20,
 			borderWidth: 1,
 			borderColor: C.linea,
+			maxHeight: '85%',
 			paddingTop: 24,
 			paddingHorizontal: 24,
 			paddingBottom: 12,
 		},
 		titulo: { fontFamily: F.texto, fontSize: 20, fontWeight: '700', color: C.texto },
+		cuerpo: { flexGrow: 0 },
 		texto: { lineHeight: 22, marginTop: 8, color: C.suave },
+		fuerte: { fontWeight: '700', color: C.texto },
 		botones: {
 			flexDirection: 'row',
 			flexWrap: 'wrap',

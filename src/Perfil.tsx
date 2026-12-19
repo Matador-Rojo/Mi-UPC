@@ -9,7 +9,6 @@ import {
 	Pressable,
 	ScrollView,
 	StyleSheet,
-	Switch,
 	Text,
 	View,
 } from 'react-native';
@@ -17,7 +16,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { formatearTamano, type Actualizacion } from './actualizador';
 import { avisar } from './Avisos';
 import { CambiarFoto, SIN_FOTO } from './CambiarFoto';
-import { enModos, F, useEstilos } from './estilo';
+import { enModos, F, useEstilos, type Tema } from './estilo';
 import { claveFotoElegida, fotoOficialGuardada } from './fotoAlumno';
 import { ICONOS, nombreIcono, type IdIcono } from './iconos';
 import {
@@ -48,6 +47,13 @@ const AYUDA: { texto: string; pagina: Pagina }[] = [
 	},
 ];
 
+// Claro va primero: es el tema con el que empieza la app.
+const TEMAS: [Tema, string][] = [
+	['claro', 'Claro'],
+	['oscuro', 'Oscuro'],
+	['sistema', 'Sistema'],
+];
+
 export type EstadoActualizacion = {
 	versionActual: string;
 	disponible: Actualizacion | null;
@@ -61,13 +67,22 @@ type Props = {
 	alumno: Alumno;
 	avisoFoto: string | null;
 	actualizacion: EstadoActualizacion;
-	onModo: () => void;
+	tema: Tema;
+	onTema: (tema: Tema) => void;
 	onPagina: (p: Pagina) => void;
 	onSalir: () => void;
 };
 
-export function Perfil({ alumno, avisoFoto, actualizacion, onModo, onPagina, onSalir }: Props) {
-	const { modo, C, e, s } = useEstilos(estilos);
+export function Perfil({
+	alumno,
+	avisoFoto,
+	actualizacion,
+	tema,
+	onTema,
+	onPagina,
+	onSalir,
+}: Props) {
+	const { modo, e, s } = useEstilos(estilos);
 	const [editando, setEditando] = useState(false);
 	const [viendoIconos, setViendoIconos] = useState(false);
 	const [iconoApp, setIconoApp] = useState<IdIcono>(() => leerIconoGuardado());
@@ -86,7 +101,7 @@ export function Perfil({ alumno, avisoFoto, actualizacion, onModo, onPagina, onS
 		};
 	}, []);
 
-	const elegirIcono = async (id: IdIcono) => {
+	const elegirIcono = (id: IdIcono) => {
 		if (cambiandoIcono || id === iconoApp) return;
 		if (!soportaCambioIcono()) {
 			avisar(
@@ -95,15 +110,23 @@ export function Perfil({ alumno, avisoFoto, actualizacion, onModo, onPagina, onS
 			);
 			return;
 		}
+		// Android cierra la app al cambiar el ícono: el aviso va antes, para que se alcance a leer.
+		avisar(
+			'Ícono actualizado',
+			`Mi UPC usará el ícono ${nombreIcono(id)}. Al aceptar, la app se cerrará para aplicarlo; Android puede tardar unos segundos en mostrarlo en tu pantalla de inicio.`,
+			[
+				{ text: 'Cancelar', style: 'cancel' },
+				{ text: 'Aceptar', onPress: () => void aplicarIcono(id) },
+			]
+		);
+	};
+
+	const aplicarIcono = async (id: IdIcono) => {
 		setCambiandoIcono(true);
 		try {
 			const aplicado = await aplicarIconoApp(id);
 			setIconoApp(aplicado);
 			setViendoIconos(false);
-			avisar(
-				'Ícono actualizado',
-				'Android puede tardar unos segundos en actualizar el ícono en tu pantalla de inicio.'
-			);
 		} catch (err) {
 			avisar(
 				'No se pudo cambiar el ícono',
@@ -213,15 +236,27 @@ export function Perfil({ alumno, avisoFoto, actualizacion, onModo, onPagina, onS
 					</View>
 					<View style={s.flecha} />
 				</Pressable>
-				<View style={[e.fila, s.opcion, s.linea]}>
-					<Text style={e.texto}>Modo oscuro</Text>
-					<Switch
-						value={modo === 'oscuro'}
-						onValueChange={onModo}
-						trackColor={{ false: C.linea, true: C.boton }}
-						thumbColor="#FFFFFF"
-						accessibilityLabel="Modo oscuro"
-					/>
+				<View style={[s.opcion, s.linea, s.temaBloque]}>
+					<Text style={e.texto}>Tema</Text>
+					<View style={s.temaFila} accessibilityRole="radiogroup">
+						{TEMAS.map(([id, nombre]) => {
+							const activo = id === tema;
+							return (
+								<Pressable
+									key={id}
+									onPress={() => onTema(id)}
+									style={[s.temaOpcion, activo && s.temaActiva]}
+									accessibilityRole="radio"
+									accessibilityState={{ checked: activo }}
+									accessibilityLabel={`Tema ${nombre}`}
+								>
+									<Text style={[s.temaTexto, activo && s.temaTextoActivo]}>
+										{nombre}
+									</Text>
+								</Pressable>
+							);
+						})}
+					</View>
 				</View>
 				<Pressable
 					onPress={() => setViendoIconos(true)}
@@ -320,7 +355,7 @@ export function Perfil({ alumno, avisoFoto, actualizacion, onModo, onPagina, onS
 										<Pressable
 											key={item.id}
 											onPress={() => {
-												void elegirIcono(item.id);
+												elegirIcono(item.id);
 											}}
 											disabled={cambiandoIcono}
 											style={[
@@ -445,6 +480,20 @@ const estilos = enModos((C) =>
 			marginBottom: 10,
 		},
 		opcion: { minHeight: 52 },
+		temaBloque: { paddingVertical: 12, gap: 10 },
+		temaFila: { flexDirection: 'row', gap: 8 },
+		temaOpcion: {
+			flex: 1,
+			minHeight: 44,
+			alignItems: 'center',
+			justifyContent: 'center',
+			borderRadius: 999,
+			borderWidth: 1,
+			borderColor: C.atmLinea,
+		},
+		temaActiva: { backgroundColor: C.boton, borderColor: C.boton },
+		temaTexto: { fontFamily: F.editorial, fontSize: 14.5, fontWeight: '600', color: C.texto },
+		temaTextoActivo: { color: C.sobreBoton },
 		flecha: {
 			width: 8,
 			height: 8,

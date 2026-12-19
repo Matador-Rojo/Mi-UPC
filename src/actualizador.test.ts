@@ -139,3 +139,33 @@ test('consultarActualizacion devuelve la actualización lista con su SHA-256 o n
 	assert.equal(act?.version, '1.1.0');
 	assert.equal(act?.sha256, HASH_OK);
 });
+
+test('las novedades salen del resumen y de "## Novedades", sin descargas ni huellas', () => {
+	const notas = [
+		'# Mi UPC 9.9.9',
+		'',
+		'Versión de prueba con **dos** cambios.',
+		'',
+		'## Novedades',
+		'',
+		'- **Tema.** Elige Claro, Oscuro o Sistema.',
+		'- Sin título en negrita.',
+		'',
+		'## Descargas',
+		'',
+		'| Archivo | Qué es |',
+		'- **Verificación SHA-256:** `abc`',
+	].join('\r\n');
+	assert.deepEqual(a.leerNovedades(notas), {
+		resumen: 'Versión de prueba con dos cambios.',
+		puntos: [
+			{ titulo: 'Tema.', texto: 'Elige Claro, Oscuro o Sistema.' },
+			{ titulo: '', texto: 'Sin título en negrita.' },
+		],
+	});
+	assert.deepEqual(a.leerNovedades(''), { resumen: '', puntos: [] });
+	assert.deepEqual(a.leerNovedades('Solo un texto suelto.'), {
+		resumen: 'Solo un texto suelto.',
+		puntos: [],
+	});
+});
