@@ -92,10 +92,19 @@ export function Tiu({ alumno, foto, comprobado, actualizando, onActualizar, onVo
 								<Image
 									source={foto ? { uri: foto } : SIN_FOTO[modo]}
 									accessibilityLabel={foto ? 'Foto del alumno' : 'Sin foto'}
-									style={{
-										height: circulo,
-										width: circulo * (foto ? 212 / 254 : 289 / 254),
-									}}
+									style={
+										foto
+											? {
+													width: circulo,
+													height: circulo,
+													resizeMode: 'contain',
+												}
+											: {
+													height: circulo,
+													width: circulo * (289 / 254),
+													resizeMode: 'cover',
+												}
+									}
 								/>
 							</View>
 							<View style={s.aireAbajo} />
