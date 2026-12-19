@@ -56,12 +56,12 @@ import {
 	aAlumno,
 	cuando,
 	ErrorSesion,
-	estadoTiu,
 	leerHistorial,
 	leerHorario,
 	leerPerfil,
 	type Acceso as Sesion,
 	type Alumno,
+	type ComprobacionTiu,
 	type Horario as DatosHorario,
 	type Programa,
 } from './src/miupc';
@@ -69,9 +69,16 @@ import { Notas } from './src/Notas';
 import { PantallaCarga } from './src/PantallaCarga';
 import { Perfil, type Pagina } from './src/Perfil';
 import { registrar } from './src/registro';
+import { comprobarRelojTiu } from './src/relojTiu';
 import { Tiu } from './src/Tiu';
 
-type Datos = { alumno: Alumno; comprobado: number; horario?: DatosHorario; historial?: Programa[] };
+type Datos = {
+	alumno: Alumno;
+	comprobado: number;
+	comprobacionTiu?: ComprobacionTiu;
+	horario?: DatosHorario;
+	historial?: Programa[];
+};
 const CLAVE = 'datos-v1';
 const CLAVE_MODO = 'modo';
 /** Código de la última cuenta que cerró sesión; existe solo hasta que vuelve a entrar. */
@@ -210,12 +217,14 @@ export default function App() {
 			setPruebaFoto(s);
 		}
 		try {
-			const perfil = await leerPerfil(s);
+			const { perfil, horaServidor } = await leerPerfil(s);
+			const comprobado = Date.now();
+			const comprobacionTiu = await comprobarRelojTiu(horaServidor);
 			if (sesion.current !== s) return; // Cerró sesión mientras cargaba.
 			const alumno = aAlumno(perfil);
 			const anterior = guardados();
 			const previo = anterior?.alumno.codUsuario === alumno.codUsuario ? anterior : null;
-			const base: Datos = { ...previo, alumno, comprobado: Date.now() };
+			const base: Datos = { ...previo, alumno, comprobado, comprobacionTiu };
 			guardar(base);
 			// Cada sección es independiente: si una falla, se conserva lo último guardado de ella.
 			const [h, n] = await Promise.allSettled([
@@ -492,6 +501,16 @@ export default function App() {
 		/>
 	);
 
+	const avisoDatos = aviso && (
+		<View style={[e.fila, s.aviso]}>
+			<Text style={[e.texto, s.todo]}>{aviso.texto}</Text>
+			{aviso.entrar && (
+				<Pressable onPress={entrar} hitSlop={12} accessibilityRole="button">
+					<Text style={s.enlace}>Entrar</Text>
+				</Pressable>
+			)}
+		</View>
+	);
 	const fuentesListas = !!(fuentes || errorFuentes);
 	return (
 		<Modo.Provider value={modoVisible}>
@@ -585,30 +604,15 @@ export default function App() {
 									)}
 								</View>
 							)}
-							{/* Sin internet el TIU se muestra limpio mientras siga vigente. */}
-							{aviso &&
-								(encima !== 'TIU' ||
-									estadoTiu(datos.alumno.estado, datos.comprobado) !==
-										'vigente') && (
-									<View style={[e.fila, s.aviso]}>
-										<Text style={[e.texto, s.todo]}>{aviso.texto}</Text>
-										{aviso.entrar && (
-											<Pressable
-												onPress={entrar}
-												hitSlop={12}
-												accessibilityRole="button"
-											>
-												<Text style={s.enlace}>Entrar</Text>
-											</Pressable>
-										)}
-									</View>
-								)}
+							{encima !== 'TIU' && avisoDatos}
 							{encima === 'TIU' ? (
 								<Tiu
 									key={datos.alumno.codUsuario}
 									alumno={datos.alumno}
 									foto={fotoDelAlumno(datos.alumno.codUsuario)}
 									comprobado={datos.comprobado}
+									comprobacionTiu={datos.comprobacionTiu}
+									aviso={avisoDatos}
 									actualizando={cargando || !!acceso}
 									onActualizar={refrescar}
 									onVolver={() => setEncima(null)}

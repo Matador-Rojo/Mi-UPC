@@ -204,8 +204,9 @@ async function claveDelPortal(): Promise<string> {
 async function leer(
 	acceso: Acceso,
 	ruta: string,
-	params: Record<string, string>
-): Promise<unknown> {
+	params: Record<string, string>,
+	sinCache = false
+): Promise<{ datos: unknown; horaServidor: number | null }> {
 	if (acceso.vence <= Date.now()) throw new ErrorSesion('La sesión venció.');
 	const r = await pedir(`${API}${ruta}?${new URLSearchParams(params)}`, {
 		headers: {
@@ -213,6 +214,7 @@ async function leer(
 			'api-lambda-key': await claveDelPortal(),
 			origin: PORTAL,
 			referer: `${PORTAL}/`,
+			...(sinCache && { 'cache-control': 'no-cache' }),
 		},
 	});
 	if (r.status === 401 || r.status === 403) {
@@ -222,21 +224,28 @@ async function leer(
 	if (!r.ok) throw new ErrorUpc(`Mi UPC no responde (${r.status}).`);
 	const b = await json(r);
 	if (b.flag !== true) throw new ErrorUpc('Mi UPC no pudo entregar estos datos.');
-	return b.data;
+	const hora = Date.parse(r.headers.get('date') ?? '');
+	return { datos: b.data, horaServidor: Number.isFinite(hora) ? hora : null };
 }
 
 /** El perfil completo trae DNI, teléfonos y dirección; se usa solo en memoria. En el teléfono se guarda `Alumno`. */
-export async function leerPerfil(acceso: Acceso): Promise<Fila> {
-	const p = filas(
-		await leer(acceso, '/Accesos/v1/data_alumno', {
+export async function leerPerfil(
+	acceso: Acceso
+): Promise<{ perfil: Fila; horaServidor: number | null }> {
+	const { datos, horaServidor } = await leer(
+		acceso,
+		'/Accesos/v1/data_alumno',
+		{
 			CodUsuario: acceso.codigo,
 			CodigoNivel: 'UG',
 			plataforma: 'web',
-		})
-	)[0];
-	if (String(p?.codUsuario).toUpperCase() !== acceso.codigo)
+		},
+		true
+	);
+	const perfil = filas(datos)[0];
+	if (String(perfil?.codUsuario).toUpperCase() !== acceso.codigo)
 		throw new ErrorSesion('El perfil no corresponde a tu cuenta.');
-	return p;
+	return { perfil, horaServidor };
 }
 
 function ocultarApellidos(apellidos: string): string {
@@ -274,19 +283,18 @@ export function aAlumno(p: Fila): Alumno {
 }
 
 export async function leerHorario(acceso: Acceso, p: Fila): Promise<Horario> {
-	return aHorario(
-		await leer(acceso, '/Horarios/v1/Horario_Alumno_Banner', {
-			CodLineaNegocio: p.codLineaNegocio,
-			CodModalEst: p.codModalidadEstActual,
-			CodUsuario: acceso.codigo,
-			CodAlumno: p.codAlumno,
-			CodPeriodo: p.codPeriodoBanner,
-			CodigoNivel: p.codNivel,
-			idBanner: p.idBanner,
-			PIDM: p.pidm,
-			CodigoPrograma: p.codPrograma,
-		})
-	);
+	const { datos } = await leer(acceso, '/Horarios/v1/Horario_Alumno_Banner', {
+		CodLineaNegocio: p.codLineaNegocio,
+		CodModalEst: p.codModalidadEstActual,
+		CodUsuario: acceso.codigo,
+		CodAlumno: p.codAlumno,
+		CodPeriodo: p.codPeriodoBanner,
+		CodigoNivel: p.codNivel,
+		idBanner: p.idBanner,
+		PIDM: p.pidm,
+		CodigoPrograma: p.codPrograma,
+	});
+	return aHorario(datos);
 }
 
 export function aHorario(data: unknown): Horario {
@@ -331,16 +339,15 @@ export function aHorario(data: unknown): Horario {
 }
 
 export async function leerHistorial(acceso: Acceso, p: Fila): Promise<Programa[]> {
-	return aHistorial(
-		await leer(acceso, '/Cursos/v1/Historial_Notas', {
-			CodigoUsuario: acceso.codigo,
-			CodigoAlumno: p.codAlumno,
-			CodigoNivel: p.codNivel,
-			PIDM: p.pidm,
-			CodigoPrograma: p.codPrograma,
-			solo_nombres_carreras: 'false',
-		})
-	);
+	const { datos } = await leer(acceso, '/Cursos/v1/Historial_Notas', {
+		CodigoUsuario: acceso.codigo,
+		CodigoAlumno: p.codAlumno,
+		CodigoNivel: p.codNivel,
+		PIDM: p.pidm,
+		CodigoPrograma: p.codPrograma,
+		solo_nombres_carreras: 'false',
+	});
+	return aHistorial(datos);
 }
 
 export function aHistorial(data: unknown): Programa[] {
@@ -407,6 +414,30 @@ export function nota(v: string | null) {
 }
 
 export const HORAS_TIU = 48;
+export type LecturaRelojTiu = { arranque: number; transcurrido: number; satelite: number | null };
+export type ComprobacionTiu = {
+	arranque: number;
+	transcurrido: number;
+	horaExterna: number | null;
+};
+export type EstadoTiu = 'vigente' | 'vencida' | 'inactivo' | 'sinReferencia';
+
+export function estadoTiuAndroid(
+	estado: string,
+	comprobacion: ComprobacionTiu | undefined,
+	reloj: LecturaRelojTiu | null
+): EstadoTiu {
+	if (estado.toLowerCase() !== 'activo') return 'inactivo';
+	if (!comprobacion || !reloj) return 'sinReferencia';
+	if (reloj.arranque >= 0 && reloj.arranque === comprobacion.arranque) {
+		if (reloj.transcurrido < comprobacion.transcurrido) return 'sinReferencia';
+		return estadoTiu(estado, comprobacion.transcurrido, reloj.transcurrido);
+	}
+	if (reloj.satelite == null || comprobacion.horaExterna == null) return 'sinReferencia';
+	if (reloj.satelite < comprobacion.horaExterna) return 'sinReferencia';
+	return estadoTiu(estado, comprobacion.horaExterna, reloj.satelite);
+}
+
 /** Exige alumno activo y una comprobación reciente. El plazo lo eligió el autor; en la app oficial lo define el servidor de UPC. */
 export function estadoTiu(
 	estado: string,
