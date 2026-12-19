@@ -36,6 +36,7 @@
 			"./plugins/firma.js",
 			"./plugins/cmake.js",
 			"./plugins/actualizador.js",
+			"./plugins/reloj-tiu.js",
 			"./plugins/iconos.js",
 			"./plugins/splash.js"
 		],

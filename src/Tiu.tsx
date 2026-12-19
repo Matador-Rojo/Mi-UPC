@@ -1,10 +1,28 @@
 import LottieView from 'lottie-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+	BackHandler,
+	Image,
+	Platform,
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SIN_FOTO } from './CambiarFoto';
 import { enModos, F, useEstilos } from './estilo';
-import { estadoTiu, fechaTiu, horaExacta, HORAS_TIU, nombreTiu, type Alumno } from './miupc';
+import {
+	estadoTiu,
+	fechaTiu,
+	horaExacta,
+	HORAS_TIU,
+	nombreTiu,
+	type Alumno,
+	type ComprobacionTiu,
+} from './miupc';
+import { useEstadoTiuAndroid } from './relojTiu';
 
 const FONDO_LOTTIE = require('../assets/fondo-tiu-claro.json');
 const AIRE_ARRIBA = 29.6;
@@ -14,13 +32,24 @@ type Props = {
 	alumno: Alumno;
 	foto: string | null;
 	comprobado: number;
+	comprobacionTiu?: ComprobacionTiu;
+	aviso?: ReactNode;
 	actualizando: boolean;
 	onActualizar: () => void;
 	onVolver: () => void;
 };
 
 /** Misma disposición y fondo que la TIU oficial, siempre con los datos que envía UPC. */
-export function Tiu({ alumno, foto, comprobado, actualizando, onActualizar, onVolver }: Props) {
+export function Tiu({
+	alumno,
+	foto,
+	comprobado,
+	comprobacionTiu,
+	aviso,
+	actualizando,
+	onActualizar,
+	onVolver,
+}: Props) {
 	const { modo, e, s } = useEstilos(estilos);
 	const [ahora, setAhora] = useState(() => new Date());
 	const fecha = useMemo(() => fechaTiu(ahora), [ahora]);
@@ -37,11 +66,16 @@ export function Tiu({ alumno, foto, comprobado, actualizando, onActualizar, onVo
 		return () => clearInterval(reloj);
 	}, []);
 
-	const estado = estadoTiu(alumno.estado, comprobado, ahora.getTime());
+	const estadoAndroid = useEstadoTiuAndroid(alumno.estado, comprobacionTiu);
+	const estado =
+		Platform.OS === 'android'
+			? estadoAndroid
+			: estadoTiu(alumno.estado, comprobado, ahora.getTime());
 	return (
 		<View style={s.todo}>
+			{estado && estado !== 'vigente' && aviso}
 			<Barra titulo="TIU VIRTUAL" fuenteTitulo={F.tituloTiu} onVolver={onVolver} />
-			{estado !== 'vigente' ? (
+			{estado === null ? null : estado !== 'vigente' ? (
 				<View style={s.aviso}>
 					<Text style={[e.titulo, s.centro]}>
 						{estado === 'inactivo'
@@ -51,7 +85,9 @@ export function Tiu({ alumno, foto, comprobado, actualizando, onActualizar, onVo
 					<Text style={[e.texto, s.centro]}>
 						{estado === 'inactivo'
 							? `UPC indica que tu estado es "${alumno.estado}".`
-							: `Pasaron más de ${HORAS_TIU} horas desde la última comprobación. Conéctate a internet y actualiza.`}
+							: estado === 'vencida'
+								? `Pasaron ${HORAS_TIU} horas desde la última comprobación. Conéctate a internet y actualiza.`
+								: 'Conéctate a internet y actualiza para comprobar tu matrícula.'}
 					</Text>
 					<Pressable
 						style={e.boton}

@@ -363,7 +363,8 @@ test('una nota ausente no es cero', () => {
 test('un corte breve no se ve como error, y un 401 pide renovar sin confundirse con falta de internet', async (t) => {
 	const acceso = { token: 't', vence: Date.now() + 600_000, codigo: 'U20991A234' };
 	const portal = () => new Response('apiKey:"clave-inventada"');
-	const datos = () => Response.json({ flag: true, data: [perfil] });
+	const fecha = 'Sat, 19 Dec 2026 12:00:00 GMT';
+	const datos = () => Response.json({ flag: true, data: [perfil] }, { headers: { date: fecha } });
 	const corte = () => {
 		throw new TypeError('Network request failed');
 	};
@@ -371,13 +372,15 @@ test('un corte breve no se ve como error, y un 401 pide renovar sin confundirse 
 	t.mock.method(globalThis, 'fetch', async () => guion.shift()!());
 
 	guion = [corte, portal, () => new Response('', { status: 503 }), datos];
-	assert.equal((await m.leerPerfil(acceso)).codAlumno, perfil.codAlumno);
+	const primera = await m.leerPerfil(acceso);
+	assert.equal(primera.perfil.codAlumno, perfil.codAlumno);
+	assert.equal(primera.horaServidor, Date.parse(fecha));
 	guion = [corte, corte];
 	await assert.rejects(m.leerPerfil(acceso), m.ErrorUpc);
 	guion = [() => new Response('', { status: 401 })];
 	await assert.rejects(m.leerPerfil(acceso), m.ErrorSesion);
 	guion = [portal, datos]; // Tras un 401 vuelve a leer la clave del portal.
-	assert.equal((await m.leerPerfil(acceso)).codAlumno, perfil.codAlumno);
+	assert.equal((await m.leerPerfil(acceso)).perfil.codAlumno, perfil.codAlumno);
 	assert.equal(guion.length, 0);
 });
 
@@ -388,6 +391,29 @@ test('el TIU exige alumno activo y comprobación reciente', () => {
 	assert.equal(m.estadoTiu('Activo', ahora - 48 * hora, ahora), 'vencida');
 	assert.equal(m.estadoTiu('Activo', ahora + hora, ahora), 'vencida');
 	assert.equal(m.estadoTiu('Retirado', ahora, ahora), 'inactivo');
+});
+
+test('el TIU de Android conserva el plazo original al cambiar de referencia de tiempo', () => {
+	const hora = 3_600_000;
+	const horaExterna = Date.parse('2026-12-19T12:00:00Z');
+	const comprobacion = { arranque: 4, transcurrido: 2 * hora, horaExterna };
+	const mismoArranque = (edad: number) => ({
+		arranque: 4,
+		transcurrido: 2 * hora + edad,
+		satelite: null,
+	});
+	const reiniciado = (satelite: number | null) => ({ arranque: 5, transcurrido: hora, satelite });
+	const estado = (lectura: ReturnType<typeof reiniciado>) =>
+		m.estadoTiuAndroid('Activo', comprobacion, lectura);
+
+	assert.equal(estado(mismoArranque(48 * hora - 1)), 'vigente');
+	assert.equal(estado(mismoArranque(48 * hora)), 'vencida');
+	assert.equal(estado(reiniciado(horaExterna + 48 * hora - 1)), 'vigente');
+	assert.equal(estado(reiniciado(horaExterna + 48 * hora)), 'vencida');
+	assert.equal(estado(reiniciado(null)), 'sinReferencia');
+	assert.equal(estado(reiniciado(horaExterna - 1)), 'sinReferencia');
+	assert.equal(m.estadoTiuAndroid('Activo', undefined, reiniciado(horaExterna)), 'sinReferencia');
+	assert.equal(m.estadoTiuAndroid('Retirado', comprobacion, null), 'inactivo');
 });
 
 test('fechas', () => {
