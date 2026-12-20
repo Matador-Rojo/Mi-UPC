@@ -17,6 +17,18 @@ const claro = {
 	lila: '#DBD9FF',
 	aviso: '#FFF3D6',
 	bien: '#0B7A3B',
+	bienSuave: '#E3F4EA',
+	ambar: '#8A5200',
+	ambarSuave: '#FFF3D6',
+	/** Azul de las clases y del avance: en letras e íconos, en rellenos con letra blanca y de fondo. */
+	clase: '#3A3F8F',
+	claseFuerte: '#3A3F8F',
+	claseSuave: '#E9E8FF',
+	/** Fondo de los íconos dentro de una tarjeta. */
+	recuadro: '#F9FAFF',
+	/** Opción elegida sobre lila. */
+	elegido: '#FFFFFF',
+	bordeCarne: '#B9B6F2',
 	/** Color con que termina el fondo animado del TIU. */
 	franja: '#F1F3FF',
 	/** Marca de la sección abierta en el menú de abajo. */
@@ -48,6 +60,15 @@ const oscuro: typeof claro = {
 	lila: '#2E3566',
 	aviso: '#231B09',
 	bien: '#63D591',
+	bienSuave: '#12302A',
+	ambar: '#F0C36B',
+	ambarSuave: '#3A2C0E',
+	clase: '#C3C0FA',
+	claseFuerte: '#5B62C4',
+	claseSuave: '#1E2450',
+	recuadro: '#1C2442',
+	elegido: '#4A5396',
+	bordeCarne: '#AEB9D2',
 	franja: '#141B32',
 	pildora: '#3A1D2B',
 	velo: 'rgba(0, 0, 0, 0.65)',
@@ -79,6 +100,35 @@ export const F = {
 	poster: 'Outfit',
 	nordico: 'Figtree',
 	mono: 'IBMPlexMono',
+	iconos: 'Phosphor',
+	iconosRellenos: 'PhosphorFill',
+};
+
+const letra = (
+	fontSize: number,
+	lineHeight: number,
+	fontWeight: '400' | '500' | '600' | '700',
+	espacio = 0
+) => ({
+	fontFamily: F.editorial,
+	fontSize,
+	lineHeight,
+	fontWeight,
+	letterSpacing: (fontSize * espacio) / 100,
+});
+/** Tamaños de letra del diseño 1.1.0, con los mismos nombres que en Figma. */
+export const L = {
+	pantalla: letra(28, 34, '700', -2),
+	seccion: letra(18, 24, '600', -1),
+	tarjeta: letra(16, 22, '600'),
+	cuerpo: letra(15, 21, '400'),
+	cuerpoFuerte: letra(15, 21, '600'),
+	detalle: letra(13, 18, '500'),
+	detalleFuerte: letra(13, 18, '600'),
+	menu: letra(12, 16, '600'),
+	cifraGrande: letra(34, 40, '700', -2),
+	cifra: letra(20, 26, '700', -1),
+	hora: { ...letra(14, 20, '500'), fontFamily: F.mono },
 };
 
 export const colores = enModos((C) => C);

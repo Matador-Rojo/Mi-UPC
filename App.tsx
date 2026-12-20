@@ -11,8 +11,10 @@ import { Outfit_600SemiBold } from '@expo-google-fonts/outfit/600SemiBold';
 import { Outfit_700Bold } from '@expo-google-fonts/outfit/700Bold';
 import { PlusJakartaSans_300Light } from '@expo-google-fonts/plus-jakarta-sans/300Light';
 import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
+import { PlusJakartaSans_500Medium } from '@expo-google-fonts/plus-jakarta-sans/500Medium';
 import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
 import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
+import { clearLastNotificationResponse, useLastNotificationResponse } from 'expo-notifications';
 import { PublicSans_400Regular } from '@expo-google-fonts/public-sans/400Regular';
 import { PublicSans_500Medium } from '@expo-google-fonts/public-sans/500Medium';
 import { PublicSans_600SemiBold } from '@expo-google-fonts/public-sans/600SemiBold';
@@ -32,38 +34,54 @@ import {
 	View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { AjustesAvisos } from './src/AjustesAvisos';
+import { limpiarBandeja, programarAvisos } from './src/avisosTelefono';
+import { Academico, AcademicoDetalle, type DetalleAcademico } from './src/Academico';
 import { Acceso } from './src/Acceso';
 import Storage, { prepararAlmacen } from './src/almacen';
 import { avisar, Avisos } from './src/Avisos';
-import { Bienvenida, FondoAtmosferico, PaginaWeb } from './src/Bienvenida';
+import { Bienvenida, PaginaWeb } from './src/Bienvenida';
 import { type CursoAula } from './src/blackboard';
 import { Curso } from './src/Curso';
+import { conExamenes, leerCiclo, notasNuevas } from './src/ciclo';
 import { Cursos } from './src/Cursos';
 import { borrarDatos, guardarDatos, guardados, type Datos } from './src/datosLocales';
 import { comunes, enModos, F, Modo, type ModoColor, type Tema } from './src/estilo';
 import { fotoDelAlumno, guardarFotoOficial } from './src/fotoAlumno';
 import { FotosUpc } from './src/FotosUpc';
 import { Horario } from './src/Horario';
+import { Inicio } from './src/Inicio';
 import { aplicarIconoApp, sincronizarIconoActual, soportaCambioIcono } from './src/iconosNativo';
 import { borrarCursos } from './src/Lectura';
 import { ALTO_MENU, Menu, type Seccion } from './src/Menu';
 import {
 	aAlumno,
-	cuando,
 	ErrorSesion,
 	leerHistorial,
 	leerHorario,
 	leerPerfil,
 	type Acceso as Sesion,
 } from './src/miupc';
-import { Notas } from './src/Notas';
+import { Novedades } from './src/Novedades';
 import { PantallaCarga } from './src/PantallaCarga';
 import { Perfil, type Pagina } from './src/Perfil';
+import { FondoAtmosferico, type Refresco } from './src/piezas';
 import { registrar } from './src/registro';
 import { comprobarRelojTiu } from './src/relojTiu';
+import { Servicios, TodosLosServicios } from './src/Servicios';
 import { Tiu } from './src/Tiu';
 import { useActualizaciones } from './src/useActualizaciones';
 
+type Encima =
+	| 'TIU'
+	| 'Perfil'
+	| 'Horario'
+	| 'Avisos'
+	| 'AjustesAvisos'
+	| 'Catálogo'
+	| DetalleAcademico
+	| Pagina
+	| { curso: CursoAula };
 type IntentoAcceso = { tipo: 'silencioso' | 'visible' };
 const CLAVE_MODO = 'modo';
 /** Código de la última cuenta que cerró sesión; existe solo hasta que vuelve a entrar. */
@@ -74,11 +92,6 @@ const CLAVE_AVISO_ICONO_NAVIDAD = 'icono_navidad:preguntado:2026';
 /** Con poca memoria, el teléfono cierra la app mientras buscas tu código en otra. Al volver se sigue en Microsoft. */
 const seguirEntrando = () =>
 	Date.now() - Number(Storage.getItemSync(CLAVE_ENTRANDO) ?? 0) < 15 * 60_000;
-
-const primerNombre = (nombre: string) => {
-	const n = nombre.split(' ')[0];
-	return n[0] + n.slice(1).toLowerCase();
-};
 
 export default function App() {
 	const [estado, setEstado] = useState<'abriendo' | 'listo' | 'fallo'>('abriendo');
@@ -133,8 +146,18 @@ function Aplicacion() {
 		setIntentoAcceso(intento);
 	}, []);
 	const [seccion, setSeccion] = useState<Seccion>('Inicio');
-	/** Lo que se abre a pantalla completa, sin encabezado ni menú. */
-	const [encima, setEncima] = useState<'TIU' | Pagina | { curso: CursoAula } | null>(null);
+	/** Lo que se abrió a pantalla completa, sin menú. Se ve lo último; al volver aparece lo anterior. */
+	const [pila, setPila] = useState<Encima[]>([]);
+	const encima = pila.at(-1) ?? null;
+	const abrir = useCallback((x: Encima) => setPila((p) => [...p, x]), []);
+	const volver = () => setPila((p) => p.slice(0, -1));
+	/** Curso que se abre al entrar a Cursos desde otra pantalla. */
+	const [cursoElegido, setCursoElegido] = useState<string | null>(null);
+	const irA = (s: Seccion, curso: string | null = null) => {
+		setPila([]);
+		setCursoElegido(curso);
+		setSeccion(s);
+	};
 	const [cargando, setCargando] = useState(false);
 	const [aviso, setAviso] = useState<{ texto: string; entrar?: boolean } | null>(null);
 	const [fuentes, errorFuentes] = useFonts([
@@ -152,6 +175,7 @@ function Aplicacion() {
 			fontDefinitions: [
 				{ path: PlusJakartaSans_300Light, weight: 300, style: 'normal' },
 				{ path: PlusJakartaSans_400Regular, weight: 400, style: 'normal' },
+				{ path: PlusJakartaSans_500Medium, weight: 500, style: 'normal' },
 				{ path: PlusJakartaSans_600SemiBold, weight: 600, style: 'normal' },
 				{ path: PlusJakartaSans_700Bold, weight: 700, style: 'normal' },
 			],
@@ -180,6 +204,18 @@ function Aplicacion() {
 			fontDefinitions: [
 				{ path: IBMPlexMono_500Medium, weight: 500, style: 'normal' },
 				{ path: IBMPlexMono_600SemiBold, weight: 600, style: 'normal' },
+			],
+		},
+		{
+			fontFamily: F.iconos,
+			fontDefinitions: [
+				{ path: require('./assets/fonts/Phosphor.ttf'), weight: 400, style: 'normal' },
+			],
+		},
+		{
+			fontFamily: F.iconosRellenos,
+			fontDefinitions: [
+				{ path: require('./assets/fonts/Phosphor-Fill.ttf'), weight: 400, style: 'normal' },
 			],
 		},
 		{
@@ -212,7 +248,7 @@ function Aplicacion() {
 		buscarActualizacion,
 		instalarActualizacion,
 		omitirActualizacion,
-	} = useActualizaciones(introActiva, setEncima);
+	} = useActualizaciones(introActiva, abrir);
 	const [pruebaFoto, setPruebaFoto] = useState<Sesion | null>(null);
 	const [avisoFoto, setAvisoFoto] = useState<string | null>(null);
 	const [tema, setTema] = useState<Tema>(() => {
@@ -255,22 +291,36 @@ function Aplicacion() {
 			const base: Datos = { ...previo, alumno, comprobado, comprobacionTiu };
 			guardar(base);
 			// Cada sección es independiente: si una falla, se conserva lo último guardado de ella.
+			const resto = leerCiclo(s, perfil);
 			const [h, n] = await Promise.allSettled([
 				leerHorario(s, perfil),
 				leerHistorial(s, perfil),
 			]);
 			if (sesion.current !== s) return;
 			const leido = Date.now();
-			guardar({
+			const conNotas: Datos = {
 				...base,
 				...(h.status === 'fulfilled' && { horario: h.value, horarioLeido: leido }),
 				...(n.status === 'fulfilled' && { historial: n.value, historialLeido: leido }),
-			});
+			};
+			guardar(conNotas);
 			const fallas = [
 				h.status === 'rejected' && 'el horario',
 				n.status === 'rejected' && 'las notas',
 			].filter(Boolean);
 			if (fallas.length) setAviso({ texto: `No se pudo actualizar ${fallas.join(' ni ')}.` });
+			// Lo demás son muchas lecturas: el horario y las notas no las esperan.
+			const { ciclo, fallas: pendientes } = await resto;
+			if (sesion.current !== s) return;
+			guardar({
+				...conNotas,
+				ciclo: { ...base.ciclo, ...ciclo },
+				notasNuevas: [
+					...notasNuevas(base.ciclo?.cursos, ciclo.cursos),
+					...(base.notasNuevas ?? []),
+				].slice(0, 5),
+			});
+			if (pendientes.length) registrar('MiUPC', `Sin actualizar: ${pendientes.join(', ')}`);
 		} catch (x) {
 			if (sesion.current !== s) return;
 			registrar('MiUPC', `Error al actualizar: ${(x as Error).message}`);
@@ -373,6 +423,29 @@ function Aplicacion() {
 		return () => atras.remove();
 	}, [datos, seccion]);
 
+	// Los avisos del teléfono siguen a los datos: al cerrar sesión no queda ninguno.
+	useEffect(() => void programarAvisos(datos), [datos]);
+	// Tocar uno abre lo que anuncia, también si la app estaba cerrada.
+	const tocado = useLastNotificationResponse();
+	const abrirTocado = useRef((_: unknown) => {});
+	useEffect(() => {
+		abrirTocado.current = (tipo) => {
+			if (!datos) return;
+			irA(tipo === 'pagos' ? 'Servicios' : 'Inicio');
+			if (tipo === 'clases') abrir('Horario');
+		};
+	});
+	useEffect(() => {
+		if (!tocado) return;
+		abrirTocado.current(tocado.notification.request.content.data?.tipo);
+		clearLastNotificationResponse();
+	}, [tocado]);
+
+	const abrirTiu = () => {
+		abrir('TIU');
+		alVolver.current();
+	};
+
 	const salir = () =>
 		avisar(
 			'¿Cerrar sesión?',
@@ -388,6 +461,7 @@ function Aplicacion() {
 						setPruebaFoto(null);
 						setAvisoFoto(null);
 						borrarDatos();
+						limpiarBandeja();
 						if (datos) {
 							// La foto del TIU se queda: va con el código del alumno, así que otra cuenta no la ve.
 							borrarCursos(datos.alumno.codUsuario);
@@ -396,6 +470,7 @@ function Aplicacion() {
 						setAcceso(null);
 						setAviso(null);
 						setSeccion('Inicio');
+						setPila([]);
 						setDatos(null);
 					},
 				},
@@ -431,18 +506,11 @@ function Aplicacion() {
 			}}
 		/>
 	);
-	const ultimaLectura =
-		seccion === 'Inicio'
-			? datos?.horarioLeido
-			: seccion === 'Académico'
-				? datos?.historialLeido
-				: datos?.comprobado;
-	const lecturaGuardada = seccion === 'Inicio' ? datos?.horario : datos?.historial;
-	const estadoLectura = ultimaLectura
-		? `Actualizado ${cuando(ultimaLectura)}`
-		: lecturaGuardada
-			? 'Datos guardados'
-			: 'Sin datos guardados';
+	const refresco: Refresco = {
+		cargando: cargando || !!acceso,
+		comprobado: datos?.comprobado ?? 0,
+		onRefrescar: refrescar,
+	};
 
 	const avisoDatos = aviso && (
 		<View style={[e.fila, s.aviso]}>
@@ -455,6 +523,10 @@ function Aplicacion() {
 		</View>
 	);
 	const fuentesListas = !!(fuentes || errorFuentes);
+	const vista = datos && {
+		...datos,
+		horario: conExamenes(datos.horario, datos.ciclo?.examenes),
+	};
 	return (
 		<Modo.Provider value={modoVisible}>
 			<SafeAreaProvider>
@@ -473,7 +545,7 @@ function Aplicacion() {
 							</Pressable>
 							{panelAcceso}
 						</View>
-					) : !datos ? (
+					) : !datos || !vista ? (
 						<Bienvenida
 							aviso={aviso?.texto}
 							cargando={cargando}
@@ -485,38 +557,6 @@ function Aplicacion() {
 					) : (
 						<View style={s.todo}>
 							{!encima && <FondoAtmosferico />}
-							{!encima && (
-								<View style={[e.fila, s.barra]}>
-									<View style={s.todo}>
-										<Text
-											style={s.titulo}
-											numberOfLines={1}
-											accessibilityRole="header"
-										>
-											{seccion === 'Inicio'
-												? `Hola, ${primerNombre(datos.alumno.nombre)}`
-												: seccion}
-										</Text>
-										<Text style={e.suave}>
-											{seccion === 'Cursos'
-												? 'Tu aula virtual de Blackboard'
-												: cargando || acceso
-													? 'Actualizando…'
-													: estadoLectura}
-										</Text>
-									</View>
-									{/* Cursos tiene su propia hora y su propio botón: viene de otro servidor. */}
-									{seccion !== 'Cursos' && (
-										<Pressable
-											onPress={refrescar}
-											hitSlop={12}
-											accessibilityRole="button"
-										>
-											<Text style={s.enlace}>Actualizar</Text>
-										</Pressable>
-									)}
-								</View>
-							)}
 							{/* Aviso discreto cuando hay una versión nueva en GitHub Releases. */}
 							{!encima && nuevaVersion && actOmitida !== nuevaVersion.etiqueta && (
 								<View style={[e.fila, s.aviso]}>
@@ -547,7 +587,7 @@ function Aplicacion() {
 									)}
 								</View>
 							)}
-							{encima !== 'TIU' && avisoDatos}
+							{!encima && avisoDatos}
 							{encima === 'TIU' ? (
 								<Tiu
 									key={datos.alumno.codUsuario}
@@ -558,68 +598,119 @@ function Aplicacion() {
 									aviso={avisoDatos}
 									actualizando={cargando || !!acceso}
 									onActualizar={refrescar}
-									onVolver={() => setEncima(null)}
+									onVolver={volver}
+								/>
+							) : encima === 'Perfil' ? (
+								<Perfil
+									key={datos.alumno.codUsuario}
+									alumno={datos.alumno}
+									avisoFoto={
+										pruebaFoto
+											? 'Buscando la foto aprobada en Fotos UPC…'
+											: avisoFoto
+									}
+									actualizacion={{
+										versionActual: versionApp,
+										disponible: nuevaVersion,
+										buscando: buscandoAct,
+										progreso: progresoAct,
+										onBuscar: () => {
+											void buscarActualizacion();
+										},
+										onInstalar: () => {
+											void instalarActualizacion();
+										},
+									}}
+									tema={tema}
+									onTema={cambiarTema}
+									onAvisos={() => abrir('AjustesAvisos')}
+									onPagina={abrir}
+									onSalir={salir}
+									onVolver={volver}
+								/>
+							) : encima === 'Horario' ? (
+								<Horario
+									datos={vista.horario}
+									cursos={datos.ciclo?.cursos}
+									onCurso={(nombre) => irA('Cursos', nombre)}
+									onVolver={volver}
+								/>
+							) : encima === 'Avisos' ? (
+								<Novedades
+									datos={vista}
+									ahora={new Date()}
+									onPagina={abrir}
+									onCursos={() => irA('Cursos')}
+									onServicios={() => irA('Servicios')}
+									onVolver={volver}
+								/>
+							) : encima === 'AjustesAvisos' ? (
+								<AjustesAvisos datos={datos} onVolver={volver} />
+							) : encima === 'Catálogo' ? (
+								<TodosLosServicios
+									servicios={datos.ciclo?.servicios ?? []}
+									onPagina={abrir}
+									onVolver={volver}
+								/>
+							) : encima === 'Requisitos' ||
+							  encima === 'Notas' ||
+							  encima === 'Malla' ? (
+								<AcademicoDetalle
+									que={encima}
+									datos={vista}
+									onPagina={abrir}
+									onVolver={volver}
 								/>
 							) : encima && 'curso' in encima ? (
 								<Curso
 									alumno={datos.alumno}
 									curso={encima.curso}
-									onVolver={() => setEncima(null)}
+									onVolver={volver}
 								/>
 							) : encima ? (
-								<PaginaWeb {...encima} onVolver={() => setEncima(null)} />
+								<PaginaWeb {...encima} onVolver={volver} />
 							) : (
 								<>
 									<View style={[s.todo, s.seccion]}>
-										{seccion === 'Inicio' && <Horario datos={datos.horario} />}
+										{seccion === 'Inicio' && (
+											<Inicio
+												datos={vista}
+												foto={fotoDelAlumno(datos.alumno.codUsuario)}
+												refresco={refresco}
+												onPerfil={() => abrir('Perfil')}
+												onAvisos={() => abrir('Avisos')}
+												onHorario={() => abrir('Horario')}
+												onCursos={() => irA('Cursos')}
+												onServicios={() => irA('Servicios')}
+												onCurso={(curso) => abrir({ curso })}
+												onPagina={abrir}
+											/>
+										)}
 										{seccion === 'Cursos' && (
 											<Cursos
-												alumno={datos.alumno}
-												onCurso={(curso) => setEncima({ curso })}
+												datos={vista}
+												refresco={refresco}
+												elegido={cursoElegido}
+												onCurso={(curso) => abrir({ curso })}
 											/>
 										)}
 										{seccion === 'Académico' && (
-											<Notas
-												key={datos.historial ? 1 : 0}
-												programas={datos.historial}
+											<Academico
+												datos={vista}
+												refresco={refresco}
+												onDetalle={abrir}
 											/>
 										)}
-										{seccion === 'Perfil' && (
-											<Perfil
-												key={datos.alumno.codUsuario}
-												alumno={datos.alumno}
-												avisoFoto={
-													pruebaFoto
-														? 'Buscando la foto aprobada en Fotos UPC…'
-														: avisoFoto
-												}
-												actualizacion={{
-													versionActual: versionApp,
-													disponible: nuevaVersion,
-													buscando: buscandoAct,
-													progreso: progresoAct,
-													onBuscar: () => {
-														void buscarActualizacion();
-													},
-													onInstalar: () => {
-														void instalarActualizacion();
-													},
-												}}
-												tema={tema}
-												onTema={cambiarTema}
-												onPagina={setEncima}
-												onSalir={salir}
+										{seccion === 'Servicios' && (
+											<Servicios
+												datos={vista}
+												refresco={refresco}
+												onPagina={abrir}
+												onTodos={() => abrir('Catálogo')}
 											/>
 										)}
 									</View>
-									<Menu
-										seccion={seccion}
-										onSeccion={setSeccion}
-										onTiu={() => {
-											setEncima('TIU');
-											alVolver.current();
-										}}
-									/>
+									<Menu seccion={seccion} onSeccion={irA} onTiu={abrirTiu} />
 								</>
 							)}
 							<View style={s.oculto} pointerEvents="none">
@@ -662,15 +753,6 @@ const estilos = enModos((C) =>
 		todo: { flex: 1 },
 		cancelar: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' },
 		enlace: { fontFamily: F.editorial, color: C.rojo, fontSize: 15, fontWeight: '600' },
-		barra: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, gap: 20 },
-		titulo: {
-			fontFamily: F.editorial,
-			fontSize: 24,
-			lineHeight: 31,
-			fontWeight: '700',
-			letterSpacing: -0.4,
-			color: C.texto,
-		},
 		aviso: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: C.aviso },
 		seccion: { marginBottom: ALTO_MENU },
 		oculto: { position: 'absolute', width: 1, height: 1, opacity: 0 },

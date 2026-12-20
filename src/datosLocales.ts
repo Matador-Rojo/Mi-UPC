@@ -1,4 +1,5 @@
 import Storage from './almacen';
+import type { Ciclo } from './ciclo';
 import type { Alumno, ComprobacionTiu, Horario as DatosHorario, Programa } from './miupc';
 
 export type Datos = {
@@ -9,6 +10,9 @@ export type Datos = {
 	horarioLeido?: number;
 	historial?: Programa[];
 	historialLeido?: number;
+	ciclo?: Ciclo;
+	/** Las últimas notas publicadas, la más nueva primero. */
+	notasNuevas?: { titulo: string; texto: string }[];
 };
 
 const CLAVE = 'datos-v1';

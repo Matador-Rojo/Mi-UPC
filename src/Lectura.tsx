@@ -19,13 +19,17 @@ type Props<T> = {
 	de: string;
 	guion: string;
 	convertir: (datos: any) => T;
-	encabezado?: ReactNode;
 	children: (datos: T) => ReactNode;
 };
 
-/** Muestra lo último guardado de Blackboard y lo actualiza al entrar si tiene más de 15 minutos. */
-export function Lectura<T>({ alumno, de, guion, convertir, encabezado, children }: Props<T>) {
-	const { C, e, s } = useEstilos(estilos);
+/** Lo último guardado de Blackboard. Se actualiza al entrar si tiene más de 15 minutos. `lector` va dibujado en la pantalla. */
+export function useLectura<T>({
+	alumno,
+	de,
+	guion,
+	convertir,
+	enSilencio,
+}: Pick<Props<T>, 'alumno' | 'de' | 'guion' | 'convertir'> & { enSilencio?: boolean }) {
 	const clave = `${raiz(alumno.codUsuario)}:${de}`;
 	const [guardado, setGuardado] = useState<Guardado<T> | null>(() => {
 		try {
@@ -42,11 +46,37 @@ export function Lectura<T>({ alumno, de, guion, convertir, encabezado, children 
 		setError(null);
 		setLeyendo(true);
 	};
+	const lector = leyendo && (
+		<Aula
+			alumno={alumno}
+			guion={guion}
+			enSilencio={enSilencio}
+			onDatos={(x) => {
+				try {
+					const nuevo = { leido: Date.now(), datos: convertir(x) };
+					Storage.setItemSync(clave, JSON.stringify(nuevo));
+					setGuardado(nuevo);
+				} catch {
+					setError('No se pudo actualizar el contenido del aula virtual.');
+				}
+				setLeyendo(false);
+			}}
+			onError={(mensaje) => {
+				setError(mensaje);
+				setLeyendo(false);
+			}}
+		/>
+	);
+	return { guardado, leyendo, error, leer, lector };
+}
+
+export function Lectura<T>({ children, ...lectura }: Props<T>) {
+	const { C, e, s } = useEstilos(estilos);
+	const { guardado, leyendo, error, leer, lector } = useLectura(lectura);
 
 	return (
 		<View style={s.todo}>
 			<ScrollView contentContainerStyle={[e.contenido, !guardado && s.lleno]}>
-				{encabezado}
 				{guardado ? (
 					<>
 						<View style={[e.fila, s.estado]}>
@@ -68,7 +98,7 @@ export function Lectura<T>({ alumno, de, guion, convertir, encabezado, children 
 						{leyendo ? (
 							<>
 								<ActivityIndicator color={C.rojo} />
-								<Text style={e.suave}>Conectando con Blackboard…</Text>
+								<Text style={e.suave}>Conectando con el aula virtual…</Text>
 							</>
 						) : (
 							<>
@@ -85,26 +115,7 @@ export function Lectura<T>({ alumno, de, guion, convertir, encabezado, children 
 					</View>
 				)}
 			</ScrollView>
-			{leyendo && (
-				<Aula
-					alumno={alumno}
-					guion={guion}
-					onDatos={(x) => {
-						try {
-							const nuevo = { leido: Date.now(), datos: convertir(x) };
-							Storage.setItemSync(clave, JSON.stringify(nuevo));
-							setGuardado(nuevo);
-						} catch {
-							setError('No se pudo actualizar el contenido de Blackboard.');
-						}
-						setLeyendo(false);
-					}}
-					onError={(mensaje) => {
-						setError(mensaje);
-						setLeyendo(false);
-					}}
-				/>
-			)}
+			{lector}
 		</View>
 	);
 }

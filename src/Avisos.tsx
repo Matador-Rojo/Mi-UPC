@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { enModos, F, useEstilos } from './estilo';
+import { enModos, L, useEstilos } from './estilo';
 
 type Boton = { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void };
 type Punto = { titulo: string; texto: string };
@@ -60,7 +60,7 @@ export function Avisos() {
 							</Text>
 						))}
 					</ScrollView>
-					<View style={s.botones}>
+					<View style={[s.botones, aviso.botones.length > 3 && s.columna]}>
 						{aviso.botones.map((b) => (
 							<Pressable
 								key={b.text}
@@ -104,9 +104,9 @@ const estilos = enModos((C) =>
 			paddingHorizontal: 24,
 			paddingBottom: 12,
 		},
-		titulo: { fontFamily: F.texto, fontSize: 20, fontWeight: '700', color: C.texto },
+		titulo: { ...L.seccion, fontSize: 20, lineHeight: 26, color: C.texto },
 		cuerpo: { flexGrow: 0 },
-		texto: { lineHeight: 22, marginTop: 8, color: C.suave },
+		texto: { ...L.cuerpo, marginTop: 8, color: C.suave },
 		fuerte: { fontWeight: '700', color: C.texto },
 		botones: {
 			flexDirection: 'row',
@@ -117,7 +117,8 @@ const estilos = enModos((C) =>
 			marginRight: -12,
 		},
 		boton: { minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' },
-		botonTexto: { fontFamily: F.texto, fontSize: 15, fontWeight: '700', color: C.rojo },
+		columna: { flexDirection: 'column', marginHorizontal: -12 },
+		botonTexto: { ...L.cuerpoFuerte, color: C.rojo },
 		cancelar: { color: C.suave },
 		presionado: { opacity: 0.6 },
 	})

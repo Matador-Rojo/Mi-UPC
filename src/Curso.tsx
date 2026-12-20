@@ -9,23 +9,24 @@ import {
 	View,
 } from 'react-native';
 import { Aula } from './Aula';
-import { FondoAtmosferico, PaginaWeb } from './Bienvenida';
+import { PaginaWeb } from './Bienvenida';
 import { aContenido, enBlackboard, leerCurso, type CursoAula, type Elemento } from './blackboard';
-import { enModos, F, useEstilos } from './estilo';
+import { enModos, useEstilos } from './estilo';
+import { type NombreIcono } from './Icono';
 import { Lectura } from './Lectura';
 import { cuando, type Alumno } from './miupc';
 import { type Pagina } from './Perfil';
-import { Barra } from './Tiu';
+import { Encabezado, Fila, FondoAtmosferico, Grupo, Lista } from './piezas';
 import { verEnElAula, type Archivo } from './visor';
 
 type Vista = Elemento | Archivo | Pagina;
 const NOMBRES: Record<Elemento['tipo'], string> = {
-	carpeta: 'CARPETA',
-	pagina: 'PÁGINA',
-	archivo: 'ARCHIVO',
-	enlace: 'ENLACE',
-	evaluacion: 'EVALUACIÓN',
-	herramienta: 'BLACKBOARD',
+	carpeta: 'Carpeta',
+	pagina: 'Página',
+	archivo: 'Archivo',
+	enlace: 'Enlace',
+	evaluacion: 'Evaluación',
+	herramienta: 'Aula virtual',
 };
 
 const plazo = ({ vence, puntos }: Elemento) =>
@@ -54,9 +55,9 @@ export function Curso({
 	const abrirElemento = (x: Elemento) =>
 		abrir(
 			x.tipo === 'enlace'
-				? { titulo: 'ENLACE', url: x.url! }
+				? { titulo: 'Enlace', url: x.url! }
 				: x.tipo === 'herramienta'
-					? { titulo: 'BLACKBOARD', url: enBlackboard(curso.id, x) }
+					? { titulo: 'Aula virtual', url: enBlackboard(curso.id, x) }
 					: x
 		);
 
@@ -64,46 +65,37 @@ export function Curso({
 		<View style={s.todo}>
 			<FondoAtmosferico />
 			<View style={[s.todo, vistas.length > 0 && s.tapado]}>
-				<Barra titulo="CURSO" onVolver={onVolver} />
+				<Encabezado chico titulo={curso.nombre} sub={curso.detalle} onVolver={onVolver} />
 				<Lectura
 					alumno={alumno}
 					de={curso.id}
 					guion={leerCurso(curso.id)}
 					convertir={aContenido}
-					encabezado={
-						<View style={s.encabezado}>
-							<Text style={s.titulo} accessibilityRole="header">
-								{curso.nombre}
-							</Text>
-							{!!curso.detalle && <Text style={e.suave}>{curso.detalle}</Text>}
-						</View>
-					}
 				>
 					{(todo) => {
 						const evaluaciones = todo.filter((x) => x.tipo === 'evaluacion'),
 							resto = todo.filter((x) => x.tipo !== 'evaluacion');
 						return (
-							<>
+							<View style={s.grupos}>
 								{!todo.length && (
 									<Text style={e.suave}>
 										Este curso todavía no tiene contenido.
 									</Text>
 								)}
 								{resto.length > 0 && (
-									<Lista
-										titulo="Contenido"
-										elementos={resto}
-										onAbrir={abrirElemento}
-									/>
+									<Grupo titulo="Contenido">
+										<Elementos elementos={resto} onAbrir={abrirElemento} />
+									</Grupo>
 								)}
 								{evaluaciones.length > 0 && (
-									<Lista
-										titulo="Evaluaciones"
-										elementos={evaluaciones}
-										onAbrir={abrirElemento}
-									/>
+									<Grupo titulo="Evaluaciones">
+										<Elementos
+											elementos={evaluaciones}
+											onAbrir={abrirElemento}
+										/>
+									</Grupo>
 								)}
-							</>
+							</View>
 						);
 					}}
 				</Lectura>
@@ -113,16 +105,16 @@ export function Curso({
 				<View key={i} style={[StyleSheet.absoluteFill, i < vistas.length - 1 && s.tapado]}>
 					{'hijos' in v ? (
 						<>
-							<Barra titulo={NOMBRES.carpeta} onVolver={atras} />
+							<Encabezado
+								chico
+								titulo={v.titulo}
+								sub={NOMBRES.carpeta}
+								onVolver={atras}
+							/>
 							<ScrollView contentContainerStyle={e.contenido}>
-								<View style={s.encabezado}>
-									<Text style={s.titulo} accessibilityRole="header">
-										{v.titulo}
-									</Text>
-									{!!v.texto && <Text style={e.texto}>{v.texto}</Text>}
-								</View>
+								{!!v.texto && <Text style={[e.texto, s.texto]}>{v.texto}</Text>}
 								{v.hijos!.length ? (
-									<Lista elementos={v.hijos!} onAbrir={abrirElemento} />
+									<Elementos elementos={v.hijos!} onAbrir={abrirElemento} />
 								) : (
 									<Text style={e.suave}>Esta carpeta está vacía.</Text>
 								)}
@@ -135,7 +127,7 @@ export function Curso({
 							que={v}
 							onVolver={atras}
 							onAbrir={(x) =>
-								abrir(typeof x === 'string' ? { titulo: 'ENLACE', url: x } : x)
+								abrir(typeof x === 'string' ? { titulo: 'Enlace', url: x } : x)
 							}
 						/>
 					) : (
@@ -147,48 +139,34 @@ export function Curso({
 	);
 }
 
-function Lista({
-	titulo,
+const ICONOS: Record<Elemento['tipo'], NombreIcono> = {
+	carpeta: 'folder-open',
+	pagina: 'file-text',
+	archivo: 'file-text',
+	enlace: 'globe',
+	evaluacion: 'exam',
+	herramienta: 'laptop',
+};
+function Elementos({
 	elementos,
 	onAbrir,
 }: {
-	titulo?: string;
 	elementos: Elemento[];
 	onAbrir: (x: Elemento) => void;
 }) {
-	const { e, s } = useEstilos(estilos);
 	return (
-		<View style={s.grupo}>
-			{!!titulo && (
-				<Text style={s.grupoTitulo} accessibilityRole="header">
-					{titulo}
-				</Text>
-			)}
-			<View style={[e.tarjeta, s.lista]}>
-				{elementos.map((x, i) => {
-					const detalle = x.tipo === 'evaluacion' ? plazo(x) : x.detalle;
-					return (
-						<Pressable
-							key={x.id}
-							onPress={() => onAbrir(x)}
-							style={({ pressed }) => [
-								e.fila,
-								s.elemento,
-								i > 0 && s.linea,
-								pressed && s.presionado,
-							]}
-							accessibilityRole="button"
-						>
-							<View style={s.todo}>
-								<Text style={e.titulo}>{x.titulo}</Text>
-								{!!detalle && <Text style={e.suave}>{detalle}</Text>}
-							</View>
-							<View style={s.flecha} />
-						</Pressable>
-					);
-				})}
-			</View>
-		</View>
+		<Lista>
+			{elementos.map((x, i) => (
+				<Fila
+					key={x.id}
+					primera={!i}
+					icono={ICONOS[x.tipo]}
+					titulo={x.titulo}
+					sub={x.tipo === 'evaluacion' ? plazo(x) : x.detalle}
+					onPress={() => onAbrir(x)}
+				/>
+			))}
+		</Lista>
 	);
 }
 
@@ -206,7 +184,12 @@ function Visor({ alumno, curso, que, onVolver, onAbrir }: PropsVisor) {
 	const esElemento = 'tipo' in que;
 	return (
 		<View style={s.visor}>
-			<Barra titulo={NOMBRES[esElemento ? que.tipo : 'archivo']} onVolver={onVolver} />
+			<Encabezado
+				chico
+				titulo={esElemento ? que.titulo : que.nombre}
+				sub={NOMBRES[esElemento ? que.tipo : 'archivo']}
+				onVolver={onVolver}
+			/>
 			<View style={s.espera}>
 				{error ? (
 					<>
@@ -247,36 +230,8 @@ const estilos = enModos((C) =>
 	StyleSheet.create({
 		todo: { flex: 1 },
 		tapado: { display: 'none' },
-		encabezado: { gap: 4, marginBottom: 14 },
-		titulo: {
-			fontFamily: F.editorial,
-			fontSize: 24,
-			lineHeight: 31,
-			fontWeight: '700',
-			letterSpacing: -0.4,
-			color: C.texto,
-		},
-		grupo: { marginBottom: 12 },
-		grupoTitulo: {
-			fontFamily: F.editorial,
-			fontSize: 15,
-			fontWeight: '700',
-			color: C.texto,
-			marginBottom: 10,
-		},
-		lista: { paddingVertical: 0 },
-		elemento: { minHeight: 60, paddingVertical: 12 },
-		linea: { borderTopWidth: 1, borderColor: C.atmLinea },
-		presionado: { opacity: 0.6 },
-		flecha: {
-			width: 8,
-			height: 8,
-			borderTopWidth: 2,
-			borderRightWidth: 2,
-			borderColor: C.suave,
-			transform: [{ rotate: '45deg' }],
-			marginRight: 4,
-		},
+		texto: { marginBottom: 14 },
+		grupos: { gap: 24 },
 		visor: { flex: 1, backgroundColor: C.fondo },
 		espera: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
 		centro: { textAlign: 'center', paddingHorizontal: 24 },

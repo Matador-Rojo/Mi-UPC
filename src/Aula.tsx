@@ -14,10 +14,12 @@ type Props = {
 	onError: (mensaje: string) => void;
 	/** Con esto la página queda a la vista cuando responde, y avisa qué archivo o enlace tocó el alumno en ella. */
 	onAbrir?: (x: Archivo | string) => void;
+	/** Si Microsoft pide algo, avisa con un error en lugar de mostrar su página. */
+	enSilencio?: boolean;
 };
 
 /** Corre un guion con la sesión del aula. Si no hay, entra con la cuenta de Microsoft de la app, sin mostrar nada mientras no haga falta. */
-export function Aula({ alumno, guion, onDatos, onError, onAbrir }: Props) {
+export function Aula({ alumno, guion, onDatos, onError, onAbrir, enSilencio }: Props) {
 	const web = useRef<WebView<object>>(null);
 	const [entrando, setEntrando] = useState(false);
 	const [visible, setVisible] = useState(false);
@@ -30,19 +32,25 @@ export function Aula({ alumno, guion, onDatos, onError, onAbrir }: Props) {
 		terminado.current = true;
 		avisar();
 	};
-	const sinRed = () => terminar(() => onError('No hay conexión con Blackboard.'));
+	const sinRed = () => terminar(() => onError('No hay conexión con el aula virtual.'));
 
 	useEffect(() => {
 		if (visible) return;
 		// Si Microsoft recuerda la cuenta, entra solo en unos segundos. Si no, espera al alumno: se le muestra la página.
 		const reloj = entrando
-			? setTimeout(() => setVisible(true), 8_000)
+			? setTimeout(
+					() =>
+						enSilencio
+							? terminar(() => onError('Falta entrar al aula virtual.'))
+							: setVisible(true),
+					8_000
+				)
 			: setTimeout(
-					() => terminar(() => onError('Blackboard tardó demasiado en responder.')),
+					() => terminar(() => onError('El aula virtual tardó demasiado en responder.')),
 					30_000
 				);
 		return () => clearTimeout(reloj);
-	}, [entrando, onError, visible]);
+	}, [entrando, enSilencio, onError, visible]);
 
 	/** Devuelve true si la página puede seguir cargando. */
 	const revisar = (url: string) => {
@@ -70,10 +78,10 @@ export function Aula({ alumno, guion, onDatos, onError, onAbrir }: Props) {
 				terminar(() =>
 					onError(
 						r.estado === 401
-							? 'Blackboard no aceptó tu sesión. Intenta de nuevo.'
+							? 'El aula virtual no aceptó tu sesión. Intenta de nuevo.'
 							: r.estado === 403 || r.estado === 404
-								? 'Blackboard ya no deja ver este contenido.'
-								: 'Blackboard no respondió bien. Intenta más tarde.'
+								? 'El aula virtual ya no deja ver este contenido.'
+								: 'El aula virtual no respondió bien. Intenta más tarde.'
 					)
 				);
 			return;
@@ -83,7 +91,7 @@ export function Aula({ alumno, guion, onDatos, onError, onAbrir }: Props) {
 			if (yaEntro.current)
 				terminar(() =>
 					onError(
-						'Blackboard quedó abierto con otra cuenta. Se cierra sola en unas 3 horas.'
+						'El aula virtual quedó abierta con otra cuenta. Se cierra sola en unas 3 horas.'
 					)
 				);
 			else setEntrando(true);

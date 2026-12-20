@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { aEntregas, plazo } from './entregas.ts';
+
+test('entregas: ordena por fecha, quita la modalidad y descarta lo incompleto', () => {
+	const lista = aEntregas({
+		items: [
+			{
+				title: 'Trabajo final',
+				calendarName: 'Física I - Virtual',
+				calendarId: '_12_1',
+				end: '2026-10-20T04:59:00Z',
+			},
+			{
+				title: 'Control 2',
+				calendarName: 'Cálculo II',
+				calendarId: 'PERSONAL',
+				end: '2026-10-18T04:59:00Z',
+			},
+			{ title: 'Sin fecha' },
+		],
+	});
+	assert.deepEqual(
+		lista.map((x) => [x.nombre, x.curso, x.idCurso]),
+		[
+			['Control 2', 'Cálculo II', null],
+			['Trabajo final', 'Física I', '_12_1'],
+		]
+	);
+	assert.deepEqual(aEntregas(null), []);
+});
+
+test('el plazo dice hoy, mañana o el día', () => {
+	const ahora = new Date(2026, 9, 15, 10, 0);
+	const en = (dia: number) => new Date(2026, 9, dia, 23, 59).toISOString();
+	assert.equal(plazo(en(15), ahora), 'Hoy 23:59');
+	assert.equal(plazo(en(16), ahora), 'Mañana 23:59');
+	assert.equal(plazo(en(17), ahora), 'Sáb 17');
+});
