@@ -146,7 +146,7 @@ export function useActualizaciones(introActiva: boolean, abrirPagina: (pagina: P
 					{
 						text: 'Ver release',
 						onPress: () =>
-							abrirPagina({ titulo: 'ACTUALIZACIÓN', url: URL_RELEASES_WEB }),
+							abrirPagina({ titulo: 'Actualización', url: URL_RELEASES_WEB }),
 					},
 				]
 			);

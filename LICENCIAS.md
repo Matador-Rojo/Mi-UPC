@@ -26,6 +26,10 @@ PERFORMANCE OF THIS SOFTWARE.
 
 Public Sans, Plus Jakarta Sans, Outfit, Figtree e IBM Plex Mono se usan bajo la [SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/).
 
+Los íconos de `assets/fonts/Phosphor.ttf` y `assets/fonts/Phosphor-Fill.ttf` son una parte de [Phosphor Icons](https://github.com/phosphor-icons/web) 2.1.2, Copyright (c) 2020 Phosphor Icons, bajo [licencia MIT](https://github.com/phosphor-icons/web/blob/master/LICENSE).
+
+Los planos de `assets/planos/` y `src/planos.ts` se dibujan con datos de [OpenStreetMap](https://www.openstreetmap.org/copyright), © colaboradores de OpenStreetMap, bajo la [Open Database License](https://opendatacommons.org/licenses/odbl/). La app muestra ese crédito debajo del plano. Se generan con `scripts/planos.py`.
+
 Las variantes comerciales de Solano Gothic MVB se usan con la licencia confirmada para Mi UPC.
 
 - `assets/fonts/Solano-Bold.otf` (Solano Gothic MVB Std Bold Caps) se usa en el nombre del TIU y en la variante de bienvenida y activación que emplea esta fuente.
@@ -50,4 +54,4 @@ La configuración de apariencia en Android usa `expo-system-ui`, de Expo, bajo l
 
 ## Almacenamiento local
 
-`expo-sqlite`, `expo-file-system` y `expo-secure-store` son módulos de Expo con licencia MIT. El cifrado de SQLite usa [SQLCipher Community Edition](https://github.com/sqlcipher/sqlcipher/blob/master/LICENSE), de Zetetic, bajo BSD de tres cláusulas.
+`expo-sqlite`, `expo-file-system`, `expo-secure-store` y `expo-notifications` son módulos de Expo con licencia MIT. El cifrado de SQLite usa [SQLCipher Community Edition](https://github.com/sqlcipher/sqlcipher/blob/master/LICENSE), de Zetetic, bajo BSD de tres cláusulas.

@@ -2,8 +2,10 @@
 // Adaptado de campus-cli (ISC, © 2026 Alejandro Oroncoy). Ver LICENCIAS.md.
 // Solo lectura: este archivo no crea, paga, reserva ni modifica nada en UPC.
 
-const PORTAL = 'https://estudiante.upc.edu.pe';
+export const PORTAL = 'https://estudiante.upc.edu.pe';
 const API = 'https://mibe.upc.edu.pe';
+/** Servidor aparte de los trámites; no recibe la clave del portal. */
+export const API_TRAMITES = 'https://tramitesbe.upc.edu.pe';
 const TENANT = '0e0cb060-09ad-49f5-a005-68b9b49aa1f6';
 export const AUTORIDAD = `https://login.microsoftonline.com/${TENANT}`;
 // Emisor publicado por Microsoft en los metadatos OpenID Connect v2 de este tenant.
@@ -25,7 +27,7 @@ export const esPaginaDeAcceso = (url: string) =>
 		hostDe(url)
 	);
 
-type Fila = Record<string, any>;
+export type Fila = Record<string, any>;
 export type Acceso = { token: string; vence: number; codigo: string };
 export type Alumno = {
 	codUsuario: string;
@@ -47,6 +49,8 @@ export type Clase = {
 	edificio: string | null;
 	campus: string | null;
 	modalidad: string | null;
+	/** Nombre de la prueba, si no es una clase. */
+	examen?: string;
 };
 export type Horario = { clases: Clase[]; feriados: Record<string, string> };
 export type Curso = {
@@ -70,14 +74,15 @@ export type Programa = { nombre: string; promedio: number | null; periodos: Peri
 export class ErrorSesion extends Error {}
 export class ErrorUpc extends Error {}
 
-const objeto = (v: unknown): v is Fila => !!v && typeof v === 'object' && !Array.isArray(v);
-const filas = (v: unknown): Fila[] => {
+export const objeto = (v: unknown): v is Fila => !!v && typeof v === 'object' && !Array.isArray(v);
+export const filas = (v: unknown): Fila[] => {
 	if (!Array.isArray(v) || !v.every(objeto))
 		throw new ErrorUpc('Mi UPC devolvió una respuesta que no reconozco.');
 	return v;
 };
-const texto = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
-const numero = (v: unknown): number | null => {
+export const texto = (v: unknown): string | null =>
+	typeof v === 'string' && v.trim() ? v.trim() : null;
+export const numero = (v: unknown): number | null => {
 	const n = typeof v === 'string' && v.trim() ? Number(v) : v;
 	return typeof n === 'number' && Number.isFinite(n) ? n : null;
 };
@@ -221,17 +226,19 @@ async function claveDelPortal(): Promise<string> {
 	return (claveWeb = clave);
 }
 
-async function leer(
+export async function leer(
 	acceso: Acceso,
 	ruta: string,
 	params: Record<string, string>,
-	sinCache = false
+	sinCache = false,
+	/** `sinDatos` reconoce la respuesta con que UPC dice "no tienes nada", que llega marcada como falla. */
+	{ origen = API, sinDatos }: { origen?: string; sinDatos?: (b: Fila) => boolean } = {}
 ): Promise<{ datos: unknown; horaServidor: number | null }> {
 	if (acceso.vence <= Date.now()) throw new ErrorSesion('La sesión venció.');
-	const r = await pedir(`${API}${ruta}?${new URLSearchParams(params)}`, {
+	const r = await pedir(`${origen}${ruta}?${new URLSearchParams(params)}`, {
 		headers: {
 			authorization: acceso.token,
-			'api-lambda-key': await claveDelPortal(),
+			...(origen === API && { 'api-lambda-key': await claveDelPortal() }),
 			origin: PORTAL,
 			referer: `${PORTAL}/`,
 			...(sinCache && { 'cache-control': 'no-cache' }),
@@ -243,6 +250,7 @@ async function leer(
 	}
 	if (!r.ok) throw new ErrorUpc(`Mi UPC no responde (${r.status}).`);
 	const b = await json(r);
+	if (b.flag !== true && sinDatos?.(b)) return { datos: null, horaServidor: null };
 	if (b.flag !== true) throw new ErrorUpc('Mi UPC no pudo entregar estos datos.');
 	const hora = Date.parse(r.headers.get('date') ?? '');
 	return { datos: b.data, horaServidor: Number.isFinite(hora) ? hora : null };
@@ -395,8 +403,21 @@ export function aHistorial(data: unknown): Programa[] {
 
 // --- Fechas y reglas de pantalla ---
 
-const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+export const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+export const MESES = [
+	'Ene',
+	'Feb',
+	'Mar',
+	'Abr',
+	'May',
+	'Jun',
+	'Jul',
+	'Ago',
+	'Sep',
+	'Oct',
+	'Nov',
+	'Dic',
+];
 const dos = (n: number) => String(n).padStart(2, '0');
 
 export const aIso = (d: Date) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;

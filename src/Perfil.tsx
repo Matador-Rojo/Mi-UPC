@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import {
 	Image,
 	type ImageSourcePropType,
+	Linking,
 	Modal,
 	NativeModules,
 	Platform,
@@ -16,10 +17,14 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { formatearTamano, type Actualizacion } from './actualizador';
 import Storage from './almacen';
+import { resumenAvisos } from './AjustesAvisos';
 import { avisar } from './Avisos';
+import { WHATSAPP_UPC } from './Bienvenida';
 import { CambiarFoto, SIN_FOTO } from './CambiarFoto';
+import { enNombre } from './ciclo';
 import { enModos, F, useEstilos, type Tema } from './estilo';
 import { claveFotoElegida, fotoOficialGuardada } from './fotoAlumno';
+import { Icono } from './Icono';
 import { ICONOS, nombreIcono, type IdIcono } from './iconos';
 import {
 	aplicarIconoApp,
@@ -28,6 +33,7 @@ import {
 	soportaCambioIcono,
 } from './iconosNativo';
 import { type Alumno } from './miupc';
+import { Fila, Grupo, Lista, sedeEn, Segmentos, Subpantalla, T } from './piezas';
 import { leerRegistro, limpiarRegistro, textoRegistro, type Evento } from './registro';
 
 const VISTA_ICONO: Record<IdIcono, ImageSourcePropType> = {
@@ -38,16 +44,19 @@ const VISTA_ICONO: Record<IdIcono, ImageSourcePropType> = {
 };
 
 export type Pagina = { titulo: string; url: string };
-const AYUDA: { texto: string; pagina: Pagina }[] = [
-	{
-		texto: 'Explora UPC: consultas',
-		pagina: { titulo: 'EXPLORA UPC', url: 'https://explora.upc.edu.pe/' },
-	},
-	{
-		texto: 'Cambiar mi contraseña',
-		pagina: { titulo: 'CAMBIAR CLAVE', url: 'https://passwordreset.microsoftonline.com/' },
-	},
-];
+const CLAVE: Pagina = {
+	titulo: 'Cambiar contraseña',
+	url: 'https://passwordreset.microsoftonline.com/',
+};
+const LICENCIAS: Pagina = {
+	titulo: 'Licencias',
+	url: 'https://github.com/Matador-Rojo/Mi-UPC/blob/master/LICENCIAS.md',
+};
+/** WhatsApp y el teléfono son otras apps: si no están, se muestra el número. */
+const abrirFuera = (url: string, numero: string) =>
+	void Linking.openURL(url).catch(() =>
+		avisar('No se pudo abrir', `Comunícate con la UPC al ${numero}.`)
+	);
 
 // Claro va primero: es el tema con el que empieza la app.
 const TEMAS: [Tema, string][] = [
@@ -91,8 +100,10 @@ type Props = {
 	actualizacion: EstadoActualizacion;
 	tema: Tema;
 	onTema: (tema: Tema) => void;
+	onAvisos: () => void;
 	onPagina: (p: Pagina) => void;
 	onSalir: () => void;
+	onVolver: () => void;
 };
 
 export function Perfil({
@@ -101,10 +112,12 @@ export function Perfil({
 	actualizacion,
 	tema,
 	onTema,
+	onAvisos,
 	onPagina,
 	onSalir,
+	onVolver,
 }: Props) {
-	const { modo, e, s } = useEstilos(estilos);
+	const { modo, C, e, s } = useEstilos(estilos);
 	const [editando, setEditando] = useState(false);
 	const [viendoIconos, setViendoIconos] = useState(false);
 	const [iconoApp, setIconoApp] = useState<IdIcono>(() => leerIconoGuardado());
@@ -191,160 +204,162 @@ export function Perfil({
 				? 'Buscando actualizaciones…'
 				: actualizacion.disponible
 					? `Nueva versión ${actualizacion.disponible.version}${tamano ? ` (${tamano})` : ''}`
-					: `Versión ${actualizacion.versionActual}`;
-	const datos = [
-		['Código de alumno', alumno.codAlumno],
-		['Correo', `${alumno.codUsuario.toLowerCase()}@upc.edu.pe`],
-		['Campus', alumno.campus],
-	];
+					: `Versión ${actualizacion.versionActual}. Toca para buscar`;
 	return (
-		<ScrollView contentContainerStyle={e.contenido}>
-			<View style={s.persona}>
+		<Subpantalla titulo="Perfil" onVolver={onVolver}>
+			<View style={s.identidad}>
 				<Image
-					source={foto ? { uri: foto } : SIN_FOTO[modo]}
-					style={s.foto}
-					accessibilityIgnoresInvertColors
+					source={require('../assets/logo-upc.png')}
+					style={s.marcaAgua}
+					tintColor={C.rojo}
+					importantForAccessibility="no"
 				/>
-				<View style={s.todo}>
-					<Text style={s.nombre}>{alumno.nombre}</Text>
-					<Text style={e.suave}>{alumno.carrera}</Text>
+				<View style={s.persona}>
+					<Image
+						source={foto ? { uri: foto } : SIN_FOTO[modo]}
+						style={s.foto}
+						accessibilityIgnoresInvertColors
+					/>
+					<View style={s.nombre}>
+						<T l="seccion">{enNombre(alumno.nombre)}</T>
+						<T c="suave">{alumno.carrera}</T>
+						<T c="suave">Sede {sedeEn(alumno.campus)}</T>
+					</View>
+				</View>
+				<View style={s.codigos}>
+					<Dato etiqueta="Código" valor={alumno.codUsuario} />
+					{!!alumno.idBanner && <Dato etiqueta="ID Banner" valor={alumno.idBanner} />}
+					<Dato
+						etiqueta="Correo"
+						valor={`${alumno.codUsuario.toLowerCase()}@upc.edu.pe`}
+					/>
 				</View>
 			</View>
 
-			<View style={[e.tarjeta, s.lista]}>
-				{datos.map(([etiqueta, valor], i) => (
-					<View key={etiqueta} style={[s.dato, i > 0 && s.linea]}>
-						<Text style={e.suave}>{etiqueta}</Text>
-						<Text style={e.titulo} selectable>
-							{valor}
-						</Text>
-					</View>
-				))}
-			</View>
-
-			<Text style={s.grupo} accessibilityRole="header">
-				Ayuda
-			</Text>
-			<View style={[e.tarjeta, s.lista]}>
-				{AYUDA.map(({ texto, pagina }, i) => (
-					<Pressable
-						key={texto}
-						onPress={() => onPagina(pagina)}
-						style={[e.fila, s.opcion, i > 0 && s.linea]}
-						accessibilityRole="button"
-					>
-						<Text style={e.texto}>{texto}</Text>
-						<View style={s.flecha} />
-					</Pressable>
-				))}
-			</View>
-
-			<Text style={s.grupo} accessibilityRole="header">
-				Ajustes
-			</Text>
-			<View style={[e.tarjeta, s.lista]}>
-				<Pressable
-					style={[e.fila, s.opcion]}
-					onPress={() => setEditando(true)}
-					accessibilityRole="button"
-				>
-					<View style={s.todo}>
-						<Text style={e.texto}>Cambiar foto</Text>
-						{!!avisoFoto && (
-							<Text style={e.suave} accessibilityLiveRegion="polite">
-								{avisoFoto}
-							</Text>
-						)}
-					</View>
-					<View style={s.flecha} />
-				</Pressable>
-				<View style={[s.opcion, s.linea, s.temaBloque]}>
-					<Text style={e.texto}>Tema</Text>
-					<View style={s.temaFila} accessibilityRole="radiogroup">
-						{TEMAS.map(([id, nombre]) => {
-							const activo = id === tema;
-							return (
-								<Pressable
-									key={id}
-									onPress={() => onTema(id)}
-									style={[s.temaOpcion, activo && s.temaActiva]}
-									accessibilityRole="radio"
-									accessibilityState={{ checked: activo }}
-									accessibilityLabel={`Tema ${nombre}`}
-								>
-									<Text style={[s.temaTexto, activo && s.temaTextoActivo]}>
-										{nombre}
-									</Text>
-								</Pressable>
-							);
-						})}
-					</View>
-				</View>
-				<Pressable
-					onPress={() => setViendoIconos(true)}
-					style={[e.fila, s.opcion, s.linea]}
-					accessibilityRole="button"
-				>
-					<View style={s.todo}>
-						<Text style={e.texto}>Ícono de la app</Text>
-						<Text style={e.suave}>{nombreIcono(iconoApp)}</Text>
-					</View>
-					<View style={s.iconoFila}>
-						<Image
-							source={VISTA_ICONO[iconoApp]}
-							style={s.iconoMini}
-							accessibilityIgnoresInvertColors
+			<Grupo titulo="Ajustes">
+				<Lista>
+					<View style={s.tema}>
+						<T l="cuerpoFuerte">Tema</T>
+						<Segmentos
+							ancho
+							etiqueta="Tema"
+							opciones={TEMAS}
+							valor={tema}
+							onCambiar={onTema}
 						/>
-						<View style={s.flecha} />
 					</View>
-				</Pressable>
-				<Pressable
-					onPress={
-						actualizacion.disponible ? actualizacion.onInstalar : actualizacion.onBuscar
-					}
-					disabled={ocupada}
-					style={[e.fila, s.opcion, s.linea]}
-					accessibilityRole="button"
-				>
-					<View style={s.todo}>
-						<Text style={e.texto}>Actualizaciones</Text>
-						<Text style={e.suave}>{subActualizacion}</Text>
+					<Fila
+						icono="palette"
+						titulo="Ícono de la app"
+						sub={nombreIcono(iconoApp)}
+						onPress={() => setViendoIconos(true)}
+					/>
+					<Fila icono="bell" titulo="Avisos" sub={resumenAvisos()} onPress={onAvisos} />
+					<View accessibilityLiveRegion="polite">
+						<Fila
+							icono="camera"
+							titulo="Foto del TIU"
+							sub={
+								elegida
+									? 'La que elegiste tú'
+									: foto
+										? 'La aprobada por la UPC'
+										: (avisoFoto ?? 'Todavía sin foto')
+							}
+							onPress={() => setEditando(true)}
+						/>
 					</View>
-					<Text style={ocupada ? e.suave : s.accion}>
-						{actualizacion.progreso !== null
-							? `${actualizacion.progreso}%`
-							: actualizacion.buscando
-								? 'Revisando'
+					<Fila
+						icono="arrows-clockwise"
+						titulo="Actualizaciones"
+						sub={subActualizacion}
+						derecha={
+							actualizacion.disponible && !ocupada ? (
+								<T l="detalleFuerte" c="rojo">
+									Instalar
+								</T>
+							) : undefined
+						}
+						onPress={
+							ocupada
+								? undefined
 								: actualizacion.disponible
-									? 'Instalar'
-									: 'Buscar'}
-					</Text>
-				</Pressable>
-				<Pressable
-					onPress={abrirLog}
-					style={[e.fila, s.opcion, s.linea]}
-					accessibilityRole="button"
-				>
-					<View style={s.todo}>
-						<Text style={e.texto}>Registro de eventos</Text>
-						<Text style={e.suave}>Diagnóstico técnico (sin datos personales)</Text>
-					</View>
-					<View style={s.flecha} />
-				</Pressable>
+									? actualizacion.onInstalar
+									: actualizacion.onBuscar
+						}
+					/>
+				</Lista>
+			</Grupo>
+
+			<Grupo titulo="Ayuda">
+				<Lista>
+					<Fila
+						primera
+						icono="whatsapp-logo"
+						titulo="Alma por WhatsApp"
+						sub="Chat de la UPC"
+						onPress={() => abrirFuera(WHATSAPP_UPC.enlace, WHATSAPP_UPC.numero)}
+					/>
+					<Fila
+						icono="phone"
+						titulo="Central telefónica"
+						sub="Llamar a la UPC"
+						onPress={() => abrirFuera('tel:016303333', '(01) 630 3333')}
+					/>
+					<Fila
+						icono="lock-key"
+						titulo="Cambiar contraseña"
+						sub="Se abre dentro de la app"
+						onPress={() => onPagina(CLAVE)}
+					/>
+					<Fila
+						icono="file-text"
+						titulo="Reportar un problema"
+						sub="Con el registro de eventos"
+						onPress={abrirLog}
+					/>
+				</Lista>
+			</Grupo>
+
+			<Lista>
+				<Fila
+					primera
+					icono="info"
+					titulo="Acerca de Mi UPC"
+					sub="Versión y licencias"
+					onPress={() =>
+						avisar(
+							`Mi UPC ${actualizacion.versionActual}`,
+							'Proyecto hecho por alumnos. No es la app oficial de la UPC.',
+							[
+								{ text: 'Ver licencias', onPress: () => onPagina(LICENCIAS) },
+								{ text: 'Cerrar', style: 'cancel' },
+							]
+						)
+					}
+				/>
+			</Lista>
+
+			<View>
 				<Pressable
 					onPress={onSalir}
-					style={[e.fila, s.opcion, s.linea]}
+					style={({ pressed }) => [s.salir, pressed && s.presionado]}
 					accessibilityRole="button"
 				>
-					<Text style={s.salir}>Cerrar sesión</Text>
+					<Icono n="sign-out" color={C.rojo} />
+					<T l="cuerpoFuerte" c="rojo">
+						Cerrar sesión
+					</T>
 				</Pressable>
 				{Platform.OS === 'android' && privacidad && (
 					<Pressable
 						onPress={confirmarBorradoLocal}
-						style={[e.fila, s.opcion, s.linea]}
+						style={({ pressed }) => [s.borrar, pressed && s.presionado]}
 						accessibilityRole="button"
 					>
-						<Text style={s.salir}>Borrar datos de este teléfono</Text>
+						<T l="detalleFuerte" c="suave">
+							Borrar datos de este teléfono
+						</T>
 					</Pressable>
 				)}
 			</View>
@@ -482,60 +497,88 @@ export function Perfil({
 					</SafeAreaView>
 				</SafeAreaProvider>
 			</Modal>
-		</ScrollView>
+		</Subpantalla>
+	);
+}
+
+/** Dato del alumno con su botón para copiarlo. */
+function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
+	const { C, s } = useEstilos(estilos);
+	const [copiado, setCopiado] = useState(false);
+	return (
+		<View style={s.dato}>
+			<View style={s.datoTexto}>
+				<T l="detalle" c="suave" accessibilityLiveRegion="polite">
+					{copiado ? `${etiqueta}: copiado` : etiqueta}
+				</T>
+				<T l="cuerpoFuerte" selectable>
+					{valor}
+				</T>
+			</View>
+			<Pressable
+				onPress={() => void Clipboard.setStringAsync(valor).then(() => setCopiado(true))}
+				style={({ pressed }) => [s.copiar, pressed && s.presionado]}
+				accessibilityRole="button"
+				accessibilityLabel={`Copiar ${etiqueta.toLowerCase()}`}
+			>
+				<Icono n={copiado ? 'check-circle' : 'copy'} color={C.rojo} />
+			</Pressable>
+		</View>
 	);
 }
 
 const estilos = enModos((C) =>
 	StyleSheet.create({
 		todo: { flex: 1 },
-		persona: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 20 },
-		foto: { width: 76, height: 76, borderRadius: 38, resizeMode: 'cover' },
-		nombre: {
-			fontFamily: F.editorial,
-			fontSize: 19,
-			lineHeight: 25,
-			fontWeight: '700',
-			color: C.texto,
-			marginBottom: 2,
+		identidad: {
+			padding: 16,
+			gap: 16,
+			borderRadius: 20,
+			overflow: 'hidden',
+			backgroundColor: C.lila,
 		},
-		lista: { paddingVertical: 4 },
-		dato: { paddingVertical: 12, gap: 2 },
-		linea: { borderTopWidth: 1, borderColor: C.atmLinea },
-		grupo: {
-			fontFamily: F.editorial,
-			fontSize: 15,
-			fontWeight: '700',
-			color: C.texto,
-			marginTop: 8,
-			marginBottom: 10,
+		marcaAgua: {
+			position: 'absolute',
+			right: -36,
+			top: -24,
+			width: 180,
+			height: 180,
+			opacity: 0.07,
 		},
-		opcion: { minHeight: 52 },
-		temaBloque: { paddingVertical: 12, gap: 10 },
-		temaFila: { flexDirection: 'row', gap: 8 },
-		temaOpcion: {
-			flex: 1,
-			minHeight: 44,
+		persona: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+		foto: {
+			width: 72,
+			height: 72,
+			borderRadius: 36,
+			backgroundColor: C.tarjeta,
+			resizeMode: 'cover',
+		},
+		nombre: { flex: 1, gap: 2 },
+		codigos: {
+			paddingTop: 6,
+			paddingRight: 4,
+			paddingBottom: 6,
+			paddingLeft: 14,
+			borderRadius: 14,
+			backgroundColor: C.tarjeta,
+		},
+		dato: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+		datoTexto: { flex: 1, gap: 2 },
+		copiar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+		salir: {
+			flexDirection: 'row',
 			alignItems: 'center',
 			justifyContent: 'center',
-			borderRadius: 999,
-			borderWidth: 1,
-			borderColor: C.atmLinea,
+			gap: 8,
+			minHeight: 52,
+			borderRadius: 14,
+			backgroundColor: C.rojoSuave,
 		},
-		temaActiva: { backgroundColor: C.boton, borderColor: C.boton },
-		temaTexto: { fontFamily: F.editorial, fontSize: 14.5, fontWeight: '600', color: C.texto },
-		temaTextoActivo: { color: C.sobreBoton },
-		flecha: {
-			width: 8,
-			height: 8,
-			borderTopWidth: 2,
-			borderRightWidth: 2,
-			borderColor: C.suave,
-			transform: [{ rotate: '45deg' }],
-			marginRight: 4,
-		},
+		borrar: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+		linea: { borderTopWidth: 1, borderColor: C.atmLinea },
+		tema: { gap: 10, paddingVertical: 14 },
+		presionado: { opacity: 0.7 },
 		accion: { fontFamily: F.editorial, fontSize: 15, fontWeight: '600', color: C.rojo },
-		salir: { fontFamily: F.editorial, fontSize: 15, fontWeight: '600', color: C.rojo },
 		modal: { flex: 1, backgroundColor: C.fondo },
 		modalBarra: { paddingHorizontal: 20, paddingVertical: 14 },
 		modalAcciones: { paddingHorizontal: 20, paddingBottom: 12, gap: 10 },
@@ -552,7 +595,6 @@ const estilos = enModos((C) =>
 		logItem: { paddingVertical: 10, gap: 3 },
 		logMeta: { fontFamily: F.mono, fontSize: 11.5, color: C.suave },
 		logTexto: { fontFamily: F.mono, fontSize: 12.5, lineHeight: 18, color: C.texto },
-		iconoFila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 		iconoMini: {
 			width: 34,
 			height: 34,

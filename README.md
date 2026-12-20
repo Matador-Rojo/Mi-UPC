@@ -61,17 +61,19 @@ La app oficial suele cerrar la sesión ante cortes breves de internet, tarda en 
 
 - **TIU virtual disponible sin internet** hasta **48 horas** después de la última comprobación de matrícula, siempre en modo claro y con fondo vectorial animado (`Lottie`).
 - **Foto automática desde Fotos UPC** con el mismo inicio de sesión de Microsoft (descarga el JPG aprobado y lo guarda por cuenta en el teléfono, incluso en modo avión).
-- **Cambio manual de foto** en **Perfil → Ajustes → Cambiar foto** con MediaPipe. En Android el revisor y sus modelos vienen en el APK, así que la revisión funciona sin internet y la foto se procesa en el teléfono.
+- **Cambio manual de foto** en **Perfil → Ajustes → Foto del TIU** con MediaPipe. En Android el revisor y sus modelos vienen en el APK, así que la revisión funciona sin internet y la foto se procesa en el teléfono.
 
 **Vida académica**
 
-- **Inicio:** saludo personalizado y horario semanal/diario sin depender de conexión continua.
-- **Cursos (Blackboard integrado):** lista de cursos agrupados por ciclo y navegación interna de carpetas, páginas, PDFs, imágenes, videos, enlaces y evaluaciones sin salir al navegador.
-- **Académico:** historial de notas por programa.
+- **Inicio:** próxima clase, horario de hoy y mañana, entregas cercanas, avisos y accesos rápidos. El horario completo se ve por día, semana o lista.
+- **Cursos:** cursos del ciclo con profesor, notas, simulador de promedio, horario y asistencia. El contenido del aula virtual se abre dentro de la app: carpetas, páginas, PDFs, imágenes, videos, enlaces y evaluaciones sin salir al navegador.
+- **Académico:** avance de la carrera, requisitos para egresar, historial de notas, malla y calendario.
+- **Servicios:** aula virtual completa, pagos, trámites, reservas, sede, buses y demás servicios de la UPC. La app muestra el estado; pagar, reservar o pedir se hace en la página de la UPC.
 
 **Personalización y herramientas**
 
 - **Tema Claro, Oscuro o Sistema** desde **Perfil → Ajustes → Tema**. La app empieza en claro y el TIU siempre se muestra en claro.
+- **Avisos del teléfono** de clases, exámenes, entregas y pagos desde **Perfil → Ajustes → Avisos**. Empiezan apagados y los programa el propio teléfono, sin servidor.
 - **4 íconos intercambiables** desde **Perfil → Ajustes → Ícono de la app** (con cambio nativo mediante `<activity-alias>` en Android).
 - **Actualizador propio** en **Perfil → Ajustes → Actualizaciones** conectado a GitHub Releases con verificación estricta **SHA-256**.
 - **Registro de eventos técnico** en **Perfil → Ajustes → Registro de eventos** para diagnóstico local, con saneado automático que redacta correos, códigos de alumno y tokens.
@@ -97,7 +99,7 @@ La app corre **100 % en el dispositivo** (React Native + Expo + módulos nativos
 ```mermaid
 flowchart TB
   subgraph Phone["Teléfono Android (APK nativo Mi UPC)"]
-    UI["Pantallas React Native<br/>Bienvenida · Inicio · Cursos · TIU · Académico · Perfil"]
+    UI["Pantallas React Native<br/>Bienvenida · Inicio · Cursos · TIU · Académico · Servicios · Perfil"]
     Web["WebViews internos (Web.tsx)<br/>Acceso · FotosUpc · Aula · Revisor MediaPipe"]
     Store["Almacenamiento local<br/>expo-sqlite (kv-store)"]
     Native["Módulos nativos Kotlin (plugins/)<br/>ActualizadorApk · IconosApp"]
@@ -107,7 +109,7 @@ flowchart TB
   end
 
   MS["Microsoft Entra ID<br/>OAuth 2.0 + PKCE"]
-  UPC["APIs oficiales Mi UPC<br/>Perfil · Horario · Historial"]
+  UPC["APIs oficiales Mi UPC<br/>Perfil · Horario · Cursos · Notas · Pagos"]
   Fotos["Fotos UPC + Amazon S3<br/>Foto aprobada del TIU"]
   BB["Blackboard Learn<br/>Cursos y materiales"]
   GH["GitHub Releases<br/>APK firmado + SHA256SUMS"]
@@ -142,6 +144,8 @@ El código actual guarda las siguientes copias y preferencias en SQLite cifrado 
 | `foto-upc:v1:<usuario>` | Foto oficial descargada desde Fotos UPC                                            | No                          |
 | `modo`                  | Preferencia de tema Claro, Oscuro o Sistema                                        | No                          |
 | `icono_app`             | Ícono activo del aplicativo (`claro`, `oscuro`, `navidad_claro`, `navidad_oscuro`) | No                          |
+| `cursos:<usuario>…`     | Cursos, contenido y entregas del aula virtual                                      | Sí                          |
+| `avisos-telefono`       | Qué avisos del teléfono están activados                                            | No                          |
 | `registro-eventos:v1`   | Últimos 80 eventos técnicos saneados _(sin correos, códigos ni tokens)_            | No _(limpiable en Ajustes)_ |
 
 > [!NOTE]
@@ -159,21 +163,20 @@ Para repetir la prueba de Android, el script usa un emulador aislado llamado `mi
 python scripts/prueba-android.py emulator-5562 android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-| Versión          | Estado        | Qué incluye                                                                                                                                                                             |
-| ---------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **v1.0.0**       | Publicada     | Primera versión APK firmada: inicio con Microsoft, horario, historial de notas, cursos de Blackboard dentro de la app, TIU sin internet y actualizador SHA-256                          |
-| **v1.0.1**       | Publicada     | Mejoras de adaptabilidad del TIU en pantallas chicas y letra grande, alfiler vectorial y mejoras de estabilidad                                                                         |
-| **v1.0.2**       | Publicada     | Descarga automática de foto desde **Fotos UPC** con un solo inicio de sesión (hasta 3 MB), **Registro de eventos** técnico, fondo vectorial Lottie y cabecera `Solano-Pro-Bold`         |
-| **v1.0.3**       | Publicada     | Encuadre `contain` en la foto del TIU, limpieza de activos sin uso, ESLint/Prettier/React Compiler y ajustes de releases                                                                |
-| **v1.0.4**       | Publicada     | Nuevo ícono minimalista de Mi UPC, **4 íconos intercambiables** (Claro, Oscuro, Claro navideño y Oscuro navideño) mediante `<activity-alias>` nativo y aviso navideño al iniciar sesión |
-| **v1.0.5**       | Publicada     | Pantalla de inicio animada sobre el fondo Atmosférico y arranque nativo de Android sin ícono con borde                                                                                  |
-| **v1.0.6**       | Publicada     | Nueva animación de entrada con la flama de la UPC y haces de luz en los modos claro y oscuro. Limpieza de archivos y dependencias sin uso                                               |
-| **v1.0.7**       | Publicada     | El TIU mide en Android las 48 horas sin conexión y, tras un reinicio, usa la hora satelital disponible o pide actualizar por internet                                                   |
-| **v1.0.8**       | Publicada     | Verificación de la firma del APK, protección de la pantalla del TIU y controles de seguridad en las páginas internas                                                                    |
-| **v1.0.9**       | Publicada     | Tema Claro, Oscuro o Sistema, aviso de novedades y confirmación antes de aplicar un ícono nuevo                                                                                         |
-| **v1.1.0**       | Próxima       | Selector de estilos visuales en Configuración (**Atmosférico**, **Póster Solano** y **Nórdico Limpio**), entregas pendientes y avisos en Inicio                                         |
-| **v1.2.0**       | Planificada   | Situación académica, malla curricular, calendario académico y simulador de promedio                                                                                                     |
-| **Más adelante** | En evaluación | Reservas de cubículos, widget de próxima clase y soporte para iOS                                                                                                                       |
+| Versión          | Estado        | Qué incluye                                                                                                                                                                                                 |
+| ---------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **v1.0.0**       | Publicada     | Primera versión APK firmada: inicio con Microsoft, horario, historial de notas, cursos de Blackboard dentro de la app, TIU sin internet y actualizador SHA-256                                              |
+| **v1.0.1**       | Publicada     | Mejoras de adaptabilidad del TIU en pantallas chicas y letra grande, alfiler vectorial y mejoras de estabilidad                                                                                             |
+| **v1.0.2**       | Publicada     | Descarga automática de foto desde **Fotos UPC** con un solo inicio de sesión (hasta 3 MB), **Registro de eventos** técnico, fondo vectorial Lottie y cabecera `Solano-Pro-Bold`                             |
+| **v1.0.3**       | Publicada     | Encuadre `contain` en la foto del TIU, limpieza de activos sin uso, ESLint/Prettier/React Compiler y ajustes de releases                                                                                    |
+| **v1.0.4**       | Publicada     | Nuevo ícono minimalista de Mi UPC, **4 íconos intercambiables** (Claro, Oscuro, Claro navideño y Oscuro navideño) mediante `<activity-alias>` nativo y aviso navideño al iniciar sesión                     |
+| **v1.0.5**       | Publicada     | Pantalla de inicio animada sobre el fondo Atmosférico y arranque nativo de Android sin ícono con borde                                                                                                      |
+| **v1.0.6**       | Publicada     | Nueva animación de entrada con la flama de la UPC y haces de luz en los modos claro y oscuro. Limpieza de archivos y dependencias sin uso                                                                   |
+| **v1.0.7**       | Publicada     | El TIU mide en Android las 48 horas sin conexión y, tras un reinicio, usa la hora satelital disponible o pide actualizar por internet                                                                       |
+| **v1.0.8**       | Publicada     | Verificación de la firma del APK, protección de la pantalla del TIU y controles de seguridad en las páginas internas                                                                                        |
+| **v1.0.9**       | Publicada     | Tema Claro, Oscuro o Sistema, aviso de novedades y confirmación antes de aplicar un ícono nuevo                                                                                                             |
+| **v1.1.0**       | Publicada     | Rediseño de Inicio, Cursos, Académico y Perfil, pestaña nueva de Servicios, horario por día, semana y lista, simulador de promedio, malla, plano de cada sede, avisos del teléfono y datos locales cifrados |
+| **Más adelante** | En evaluación | Selector de estilos visuales (**Atmosférico**, **Póster Solano** y **Nórdico Limpio**), widget de próxima clase y soporte para iOS                                                                          |
 
 ## Instalación en Android (APK)
 
@@ -188,12 +191,12 @@ Cada release incluye su archivo `.sha256` y `SHA256SUMS`:
 
 ```powershell
 # Windows (PowerShell)
-Get-FileHash .\MiUPC-1.0.9.apk -Algorithm SHA256
+Get-FileHash .\MiUPC-1.1.0.apk -Algorithm SHA256
 ```
 
 ```bash
 # Linux / macOS
-sha256sum -c MiUPC-1.0.9.apk.sha256
+sha256sum -c MiUPC-1.1.0.apk.sha256
 ```
 
 </details>
@@ -237,7 +240,7 @@ El APK firmado se genera en `android/app/build/outputs/apk/release/app-release.a
 │   ├── iconos/                     # 4 íconos seleccionables + capas adaptativas Android (-fg / -bg)
 │   ├── intro/                      # Piezas del logo y brillo de la animación de entrada
 │   ├── fonts/                      # Tipografías Solano autorizadas para el TIU
-│   ├── menu/                       # Íconos y curva de la barra inferior
+│   ├── menu/                       # Muesca de la barra inferior, donde asoma el TIU
 │   └── fondo-tiu-claro.json        # Animación vectorial Lottie del TIU
 ├── plugins/
 │   ├── actualizador.js             # Módulo nativo Kotlin: descarga, SHA-256, FileProvider e instalador
@@ -252,20 +255,24 @@ El APK firmado se genera en `android/app/build/outputs/apk/release/app-release.a
 │   ├── Bienvenida.tsx              # Portada (Atmosférico, Póster Solano y Nórdico) y activación
 │   ├── Acceso.tsx                  # Inicio de sesión OAuth 2.0 + PKCE con Microsoft
 │   ├── Web.tsx                     # WebView con recuperación ante cierres por memoria
-│   ├── Horario.tsx                 # Horario de clases (Inicio)
-│   ├── Cursos.tsx / Curso.tsx / Aula.tsx / visor.ts  # Blackboard integrado
+│   ├── Inicio.tsx / Novedades.tsx / entregas.ts     # Inicio, avisos y entregas cercanas
+│   ├── Horario.tsx                 # Horario completo: día, semana y lista
+│   ├── planAvisos.ts / avisosTelefono.ts / AjustesAvisos.tsx # Avisos del teléfono, sin servidor
+│   ├── Academico.tsx / Servicios.tsx / enlaces.ts   # Avance, malla, calendario y servicios
+│   ├── ciclo.ts                    # Cursos, avance, pagos, trámites, reservas y avisos de Mi UPC
+│   ├── Cursos.tsx / Curso.tsx / Aula.tsx / visor.ts  # Cursos y aula virtual
 │   ├── Tiu.tsx                     # TIU virtual sin internet
 │   ├── FotosUpc.tsx / portalFotos.ts / fotoAlumno.ts # Descarga automática de foto aprobada
 │   ├── CambiarFoto.tsx / revisor.ts                  # Cambio manual + revisor MediaPipe local
 │   ├── almacen.ts / almacenMigracion.ts            # SQLite cifrado y copia de los datos de versiones anteriores
 │   ├── datosLocales.ts / useActualizaciones.ts     # Datos del estudiante y actualizaciones de la app
-│   ├── Notas.tsx                   # Historial de notas (Académico)
 │   ├── Perfil.tsx                  # Perfil, ayuda, modo oscuro, selector de íconos, log y updates
 │   ├── iconos.ts / iconosNativo.ts # Catálogo y puente nativo de íconos intercambiables
 │   ├── actualizador.ts / instalador.ts               # Actualizador desde GitHub Releases
 │   ├── registro.ts                 # Registro técnico local con saneado de privacidad
 │   ├── miupc.ts / blackboard.ts    # Consultas y reglas de negocio
 │   ├── estilo.ts / Avisos.tsx / Menu.tsx             # Paleta claro/oscuro y componentes base
+│   ├── piezas.tsx / Icono.tsx      # Piezas comunes de las pantallas e íconos
 │   └── *.test.ts                   # Pruebas unitarias (node --test)
 └── LICENCIAS.md                    # Licencias de terceros y avisos de activos
 ```

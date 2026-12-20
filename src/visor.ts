@@ -243,7 +243,7 @@ const DIBUJAR = String.raw`async (P, leer, API, decir) => {
         const lista = await adjuntos(P.id);
         if (lista.length === 1) return await verArchivo(lista[0]);
         espera.remove();
-        return main.append(...(lista.length ? lista.map(tarjeta) : [crear('p', 'Blackboard no entregó este archivo.')]));
+        return main.append(...(lista.length ? lista.map(tarjeta) : [crear('p', 'El aula virtual no entregó este archivo.')]));
       }
       const partes = await Promise.all(P.partes.map(async (id) => {
         const [x, extra] = await Promise.all([leer(ruta + id), adjuntos(id).catch(() => [])]);
@@ -256,7 +256,7 @@ const DIBUJAR = String.raw`async (P, leer, API, decir) => {
       if (P.entregar) main.append(boton('Entregar o ver tu entrega', () => decir({ enlace: P.entregar })));
     } catch (e) {
       encabezado();
-      main.append(crear('p', e === 403 || e === 404 ? 'Blackboard ya no deja ver este contenido.' : 'No se pudo abrir. Revisa tu conexión e intenta de nuevo.'), boton('Reintentar', dibujar));
+      main.append(crear('p', e === 403 || e === 404 ? 'El aula virtual ya no deja ver este contenido.' : 'No se pudo abrir. Revisa tu conexión e intenta de nuevo.'), boton('Reintentar', dibujar));
     }
   };
   dibujar();

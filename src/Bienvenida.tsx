@@ -1,5 +1,4 @@
 import * as Clipboard from 'expo-clipboard';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import {
 	BackHandler,
@@ -12,17 +11,16 @@ import {
 	Text,
 	View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { avisar } from './Avisos';
 import { enModos, ESTILO_INICIAL, F, useEstilos, type EstiloVisual } from './estilo';
-import { Barra } from './Tiu';
 import { hostDe } from './miupc';
+import { Encabezado, FondoAtmosferico } from './piezas';
 import { Web } from './Web';
 
 // Página de Microsoft a la que lleva la UPC para cambiar la contraseña. Se abre dentro de la app en un WebView; la app no lee lo que escribe el alumno.
 const RECUPERAR = 'https://passwordreset.microsoftonline.com/';
 const FRASE_ACTIVAR = 'PRIMER PASO OBLIGATORIO: ACTIVA TU CUENTA';
-const WHATSAPP_UPC = {
+export const WHATSAPP_UPC = {
 	numero: '962 222 408',
 	limpio: '962222408',
 	enlace: 'https://wa.me/51962222408',
@@ -63,7 +61,7 @@ export function Bienvenida({ aviso, cargando, onEntrar, estiloVisual = ESTILO_IN
 	if (vista === 'recuperar')
 		return (
 			<PaginaWeb
-				titulo="RECUPERAR CLAVE"
+				titulo="Recuperar contraseña"
 				url={RECUPERAR}
 				onVolver={() => setVista('portada')}
 			/>
@@ -138,22 +136,6 @@ function useActivar(onVolver: () => void) {
 /* ========================================================================== */
 /*  OPCIÓN A · ATMOSFÉRICO (POR DEFECTO)                                      */
 /* ========================================================================== */
-
-/** Degradado de borde a borde: sale de la zona segura para cubrir también la barra de estado y la de navegación. */
-export function FondoAtmosferico() {
-	const { C } = useEstilos(estilosAtm);
-	const { top, bottom } = useSafeAreaInsets();
-	return (
-		<LinearGradient
-			colors={C.atmDegradado}
-			locations={[0, 0.48, 1]}
-			start={{ x: 0.1, y: 0 }}
-			end={{ x: 0.9, y: 1 }}
-			style={{ position: 'absolute', left: 0, right: 0, top: -top, bottom: -bottom }}
-			pointerEvents="none"
-		/>
-	);
-}
 
 function PortadaAtmosferico({ aviso, cargando, onEntrar, onRecuperar, onActivar }: PropsPortada) {
 	const { C, s } = useEstilos(estilosAtm);
@@ -772,14 +754,7 @@ export function PaginaWeb({
 
 	return (
 		<View style={s.todo}>
-			<Barra titulo={titulo} onVolver={onVolver} />
-			<Text
-				style={s.direccion}
-				numberOfLines={1}
-				accessibilityLabel={`Dirección: ${direccion}`}
-			>
-				{direccion}
-			</Text>
+			<Encabezado chico titulo={titulo} sub={direccion} onVolver={onVolver} />
 			{fallo ? (
 				<View style={s.errorWeb}>
 					<Text style={s.errorWebTitulo}>No se pudo cargar la página</Text>
@@ -1571,14 +1546,6 @@ const estilosNordico = enModos((C) =>
 const estilosWeb = enModos((C) =>
 	StyleSheet.create({
 		todo: { flex: 1, backgroundColor: C.fondo },
-		direccion: {
-			fontFamily: F.mono,
-			fontSize: 12,
-			color: C.suave,
-			textAlign: 'center',
-			paddingHorizontal: 20,
-			paddingBottom: 6,
-		},
 		errorWeb: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 },
 		errorWebTitulo: {
 			fontFamily: F.editorial,
