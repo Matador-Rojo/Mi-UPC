@@ -1,15 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { type WebView } from 'react-native-webview';
-import {
-	AULA,
-	ENTRAR_AULA,
-	esArchivoDelAula,
-	esDelAula,
-	esMiAula,
-	PAGINA_LIGERA,
-	type RespuestaAula,
-} from './blackboard';
+import { AULA, ENTRAR_AULA, esMiAula, leerMensajeAula, PAGINA_LIGERA } from './blackboard';
 import { type Alumno } from './miupc';
 import { type Archivo } from './visor';
 import { Web } from './Web';
@@ -18,7 +10,7 @@ type Props = {
 	alumno: Alumno;
 	/** Corre en la página del aula; ver `enElAula`. */
 	guion: string;
-	onDatos: (datos: any) => void;
+	onDatos: (datos: unknown) => void;
 	onError: (mensaje: string) => void;
 	/** Con esto la página queda a la vista cuando responde, y avisa qué archivo o enlace tocó el alumno en ella. */
 	onAbrir?: (x: Archivo | string) => void;
@@ -31,6 +23,7 @@ export function Aula({ alumno, guion, onDatos, onError, onAbrir }: Props) {
 	const [visible, setVisible] = useState(false);
 	const yaEntro = useRef(false);
 	const terminado = useRef(false);
+	const visorValidado = useRef(false);
 
 	const terminar = (avisar: () => void) => {
 		if (terminado.current) return;
@@ -63,17 +56,13 @@ export function Aula({ alumno, guion, onDatos, onError, onAbrir }: Props) {
 		return /^(https:|about:)/.test(url);
 	};
 
-	const recibir = (url: string, data: string) => {
-		if (!esDelAula(url)) return;
-		let r: RespuestaAula | { archivo: Archivo } | { enlace: string };
-		try {
-			r = JSON.parse(data);
-		} catch {
+	const recibir = (data: string) => {
+		const r = leerMensajeAula(data);
+		if (!r) return;
+		if ('archivo' in r || 'enlace' in r) {
+			if (visorValidado.current) onAbrir?.('archivo' in r ? r.archivo : r.enlace);
 			return;
 		}
-		if ('archivo' in r)
-			return esArchivoDelAula(r.archivo.url) ? onAbrir?.(r.archivo) : undefined;
-		if ('enlace' in r) return /^https?:\/\//.test(r.enlace) ? onAbrir?.(r.enlace) : undefined;
 		if ('estado' in r) {
 			if (r.estado === 401 && !yaEntro.current) setEntrando(true);
 			else if (r.estado === 0) sinRed();
@@ -103,14 +92,21 @@ export function Aula({ alumno, guion, onDatos, onError, onAbrir }: Props) {
 		const { datos } = r;
 		terminar(() => {
 			onDatos(datos);
-			if (onAbrir) setVisible(true);
+			if (onAbrir) {
+				visorValidado.current = true;
+				setVisible(true);
+			}
 		});
 	};
 
+	// El visor mide la pantalla antes de mostrarse para que el WebView no debute con zoom.
+	const marcoCompleto = visible || !!onAbrir;
 	return (
 		<View
-			style={visible ? StyleSheet.absoluteFill : s.oculto}
+			style={marcoCompleto ? [StyleSheet.absoluteFill, !visible && s.invisible] : s.oculto}
 			pointerEvents={visible ? 'auto' : 'none'}
+			importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
+			accessibilityElementsHidden={!visible}
 		>
 			<Web
 				ref={web}
@@ -127,9 +123,11 @@ export function Aula({ alumno, guion, onDatos, onError, onAbrir }: Props) {
 					if (!entrando && !terminado.current && e.nativeEvent.url === PAGINA_LIGERA)
 						web.current?.injectJavaScript(guion);
 				}}
-				onMessage={(e) => recibir(e.nativeEvent.url, e.nativeEvent.data)}
+				origenMensajes={AULA}
+				onMessage={(e) => recibir(e.nativeEvent.data)}
 				onError={sinRed}
 				onReinicio={() => {
+					visorValidado.current = false;
 					if (!terminado.current) return;
 					// Ya estaba a la vista: se dibuja otra vez.
 					terminado.current = false;
@@ -142,4 +140,5 @@ export function Aula({ alumno, guion, onDatos, onError, onAbrir }: Props) {
 
 const s = StyleSheet.create({
 	oculto: { position: 'absolute', width: 1, height: 1, opacity: 0 },
+	invisible: { opacity: 0 },
 });

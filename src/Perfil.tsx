@@ -1,11 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
-import Storage from 'expo-sqlite/kv-store';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import {
 	Image,
 	type ImageSourcePropType,
 	Modal,
+	NativeModules,
+	Platform,
 	Pressable,
 	ScrollView,
 	StyleSheet,
@@ -14,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { formatearTamano, type Actualizacion } from './actualizador';
+import Storage from './almacen';
 import { avisar } from './Avisos';
 import { CambiarFoto, SIN_FOTO } from './CambiarFoto';
 import { enModos, F, useEstilos, type Tema } from './estilo';
@@ -53,6 +55,26 @@ const TEMAS: [Tema, string][] = [
 	['oscuro', 'Oscuro'],
 	['sistema', 'Sistema'],
 ];
+
+const privacidad = NativeModules.PrivacidadApp as { borrarDatos(): Promise<boolean> } | undefined;
+
+function confirmarBorradoLocal() {
+	avisar(
+		'¿Borrar los datos de Mi UPC?',
+		'Android cerrará y restablecerá Mi UPC. Se borrarán las cuentas recordadas, las fotos, los horarios, las notas y los ajustes guardados por la app. Los datos de la UPC y los archivos que guardaste en Descargas siguen allí.',
+		[
+			{ text: 'Cancelar', style: 'cancel' },
+			{
+				text: 'Borrar datos',
+				style: 'destructive',
+				onPress: async () => {
+					const borrado = await privacidad?.borrarDatos().catch(() => false);
+					if (!borrado) avisar('No se pudieron borrar los datos', 'Vuelve a intentarlo.');
+				},
+			},
+		]
+	);
+}
 
 export type EstadoActualizacion = {
 	versionActual: string;
@@ -316,6 +338,15 @@ export function Perfil({
 				>
 					<Text style={s.salir}>Cerrar sesión</Text>
 				</Pressable>
+				{Platform.OS === 'android' && privacidad && (
+					<Pressable
+						onPress={confirmarBorradoLocal}
+						style={[e.fila, s.opcion, s.linea]}
+						accessibilityRole="button"
+					>
+						<Text style={s.salir}>Borrar datos de este teléfono</Text>
+					</Pressable>
+				)}
 			</View>
 			{editando && (
 				<CambiarFoto

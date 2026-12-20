@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { AppState } from 'react-native';
 import { WebView, type WebViewProps } from 'react-native-webview';
+import { coincideOrigenWeb } from './mensajesWeb';
 import { esCargable } from './miupc';
 
-type Props = WebViewProps & {
+type Props = Omit<WebViewProps, 'onMessage'> & {
 	ref?: Ref<WebView<object>>;
 	/** La página se va a abrir de nuevo desde su dirección inicial. */
 	onReinicio?: () => void;
-};
+} & (
+		| { origenMensajes: string; onMessage: NonNullable<WebViewProps['onMessage']> }
+		| { origenMensajes?: never; onMessage?: never }
+	);
 
 /**
  * WebView que se recupera solo. Con poca memoria, el teléfono cierra la página mientras estás en otra app
  * (por ejemplo, buscando el código de verificación) y sin esto queda en blanco para siempre.
  */
-export function Web({ onReinicio, ...props }: Props) {
+export function Web({ onReinicio, origenMensajes, onMessage, ...props }: Props) {
 	const [caida, setCaida] = useState(false);
 	const abierta = useRef(0);
 
@@ -45,6 +49,12 @@ export function Web({ onReinicio, ...props }: Props) {
 			{...props}
 			// Sin esto, la librería pasa a otras apps del teléfono todo enlace que no sea http(s).
 			originWhitelist={['*']}
+			onMessage={
+				onMessage &&
+				((e) => {
+					if (coincideOrigenWeb(e.nativeEvent.url, origenMensajes)) onMessage(e);
+				})
+			}
 			onShouldStartLoadWithRequest={(r) =>
 				esCargable(r.url) && (props.onShouldStartLoadWithRequest?.(r) ?? true)
 			}

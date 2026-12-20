@@ -196,6 +196,7 @@ export function FotosUpc({
 				onNavigationStateChange={(nav) => {
 					if (nav.url && revisar(nav.url) && !nav.loading) inyectar(nav.url);
 				}}
+				origenMensajes={PORTAL_FOTOS}
 				onMessage={(e) => {
 					if (!esMensajeDeFotos(e.nativeEvent.url, estado.current.enPagina)) return;
 					if (e.nativeEvent.data.length > 8_192) {

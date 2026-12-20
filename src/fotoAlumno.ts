@@ -1,4 +1,4 @@
-import Storage from 'expo-sqlite/kv-store';
+import Storage from './almacen';
 
 // Las claves son compatibles con la foto elegida en 1.0.1 y la oficial guardada por el PR de Rodrigo.
 export const claveFotoElegida = (cuenta: string) => `foto:${cuenta.toUpperCase()}`;

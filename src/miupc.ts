@@ -6,6 +6,8 @@ const PORTAL = 'https://estudiante.upc.edu.pe';
 const API = 'https://mibe.upc.edu.pe';
 const TENANT = '0e0cb060-09ad-49f5-a005-68b9b49aa1f6';
 export const AUTORIDAD = `https://login.microsoftonline.com/${TENANT}`;
+// Emisor publicado por Microsoft en los metadatos OpenID Connect v2 de este tenant.
+const EMISOR = `${AUTORIDAD}/v2.0`;
 const CLIENTE = '96437ad2-7878-4bf1-9418-3ddad181b672';
 export const REDIRECCION = `${PORTAL}/auth/`;
 
@@ -135,13 +137,17 @@ export function leerIdentidad(idToken: string, nonce: string, ahora = Date.now()
 		!nonce ||
 		c.nonce !== nonce ||
 		c.aud !== CLIENTE ||
+		c.iss !== EMISOR ||
 		c.tid !== TENANT ||
+		!Number.isFinite(c.exp) ||
 		!(c.exp * 1000 > ahora) ||
-		(c.nbf != null && c.nbf * 1000 > ahora + 60_000)
+		(c.nbf !== undefined && (!Number.isFinite(c.nbf) || c.nbf * 1000 > ahora + 60_000))
 	) {
 		throw new ErrorSesion('La identidad no corresponde a este inicio de sesión.');
 	}
-	const m = /^(u[a-z0-9]{9})@upc\.edu\.pe$/i.exec(String(c.preferred_username));
+	const m =
+		typeof c.preferred_username === 'string' &&
+		/^(u[a-z0-9]{9})@upc\.edu\.pe$/i.exec(c.preferred_username);
 	if (!m) throw new ErrorSesion('Entra con tu correo de estudiante UPC.');
 	return m[1].toUpperCase();
 }

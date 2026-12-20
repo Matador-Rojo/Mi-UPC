@@ -21,6 +21,7 @@ const jwt = (c: object) => `x.${Buffer.from(JSON.stringify(c)).toString('base64u
 const identidad = {
 	nonce: 'n',
 	aud: '96437ad2-7878-4bf1-9418-3ddad181b672',
+	iss: 'https://login.microsoftonline.com/0e0cb060-09ad-49f5-a005-68b9b49aa1f6/v2.0',
 	tid: '0e0cb060-09ad-49f5-a005-68b9b49aa1f6',
 	exp: Date.now() / 1000 + 600,
 	preferred_username: 'u20991a234@upc.edu.pe',
@@ -91,8 +92,13 @@ test('la identidad solo acepta a un estudiante UPC de este inicio de sesión', (
 	for (const cambio of [
 		{ nonce: 'z' },
 		{ aud: 'z' },
+		{ iss: undefined },
+		{ iss: 'https://otro.example/v2.0' },
+		{ iss: `${identidad.iss}/` },
 		{ tid: 'z' },
 		{ exp: 1 },
+		{ exp: String(identidad.exp) },
+		{ nbf: Date.now() / 1000 + 120 },
 		{ preferred_username: 'u20991a234@otra.pe' },
 	]) {
 		assert.throws(() => m.leerIdentidad(jwt({ ...identidad, ...cambio }), 'n'), m.ErrorSesion);

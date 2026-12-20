@@ -1,7 +1,7 @@
-import Storage from 'expo-sqlite/kv-store';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Aula } from './Aula';
+import Storage from './almacen';
 import { enModos, F, useEstilos } from './estilo';
 import { cuando, type Alumno } from './miupc';
 
@@ -90,9 +90,13 @@ export function Lectura<T>({ alumno, de, guion, convertir, encabezado, children 
 					alumno={alumno}
 					guion={guion}
 					onDatos={(x) => {
-						const nuevo = { leido: Date.now(), datos: convertir(x) };
-						Storage.setItemSync(clave, JSON.stringify(nuevo));
-						setGuardado(nuevo);
+						try {
+							const nuevo = { leido: Date.now(), datos: convertir(x) };
+							Storage.setItemSync(clave, JSON.stringify(nuevo));
+							setGuardado(nuevo);
+						} catch {
+							setError('No se pudo actualizar el contenido de Blackboard.');
+						}
 						setLeyendo(false);
 					}}
 					onError={(mensaje) => {

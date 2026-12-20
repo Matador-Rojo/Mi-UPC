@@ -1,4 +1,4 @@
-import Storage from 'expo-sqlite/kv-store';
+import Storage from './almacen';
 import { limpiarEvento } from './portalFotos';
 
 export type Evento = { hora: string; modulo: string; mensaje: string };

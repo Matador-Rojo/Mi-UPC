@@ -3,3 +3,5 @@ android
 dist
 .expo
 package-lock.json
+assets/revisor
+assets/pdfjs

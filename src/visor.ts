@@ -12,9 +12,9 @@ type Colores = {
 	linea: string;
 };
 
-// Lector de PDF de Mozilla. La huella impide usar un archivo distinto del revisado: corre en la página del aula, con la sesión del alumno.
+// El lector y su worker vienen en el APK. Las huellas también se comprueban al cargarlos.
 const PDFJS = {
-	base: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/',
+	base: 'https://appassets.androidplatform.net/miupc-pdf/',
 	lector: [
 		'legacy/build/pdf.min.mjs',
 		'sha384-8Nzt4NtLKsO5Ksqwrdc+JzLh0297H8590bi0lcBPKcMRxReio/DNZsRsiBMZydqe',
@@ -37,7 +37,8 @@ export function verEnElAula(
 	que: Elemento | Archivo,
 	nota: string,
 	C: Colores,
-	oscuro: boolean
+	oscuro: boolean,
+	pdfLocal: boolean
 ) {
 	const pedido =
 		'tipo' in que
@@ -54,7 +55,7 @@ export function verEnElAula(
 	const { fondo, tarjeta, texto, suave, rojo, boton, linea } = C;
 	return enElAula(`
     decir({ yo, datos: true });
-    (${DIBUJAR})(${JSON.stringify({ ...pedido, C: { fondo, tarjeta, texto, suave, rojo, boton, linea }, oscuro, PDFJS })}, leer, API, decir);`);
+    (${DIBUJAR})(${JSON.stringify({ ...pedido, C: { fondo, tarjeta, texto, suave, rojo, boton, linea }, oscuro, pdfLocal, PDFJS })}, leer, API, decir);`);
 }
 
 /** Corre dentro de la página: solo conoce lo que recibe. Va como texto porque Hermes no conserva el código de las funciones. */
@@ -104,18 +105,20 @@ const DIBUJAR = String.raw`async (P, leer, API, decir) => {
   });
 
   const verPdf = async (data) => {
-    const traer = async ([ruta, integrity]) => {
-      const r = await fetch(P.PDFJS.base + ruta, { integrity });
-      return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'text/javascript' }));
+    const traer = async (ruta, integrity) => {
+      const r = await fetch(P.PDFJS.base + ruta, { integrity, credentials: 'omit', redirect: 'error' });
+      if (!r.ok) throw new Error(ruta);
+      return r.arrayBuffer();
     };
-    const [lector, motor] = await Promise.all([traer(P.PDFJS.lector), traer(P.PDFJS.motor)]);
+    const modulo = async ([ruta, integrity]) => URL.createObjectURL(new Blob([await traer(ruta, integrity)], { type: 'text/javascript' }));
+    const [lector, motor] = await Promise.all([modulo(P.PDFJS.lector), modulo(P.PDFJS.motor)]);
     const pdfjs = await import(lector);
     pdfjs.GlobalWorkerOptions.workerSrc = motor;
     class Apoyo {
       async fetch({ filename }) {
         const integrity = P.PDFJS.apoyo[filename];
         if (!integrity) throw new Error(filename);
-        return new Uint8Array(await (await fetch(P.PDFJS.base + 'wasm/' + filename, { integrity })).arrayBuffer());
+        return new Uint8Array(await traer('wasm/' + filename, integrity));
       }
     }
     const doc = await pdfjs.getDocument({ data, BinaryDataFactory: Apoyo, useWorkerFetch: false }).promise;
@@ -171,7 +174,12 @@ const DIBUJAR = String.raw`async (P, leer, API, decir) => {
     if (!r.ok) throw r.status;
     // El nombre verdadero suele estar recién en la dirección final.
     tipo = clase(r.headers.get('content-type'), '') || tipo || clase('', decodeURIComponent(new URL(r.url).pathname));
-    if (tipo === 'pdf') return verPdf(await r.arrayBuffer());
+    if (tipo === 'pdf') {
+      if (P.pdfLocal) return verPdf(await r.arrayBuffer());
+      if (r.body) r.body.cancel();
+      encabezado();
+      return main.append(boton('Abrir PDF', () => decir({ enlace: new URL(url, location.origin).href })));
+    }
     if (tipo === 'imagen') {
       const i = crear('img');
       i.alt = P.titulo;

@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+	ActivityIndicator,
+	Platform,
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native';
 import { Aula } from './Aula';
 import { FondoAtmosferico, PaginaWeb } from './Bienvenida';
 import { aContenido, enBlackboard, leerCurso, type CursoAula, type Elemento } from './blackboard';
@@ -221,7 +229,8 @@ function Visor({ alumno, curso, que, onVolver, onAbrir }: PropsVisor) {
 								que,
 								esElemento ? plazo(que) : '',
 								C,
-								modo === 'oscuro'
+								modo === 'oscuro',
+								Platform.OS === 'android'
 							)}
 							onDatos={() => {}}
 							onError={setError}

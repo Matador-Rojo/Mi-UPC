@@ -1,0 +1,11 @@
+/assets/revisor/LICENSE -text
+/assets/revisor/NOTICE -text
+/assets/revisor/*.mjs -text
+/assets/revisor/*.js -text
+/assets/revisor/*.wasm binary
+/assets/revisor/*.task binary
+/assets/revisor/*.tflite binary
+/assets/pdfjs/LICENSE -text
+/assets/pdfjs/wasm/LICENSE_* -text
+/assets/pdfjs/legacy/build/*.mjs -text
+/assets/pdfjs/wasm/*.wasm binary

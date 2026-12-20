@@ -5,6 +5,7 @@ import {
 	ActivityIndicator,
 	Image,
 	Modal,
+	Platform,
 	Pressable,
 	ScrollView,
 	StyleSheet,
@@ -14,7 +15,8 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { type WebView } from 'react-native-webview';
 import { enModos, useEstilos } from './estilo';
-import { firmaDeEdicion, PAGINA_REVISOR, revisar } from './revisor';
+import { normalizarFotoDataUrl } from './portalFotos';
+import { firmaDeEdicion, PAGINA_REVISOR, revisar, sonMedidas, URL_REVISOR } from './revisor';
 import { Web } from './Web';
 
 // Lista oficial del trámite "Foto Pregrado y EPE" de UPC, más lo que pide el carné universitario.
@@ -65,9 +67,16 @@ export function CambiarFoto({ actual, onCambiar, onCerrar }: Props) {
 		if (listo && elegida)
 			revisor.current?.injectJavaScript(`window.revisar(${JSON.stringify(elegida)}); true;`);
 	}, [listo, elegida]);
+	useEffect(() => {
+		if (!elegida || resultado) return;
+		const reloj = setTimeout(fallar, 30_000);
+		return () => clearTimeout(reloj);
+	}, [elegida, resultado]);
 
 	async function elegir(camara: boolean) {
 		setError(null);
+		if (Platform.OS !== 'android')
+			return setError('El revisor de fotos está disponible en Android.');
 		if (camara && !(await ImagePicker.requestCameraPermissionsAsync()).granted)
 			return setError('Permite usar la cámara para tomarte la foto.');
 		const opciones: ImagePicker.ImagePickerOptions = {
@@ -96,16 +105,27 @@ export function CambiarFoto({ actual, onCambiar, onCerrar }: Props) {
 	}
 
 	function recibir(datos: string) {
-		const x = JSON.parse(datos);
-		if (x.tipo === 'listo') setListo(true);
-		else if (x.tipo === 'medidas')
-			setResultado({ foto: x.foto, problemas: revisar(x.medidas) });
-		else fallar();
+		let mensaje: unknown;
+		try {
+			mensaje = JSON.parse(datos);
+		} catch {
+			return fallar();
+		}
+		if (!mensaje || typeof mensaje !== 'object' || !('tipo' in mensaje)) return fallar();
+		if (mensaje.tipo === 'listo') return setListo(true);
+		if (mensaje.tipo === 'medidas' && 'medidas' in mensaje && 'foto' in mensaje) {
+			const foto = normalizarFotoDataUrl(mensaje.foto);
+			if (foto && sonMedidas(mensaje.medidas)) {
+				return setResultado({ foto, problemas: revisar(mensaje.medidas) });
+			}
+		}
+		fallar();
 	}
 	// Sin revisión no se acepta ninguna foto.
 	function fallar() {
 		setElegida(null);
-		setError('No se pudo revisar la foto. Comprueba tu internet y vuelve a intentarlo.');
+		setResultado(null);
+		setError('No se pudo revisar la foto. Vuelve a intentarlo.');
 		setListo(false);
 		averiado.current = true;
 	}
@@ -142,9 +162,7 @@ export function CambiarFoto({ actual, onCambiar, onCerrar }: Props) {
 								<>
 									<ActivityIndicator color={C.rojo} />
 									<Text style={[e.suave, s.centro]}>
-										{listo
-											? 'Revisando tu foto…'
-											: 'Preparando el revisor. La primera vez tarda más…'}
+										{listo ? 'Revisando tu foto…' : 'Preparando el revisor…'}
 									</Text>
 								</>
 							)}
@@ -245,16 +263,23 @@ export function CambiarFoto({ actual, onCambiar, onCerrar }: Props) {
 							</Pressable>
 						)}
 					</ScrollView>
-					<View style={s.oculto} pointerEvents="none">
-						<Web
-							key={intento}
-							ref={revisor}
-							source={{ html: PAGINA_REVISOR }}
-							onMessage={(ev) => recibir(ev.nativeEvent.data)}
-							onError={fallar}
-							onReinicio={() => setListo(false)}
-						/>
-					</View>
+					{Platform.OS === 'android' && (
+						<View style={s.oculto} pointerEvents="none">
+							<Web
+								key={intento}
+								ref={revisor}
+								source={{ html: PAGINA_REVISOR, baseUrl: URL_REVISOR }}
+								allowFileAccess={false}
+								onShouldStartLoadWithRequest={({ url }) =>
+									url === URL_REVISOR || url === 'about:blank'
+								}
+								origenMensajes={new URL(URL_REVISOR).origin}
+								onMessage={(ev) => recibir(ev.nativeEvent.data)}
+								onError={fallar}
+								onReinicio={() => setListo(false)}
+							/>
+						</View>
+					)}
 				</SafeAreaView>
 			</SafeAreaProvider>
 		</Modal>

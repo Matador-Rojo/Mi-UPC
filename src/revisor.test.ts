@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { firmaDeEdicion, revisar, type Medidas } from './revisor.ts';
+import { fileURLToPath } from 'node:url';
+import { firmaDeEdicion, PAGINA_REVISOR, revisar, sonMedidas, type Medidas } from './revisor.ts';
 
 const buena: Medidas = {
 	ancho: 960,
@@ -33,6 +35,26 @@ const buena: Medidas = {
 	tinta: 0,
 	tinte: 0,
 };
+
+test('el revisor solo usa medidas numéricas completas', () => {
+	assert.equal(sonMedidas(buena), true);
+	assert.equal(sonMedidas({ ...buena, caras: null }), false);
+	assert.equal(sonMedidas({ ...buena, fondo: undefined }), false);
+	assert.equal(sonMedidas({ ...buena, brillo: '164' }), false);
+});
+
+test('el APK incorpora los recursos de MediaPipe con las huellas fijadas', () => {
+	const require = createRequire(import.meta.url);
+	const { comprobarArchivos } = require('../plugins/revisor.js');
+	comprobarArchivos(fileURLToPath(new URL('../assets/revisor/', import.meta.url)));
+	assert.doesNotMatch(PAGINA_REVISOR, /https?:\/\//);
+});
+
+test('las huellas del lector PDF y sus componentes coinciden con los archivos del APK', () => {
+	const require = createRequire(import.meta.url);
+	const { comprobarPdf } = require('../plugins/revisor.js');
+	comprobarPdf(fileURLToPath(new URL('../assets/pdfjs/', import.meta.url)));
+});
 
 test('acepta una foto que cumple y explica cada fallo', () => {
 	assert.deepEqual(revisar(buena), []);
