@@ -163,21 +163,20 @@ Para repetir la prueba de Android, el script usa un emulador aislado llamado `mi
 python scripts/prueba-android.py emulator-5562 android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-| Versión          | Estado        | Qué incluye                                                                                                                                                                             |
-| ---------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **v1.0.0**       | Publicada     | Primera versión APK firmada: inicio con Microsoft, horario, historial de notas, cursos de Blackboard dentro de la app, TIU sin internet y actualizador SHA-256                          |
-| **v1.0.1**       | Publicada     | Mejoras de adaptabilidad del TIU en pantallas chicas y letra grande, alfiler vectorial y mejoras de estabilidad                                                                         |
-| **v1.0.2**       | Publicada     | Descarga automática de foto desde **Fotos UPC** con un solo inicio de sesión (hasta 3 MB), **Registro de eventos** técnico, fondo vectorial Lottie y cabecera `Solano-Pro-Bold`         |
-| **v1.0.3**       | Publicada     | Encuadre `contain` en la foto del TIU, limpieza de activos sin uso, ESLint/Prettier/React Compiler y ajustes de releases                                                                |
-| **v1.0.4**       | Publicada     | Nuevo ícono minimalista de Mi UPC, **4 íconos intercambiables** (Claro, Oscuro, Claro navideño y Oscuro navideño) mediante `<activity-alias>` nativo y aviso navideño al iniciar sesión |
-| **v1.0.5**       | Publicada     | Pantalla de inicio animada sobre el fondo Atmosférico y arranque nativo de Android sin ícono con borde                                                                                  |
-| **v1.0.6**       | Publicada     | Nueva animación de entrada con la flama de la UPC y haces de luz en los modos claro y oscuro. Limpieza de archivos y dependencias sin uso                                               |
-| **v1.0.7**       | Publicada     | El TIU mide en Android las 48 horas sin conexión y, tras un reinicio, usa la hora satelital disponible o pide actualizar por internet                                                   |
-| **v1.0.8**       | Publicada     | Verificación de la firma del APK, protección de la pantalla del TIU y controles de seguridad en las páginas internas                                                                    |
-| **v1.0.9**       | Publicada     | Tema Claro, Oscuro o Sistema, aviso de novedades y confirmación antes de aplicar un ícono nuevo                                                                                         |
-| **v1.1.0**       | Próxima       | Selector de estilos visuales en Configuración (**Atmosférico**, **Póster Solano** y **Nórdico Limpio**), entregas pendientes y avisos en Inicio                                         |
-| **v1.2.0**       | Planificada   | Situación académica, malla curricular, calendario académico y simulador de promedio                                                                                                     |
-| **Más adelante** | En evaluación | Reservas de cubículos, widget de próxima clase y soporte para iOS                                                                                                                       |
+| Versión          | Estado        | Qué incluye                                                                                                                                                                                                 |
+| ---------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **v1.0.0**       | Publicada     | Primera versión APK firmada: inicio con Microsoft, horario, historial de notas, cursos de Blackboard dentro de la app, TIU sin internet y actualizador SHA-256                                              |
+| **v1.0.1**       | Publicada     | Mejoras de adaptabilidad del TIU en pantallas chicas y letra grande, alfiler vectorial y mejoras de estabilidad                                                                                             |
+| **v1.0.2**       | Publicada     | Descarga automática de foto desde **Fotos UPC** con un solo inicio de sesión (hasta 3 MB), **Registro de eventos** técnico, fondo vectorial Lottie y cabecera `Solano-Pro-Bold`                             |
+| **v1.0.3**       | Publicada     | Encuadre `contain` en la foto del TIU, limpieza de activos sin uso, ESLint/Prettier/React Compiler y ajustes de releases                                                                                    |
+| **v1.0.4**       | Publicada     | Nuevo ícono minimalista de Mi UPC, **4 íconos intercambiables** (Claro, Oscuro, Claro navideño y Oscuro navideño) mediante `<activity-alias>` nativo y aviso navideño al iniciar sesión                     |
+| **v1.0.5**       | Publicada     | Pantalla de inicio animada sobre el fondo Atmosférico y arranque nativo de Android sin ícono con borde                                                                                                      |
+| **v1.0.6**       | Publicada     | Nueva animación de entrada con la flama de la UPC y haces de luz en los modos claro y oscuro. Limpieza de archivos y dependencias sin uso                                                                   |
+| **v1.0.7**       | Publicada     | El TIU mide en Android las 48 horas sin conexión y, tras un reinicio, usa la hora satelital disponible o pide actualizar por internet                                                                       |
+| **v1.0.8**       | Publicada     | Verificación de la firma del APK, protección de la pantalla del TIU y controles de seguridad en las páginas internas                                                                                        |
+| **v1.0.9**       | Publicada     | Tema Claro, Oscuro o Sistema, aviso de novedades y confirmación antes de aplicar un ícono nuevo                                                                                                             |
+| **v1.1.0**       | Publicada     | Rediseño de Inicio, Cursos, Académico y Perfil, pestaña nueva de Servicios, horario por día, semana y lista, simulador de promedio, malla, plano de cada sede, avisos del teléfono y datos locales cifrados |
+| **Más adelante** | En evaluación | Selector de estilos visuales (**Atmosférico**, **Póster Solano** y **Nórdico Limpio**), widget de próxima clase y soporte para iOS                                                                          |
 
 ## Instalación en Android (APK)
 
@@ -192,12 +191,12 @@ Cada release incluye su archivo `.sha256` y `SHA256SUMS`:
 
 ```powershell
 # Windows (PowerShell)
-Get-FileHash .\MiUPC-1.0.9.apk -Algorithm SHA256
+Get-FileHash .\MiUPC-1.1.0.apk -Algorithm SHA256
 ```
 
 ```bash
 # Linux / macOS
-sha256sum -c MiUPC-1.0.9.apk.sha256
+sha256sum -c MiUPC-1.1.0.apk.sha256
 ```
 
 </details>
