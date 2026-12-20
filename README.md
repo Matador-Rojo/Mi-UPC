@@ -44,10 +44,10 @@
 
 La app oficial suele cerrar la sesión ante cortes breves de internet, tarda en abrir o falla al mostrar el TIU justo al entrar al campus. **Mi UPC** nace como un prototipo estudiantil liviano y directo:
 
-- **Sin servidor propio ni intermediarios:** tu teléfono se comunica directamente con los servicios oficiales de Microsoft, Mi UPC, Fotos UPC y Blackboard.
-- **Sin publicidad, sin telemetría y sin cuentas externas:** todos tus datos quedan únicamente en la base local SQLite de tu dispositivo.
+- **Sin servidor propio:** tu teléfono consulta directamente los servicios de Microsoft, Mi UPC, Fotos UPC y Blackboard. En Android, el lector PDF viene en el APK y los documentos se descargan de Blackboard. El actualizador consulta GitHub Releases.
+- **Sin publicidad ni telemetría propia:** las copias para uso sin conexión se guardan en el dispositivo.
 - **Pensada para funcionar sin conexión:** el TIU, el horario y los datos ya consultados siguen abriendo aunque no tengas señal en el campus.
-- **APK nativo propio con auto-actualización:** se compila y firma en GitHub Actions y se actualiza dentro de la misma app comprobando siempre la huella **SHA-256**.
+- **APK nativo propio con auto-actualización:** se compila y firma en GitHub Actions. La app comprueba la firma del APK y la huella **SHA-256** antes de abrir el instalador de Android.
 
 ## Qué incluye
 
@@ -61,7 +61,7 @@ La app oficial suele cerrar la sesión ante cortes breves de internet, tarda en 
 
 - **TIU virtual disponible sin internet** hasta **48 horas** después de la última comprobación de matrícula, siempre en modo claro y con fondo vectorial animado (`Lottie`).
 - **Foto automática desde Fotos UPC** con el mismo inicio de sesión de Microsoft (descarga el JPG aprobado y lo guarda por cuenta en el teléfono, incluso en modo avión).
-- **Cambio manual de foto** en **Perfil → Ajustes → Cambiar foto** con revisor automático local (**MediaPipe** ejecutado dentro del teléfono; la foto nunca se sube a servidores externos).
+- **Cambio manual de foto** en **Perfil → Ajustes → Cambiar foto** con MediaPipe. En Android el revisor y sus modelos vienen en el APK, así que la revisión funciona sin internet y la foto se procesa en el teléfono.
 
 **Vida académica**
 
@@ -71,7 +71,7 @@ La app oficial suele cerrar la sesión ante cortes breves de internet, tarda en 
 
 **Personalización y herramientas**
 
-- **Diseño Atmosférico** en **modo claro y modo oscuro** (el TIU se mantiene siempre en claro como el oficial).
+- **Tema Claro, Oscuro o Sistema** desde **Perfil → Ajustes → Tema**. La app empieza en claro y el TIU siempre se muestra en claro.
 - **4 íconos intercambiables** desde **Perfil → Ajustes → Ícono de la app** (con cambio nativo mediante `<activity-alias>` en Android).
 - **Actualizador propio** en **Perfil → Ajustes → Actualizaciones** conectado a GitHub Releases con verificación estricta **SHA-256**.
 - **Registro de eventos técnico** en **Perfil → Ajustes → Registro de eventos** para diagnóstico local, con saneado automático que redacta correos, códigos de alumno y tokens.
@@ -133,23 +133,31 @@ flowchart LR
 
 ### Cómo se guardan tus datos
 
-Toda la información permanece en SQLite local del dispositivo:
+El código actual guarda las siguientes copias y preferencias en SQLite cifrado con SQLCipher. La clave se guarda en el almacén seguro del dispositivo y la primera apertura migra los datos de versiones anteriores. Las copias de seguridad de la app están desactivadas en Android.
 
 | Clave local             | Contenido                                                                          | Se borra al cerrar sesión   |
 | ----------------------- | ---------------------------------------------------------------------------------- | --------------------------- |
 | `datos-v1`              | Perfil, horario, historial y última fecha de comprobación                          | Sí                          |
 | `foto:<usuario>`        | Foto manual elegida por el alumno para el TIU                                      | No _(solo al quitarla)_     |
 | `foto-upc:v1:<usuario>` | Foto oficial descargada desde Fotos UPC                                            | No                          |
-| `modo`                  | Preferencia de modo claro / oscuro                                                 | No                          |
+| `modo`                  | Preferencia de tema Claro, Oscuro o Sistema                                        | No                          |
 | `icono_app`             | Ícono activo del aplicativo (`claro`, `oscuro`, `navidad_claro`, `navidad_oscuro`) | No                          |
 | `registro-eventos:v1`   | Últimos 80 eventos técnicos saneados _(sin correos, códigos ni tokens)_            | No _(limpiable en Ajustes)_ |
 
 > [!NOTE]
 > Tu contraseña se escribe exclusivamente en la página oficial de Microsoft. La app nunca la solicita, intercepta, guarda ni registra.
 
+En Android, **Perfil → Ajustes → Borrar datos de este teléfono** restablece la app con confirmación. El borrado incluye las fotos guardadas, la cuenta recordada, los ajustes y los datos locales de las páginas internas. Los archivos que guardaste en Descargas y tus datos en la UPC se conservan.
+
 ## Roadmap
 
 Cada versión pasa por formato (`prettier`), lint (`expo lint`), tipado estricto (`tsc --noEmit`), pruebas unitarias (`node --test`) y compilación nativa en GitHub Actions antes de publicarse.
+
+Para repetir la prueba de Android, el script usa un emulador aislado llamado `miupc_revision` en modo avión y un APK de depuración con JavaScript incluido. Restablece únicamente la app de prueba del emulador, siembra datos inventados de la versión anterior y comprueba la base cifrada, las notas, la foto conservada y el revisor sin internet.
+
+```powershell
+python scripts/prueba-android.py emulator-5562 android/app/build/outputs/apk/debug/app-debug.apk
+```
 
 | Versión          | Estado        | Qué incluye                                                                                                                                                                             |
 | ---------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -159,7 +167,10 @@ Cada versión pasa por formato (`prettier`), lint (`expo lint`), tipado estricto
 | **v1.0.3**       | Publicada     | Encuadre `contain` en la foto del TIU, limpieza de activos sin uso, ESLint/Prettier/React Compiler y ajustes de releases                                                                |
 | **v1.0.4**       | Publicada     | Nuevo ícono minimalista de Mi UPC, **4 íconos intercambiables** (Claro, Oscuro, Claro navideño y Oscuro navideño) mediante `<activity-alias>` nativo y aviso navideño al iniciar sesión |
 | **v1.0.5**       | Publicada     | Pantalla de inicio animada sobre el fondo Atmosférico y arranque nativo de Android sin ícono con borde                                                                                  |
-| **v1.0.6**       | Preparada     | Nueva animación de entrada con la flama de la UPC y haces de luz en los modos claro y oscuro. Limpieza de archivos y dependencias sin uso                                               |
+| **v1.0.6**       | Publicada     | Nueva animación de entrada con la flama de la UPC y haces de luz en los modos claro y oscuro. Limpieza de archivos y dependencias sin uso                                               |
+| **v1.0.7**       | Publicada     | El TIU mide en Android las 48 horas sin conexión y, tras un reinicio, usa la hora satelital disponible o pide actualizar por internet                                                   |
+| **v1.0.8**       | Publicada     | Verificación de la firma del APK, protección de la pantalla del TIU y controles de seguridad en las páginas internas                                                                    |
+| **v1.0.9**       | Publicada     | Tema Claro, Oscuro o Sistema, aviso de novedades y confirmación antes de aplicar un ícono nuevo                                                                                         |
 | **v1.1.0**       | Próxima       | Selector de estilos visuales en Configuración (**Atmosférico**, **Póster Solano** y **Nórdico Limpio**), entregas pendientes y avisos en Inicio                                         |
 | **v1.2.0**       | Planificada   | Situación académica, malla curricular, calendario académico y simulador de promedio                                                                                                     |
 | **Más adelante** | En evaluación | Reservas de cubículos, widget de próxima clase y soporte para iOS                                                                                                                       |
@@ -177,12 +188,12 @@ Cada release incluye su archivo `.sha256` y `SHA256SUMS`:
 
 ```powershell
 # Windows (PowerShell)
-Get-FileHash .\MiUPC-1.0.6.apk -Algorithm SHA256
+Get-FileHash .\MiUPC-1.0.9.apk -Algorithm SHA256
 ```
 
 ```bash
 # Linux / macOS
-sha256sum -c MiUPC-1.0.6.apk.sha256
+sha256sum -c MiUPC-1.0.9.apk.sha256
 ```
 
 </details>
@@ -232,6 +243,8 @@ El APK firmado se genera en `android/app/build/outputs/apk/release/app-release.a
 │   ├── actualizador.js             # Módulo nativo Kotlin: descarga, SHA-256, FileProvider e instalador
 │   ├── iconos.js                   # Módulo nativo Kotlin + 4 <activity-alias> para cambio de ícono
 │   ├── splash.js                   # Splash nativo de Android 12+ sin borde antes de la intro animada
+│   ├── revisor.js                  # Verificación y empaquetado de MediaPipe para Android
+│   ├── seguridad.js                # Controles de Android y restablecimiento de datos locales
 │   ├── cmake.js                    # Ajuste de CMake para rutas largas en Windows
 │   └── firma.js                    # Firma de release leyendo credenciales fuera del repo
 ├── src/
@@ -244,6 +257,8 @@ El APK firmado se genera en `android/app/build/outputs/apk/release/app-release.a
 │   ├── Tiu.tsx                     # TIU virtual sin internet
 │   ├── FotosUpc.tsx / portalFotos.ts / fotoAlumno.ts # Descarga automática de foto aprobada
 │   ├── CambiarFoto.tsx / revisor.ts                  # Cambio manual + revisor MediaPipe local
+│   ├── almacen.ts / almacenMigracion.ts            # SQLite cifrado y copia de los datos de versiones anteriores
+│   ├── datosLocales.ts / useActualizaciones.ts     # Datos del estudiante y actualizaciones de la app
 │   ├── Notas.tsx                   # Historial de notas (Académico)
 │   ├── Perfil.tsx                  # Perfil, ayuda, modo oscuro, selector de íconos, log y updates
 │   ├── iconos.ts / iconosNativo.ts # Catálogo y puente nativo de íconos intercambiables
@@ -258,4 +273,4 @@ El APK firmado se genera en `android/app/build/outputs/apk/release/app-release.a
 ## Licencias y avisos
 
 - Proyecto independiente de prototipo estudiantil, no afiliado oficialmente a la Universidad Peruana de Ciencias Aplicadas (UPC).
-- Consulta [LICENCIAS.md](LICENCIAS.md) para ver el detalle completo de licencias de terceros (código adaptado de `campus-cli`, tipografías, MediaPipe, PDF.js y activos gráficos).
+- Consulta los créditos, las licencias de terceros y los permisos de uso de los recursos de la UPC en [LICENCIAS.md](LICENCIAS.md).

@@ -9,6 +9,17 @@ const { withDangerousMod } = require('expo/config-plugins');
 
 const VERSION = '4.1.2';
 
+function ajustarSqlite(proyecto) {
+	// SQLCipher compila expo-sqlite desde sus fuentes y CMake 4 ya no admite el mínimo 3.4.1 del paquete.
+	const archivo = path.join(proyecto, 'node_modules', 'expo-sqlite', 'android', 'CMakeLists.txt');
+	const codigo = fs.readFileSync(archivo, 'utf8');
+	const actualizado = codigo.replace(
+		/^cmake_minimum_required\(VERSION 3\.4\.1\)/m,
+		'cmake_minimum_required(VERSION 3.5)'
+	);
+	if (actualizado !== codigo) fs.writeFileSync(archivo, actualizado);
+}
+
 module.exports = (config) =>
 	withDangerousMod(config, [
 		'android',
@@ -29,6 +40,7 @@ module.exports = (config) =>
 				archivo,
 				antes + `cmake.dir=${cmake.replace(/\\/g, '\\\\').replace(/:/g, '\\:')}\n`
 			);
+			ajustarSqlite(c.modRequest.projectRoot);
 			return c;
 		},
 	]);

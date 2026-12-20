@@ -1,7 +1,11 @@
 // Ajustes de seguridad de Android que Expo no ofrece como opción.
 const fs = require('fs');
 const path = require('path');
-const { withAndroidManifest, withDangerousMod } = require('expo/config-plugins');
+const {
+	withAndroidManifest,
+	withDangerousMod,
+	withMainApplication,
+} = require('expo/config-plugins');
 
 // 1. Ninguna página dentro de la app puede usar la cámara ni el micrófono.
 // react-native-webview concede la cámara a cualquier página si la app ya tiene ese permiso (lo pide
@@ -44,4 +48,131 @@ const sinAfinidad = (config) =>
 		return c;
 	});
 
-module.exports = (config) => sinAfinidad(sinCamara(config));
+const moduloPrivacidad = (paquete) => `package ${paquete}
+
+import android.app.ActivityManager
+import com.facebook.react.ReactPackage
+import com.facebook.react.bridge.NativeModule
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReactContextBaseJavaModule
+import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.uimanager.ViewManager
+
+class PrivacidadModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx) {
+  override fun getName(): String = "PrivacidadApp"
+
+  @ReactMethod
+  fun borrarDatos(promesa: Promise) {
+    try {
+      val actividad = ctx.getSystemService(ActivityManager::class.java)
+      promesa.resolve(actividad?.clearApplicationUserData() == true)
+    } catch (_: SecurityException) {
+      promesa.resolve(false)
+    }
+  }
+}
+
+class PrivacidadPackage : ReactPackage {
+  override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> =
+    listOf(PrivacidadModule(reactContext))
+
+  override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> =
+    emptyList()
+}
+`;
+
+function conBorradoLocal(config) {
+	const paquete = config.android?.package;
+	if (!paquete) throw new Error('plugins/seguridad.js: falta android.package.');
+	config = withDangerousMod(config, [
+		'android',
+		(c) => {
+			const directorio = path.join(
+				c.modRequest.platformProjectRoot,
+				'app',
+				'src',
+				'main',
+				'java',
+				...paquete.split('.')
+			);
+			fs.mkdirSync(directorio, { recursive: true });
+			fs.writeFileSync(
+				path.join(directorio, 'PrivacidadModule.kt'),
+				moduloPrivacidad(paquete)
+			);
+			return c;
+		},
+	]);
+	return withMainApplication(config, (c) => {
+		const src = c.modResults.contents;
+		if (!src.includes('PrivacidadPackage()')) {
+			const patron = /PackageList\(this\)\.packages\.apply\s*\{/;
+			if (!patron.test(src))
+				throw new Error(
+					'plugins/seguridad.js: no se encontró la lista de paquetes nativos.'
+				);
+			c.modResults.contents = src.replace(
+				patron,
+				(m) => `${m}\n          add(PrivacidadPackage())`
+			);
+		}
+		return c;
+	});
+}
+
+// El puente antiguo de Android no identifica el marco que envió el mensaje.
+const PUENTE_ANDROID =
+	'node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java';
+const PUENTE_IOS = 'node_modules/react-native-webview/apple/RNCWebViewImpl.m';
+const MARCA_PUENTE = '/* Mi UPC: mensajes del marco principal */';
+
+function reemplazarUnaVez(codigo, antes, despues) {
+	const partes = codigo.split(antes);
+	if (partes.length !== 2)
+		throw new Error('plugins/seguridad.js: cambió el puente de react-native-webview.');
+	return partes.join(despues);
+}
+
+function limitarPuente(config, plataforma, ruta, aplicar) {
+	return withDangerousMod(config, [
+		plataforma,
+		(c) => {
+			const archivo = path.join(c.modRequest.projectRoot, ruta);
+			const codigo = fs.readFileSync(archivo, 'utf8');
+			if (!codigo.includes(MARCA_PUENTE)) fs.writeFileSync(archivo, aplicar(codigo));
+			return c;
+		},
+	]);
+}
+
+function conOrigenDeMensajes(config) {
+	config = limitarPuente(config, 'android', PUENTE_ANDROID, (codigo) => {
+		const recibir = 'RNCWebView.this.onMessage(message.getData(), sourceOrigin.toString());';
+		codigo = reemplazarUnaVez(
+			codigo,
+			recibir,
+			`${MARCA_PUENTE}\n                if (isMainFrame) ${recibir}`
+		);
+		codigo = reemplazarUnaVez(
+			codigo,
+			'Set.of("*"),',
+			'Set.of("https://aulavirtual.upc.edu.pe", "https://fotos.upc.edu.pe", "https://appassets.androidplatform.net"),'
+		);
+		return reemplazarUnaVez(
+			codigo,
+			/ else \{\s+if \(fallbackBridge == null\) \{\s+fallbackBridge = new RNCWebViewBridge\(webView\);\s+addJavascriptInterface\(fallbackBridge, JAVASCRIPT_INTERFACE\);\s+\}\s+\}/,
+			''
+		);
+	});
+	return limitarPuente(config, 'ios', PUENTE_IOS, (codigo) => {
+		const recibir = '} else if ([message.name isEqualToString:MessageHandlerName]) {';
+		return reemplazarUnaVez(
+			codigo,
+			recibir,
+			`${recibir}\n    ${MARCA_PUENTE}\n    if (!message.frameInfo.isMainFrame || !message.frameInfo.request.URL) return;`
+		);
+	});
+}
+
+module.exports = (config) => conOrigenDeMensajes(conBorradoLocal(sinAfinidad(sinCamara(config))));

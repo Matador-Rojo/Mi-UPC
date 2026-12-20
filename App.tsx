@@ -19,11 +19,11 @@ import { PublicSans_600SemiBold } from '@expo-google-fonts/public-sans/600SemiBo
 import { PublicSans_700Bold } from '@expo-google-fonts/public-sans/700Bold';
 import { useFonts } from 'expo-font';
 import { NavigationBar } from 'expo-navigation-bar';
-import Storage from 'expo-sqlite/kv-store';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
 	AppState,
+	ActivityIndicator,
 	BackHandler,
 	Pressable,
 	StyleSheet,
@@ -32,34 +32,19 @@ import {
 	View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import appJson from './app.json';
 import { Acceso } from './src/Acceso';
-import {
-	consultarActualizacion,
-	consultarNotas,
-	HORAS_ENTRE_REVISIONES,
-	leerNovedades,
-	URL_RELEASES_WEB,
-	type Actualizacion,
-} from './src/actualizador';
+import Storage, { prepararAlmacen } from './src/almacen';
 import { avisar, Avisos } from './src/Avisos';
 import { Bienvenida, FondoAtmosferico, PaginaWeb } from './src/Bienvenida';
 import { type CursoAula } from './src/blackboard';
 import { Curso } from './src/Curso';
 import { Cursos } from './src/Cursos';
+import { borrarDatos, guardarDatos, guardados, type Datos } from './src/datosLocales';
 import { comunes, enModos, F, Modo, type ModoColor, type Tema } from './src/estilo';
 import { fotoDelAlumno, guardarFotoOficial } from './src/fotoAlumno';
 import { FotosUpc } from './src/FotosUpc';
 import { Horario } from './src/Horario';
 import { aplicarIconoApp, sincronizarIconoActual, soportaCambioIcono } from './src/iconosNativo';
-import {
-	abrirPermisoInstalar,
-	descargarEInstalarApk,
-	limpiarCacheApk,
-	puedeInstalarApk,
-	soportaInstalacionApk,
-	versionActual,
-} from './src/instalador';
 import { borrarCursos } from './src/Lectura';
 import { ALTO_MENU, Menu, type Seccion } from './src/Menu';
 import {
@@ -70,10 +55,6 @@ import {
 	leerHorario,
 	leerPerfil,
 	type Acceso as Sesion,
-	type Alumno,
-	type ComprobacionTiu,
-	type Horario as DatosHorario,
-	type Programa,
 } from './src/miupc';
 import { Notas } from './src/Notas';
 import { PantallaCarga } from './src/PantallaCarga';
@@ -81,62 +62,81 @@ import { Perfil, type Pagina } from './src/Perfil';
 import { registrar } from './src/registro';
 import { comprobarRelojTiu } from './src/relojTiu';
 import { Tiu } from './src/Tiu';
+import { useActualizaciones } from './src/useActualizaciones';
 
-type Datos = {
-	alumno: Alumno;
-	comprobado: number;
-	comprobacionTiu?: ComprobacionTiu;
-	horario?: DatosHorario;
-	historial?: Programa[];
-};
-const CLAVE = 'datos-v1';
+type IntentoAcceso = { tipo: 'silencioso' | 'visible' };
 const CLAVE_MODO = 'modo';
 /** Código de la última cuenta que cerró sesión; existe solo hasta que vuelve a entrar. */
 const CLAVE_CUENTA = 'cuenta';
 /** Hora en que se abrió Microsoft; existe solo mientras no termina. */
 const CLAVE_ENTRANDO = 'entrando';
-const CLAVE_ACT_REVISADO = 'actualizacion:revisado';
-const CLAVE_ACT_OMITIDA = 'actualizacion:omitida';
-// Notas de la versión que se está instalando: se muestran una vez al abrirla.
-const CLAVE_NOVEDADES = 'actualizacion:novedades';
-// Última versión que ya mostró sus novedades (o que se instaló de cero).
-const CLAVE_VERSION_VISTA = 'actualizacion:vista';
 const CLAVE_AVISO_ICONO_NAVIDAD = 'icono_navidad:preguntado:2026';
 /** Con poca memoria, el teléfono cierra la app mientras buscas tu código en otra. Al volver se sigue en Microsoft. */
 const seguirEntrando = () =>
 	Date.now() - Number(Storage.getItemSync(CLAVE_ENTRANDO) ?? 0) < 15 * 60_000;
-const revisionPendiente = () =>
-	Date.now() - Number(Storage.getItemSync(CLAVE_ACT_REVISADO) ?? 0) >=
-	HORAS_ENTRE_REVISIONES * 3_600_000;
 
 const primerNombre = (nombre: string) => {
 	const n = nombre.split(' ')[0];
 	return n[0] + n.slice(1).toLowerCase();
 };
 
-function guardados(): Datos | null {
-	try {
-		return JSON.parse(Storage.getItemSync(CLAVE) ?? 'null');
-	} catch {
-		return null;
-	}
+export default function App() {
+	const [estado, setEstado] = useState<'abriendo' | 'listo' | 'fallo'>('abriendo');
+	useEffect(() => {
+		if (estado !== 'abriendo') return;
+		let activo = true;
+		void prepararAlmacen().then(
+			() => activo && setEstado('listo'),
+			() => activo && setEstado('fallo')
+		);
+		return () => {
+			activo = false;
+		};
+	}, [estado]);
+	if (estado === 'listo') return <Aplicacion />;
+
+	const e = comunes.claro;
+	const s = estilos.claro;
+	return (
+		<SafeAreaProvider>
+			<StatusBar style="dark" />
+			<SafeAreaView style={[s.pantalla, s.arranque]}>
+				{estado === 'abriendo' ? (
+					<ActivityIndicator />
+				) : (
+					<>
+						<Text style={e.texto}>No se pudieron abrir tus datos guardados.</Text>
+						<Pressable
+							onPress={() => setEstado('abriendo')}
+							style={e.boton}
+							accessibilityRole="button"
+						>
+							<Text style={e.botonTexto}>Reintentar</Text>
+						</Pressable>
+					</>
+				)}
+			</SafeAreaView>
+		</SafeAreaProvider>
+	);
 }
 
-export default function App() {
+function Aplicacion() {
 	const [datos, setDatos] = useState(guardados);
-	const [acceso, setAcceso] = useState<'silencioso' | 'visible' | null>(() =>
-		seguirEntrando() ? 'visible' : datos ? 'silencioso' : null
+	const [intentoAcceso, setIntentoAcceso] = useState<IntentoAcceso | null>(() =>
+		seguirEntrando() ? { tipo: 'visible' } : datos ? { tipo: 'silencioso' } : null
 	);
+	const accesoActual = useRef(intentoAcceso);
+	const acceso = intentoAcceso?.tipo ?? null;
+	const setAcceso = useCallback((tipo: IntentoAcceso['tipo'] | null) => {
+		const intento = tipo ? { tipo } : null;
+		accesoActual.current = intento;
+		setIntentoAcceso(intento);
+	}, []);
 	const [seccion, setSeccion] = useState<Seccion>('Inicio');
 	/** Lo que se abre a pantalla completa, sin encabezado ni menú. */
 	const [encima, setEncima] = useState<'TIU' | Pagina | { curso: CursoAula } | null>(null);
 	const [cargando, setCargando] = useState(false);
 	const [aviso, setAviso] = useState<{ texto: string; entrar?: boolean } | null>(null);
-	const [versionApp, setVersionApp] = useState(appJson.expo.version);
-	const [nuevaVersion, setNuevaVersion] = useState<Actualizacion | null>(null);
-	const [buscandoAct, setBuscandoAct] = useState(revisionPendiente);
-	const [progresoAct, setProgresoAct] = useState<number | null>(null);
-	const [actOmitida, setActOmitida] = useState(() => Storage.getItemSync(CLAVE_ACT_OMITIDA));
 	const [fuentes, errorFuentes] = useFonts([
 		{
 			fontFamily: F.texto,
@@ -201,8 +201,18 @@ export default function App() {
 	]);
 	const sesion = useRef<Sesion | null>(null);
 	const avisoNavidadMostrado = useRef(false);
-	const novedadesMostradas = useRef(false);
 	const [introActiva, setIntroActiva] = useState(true);
+	const {
+		versionApp,
+		nuevaVersion,
+		buscandoAct,
+		progresoAct,
+		actOmitida,
+		novedadesMostradas,
+		buscarActualizacion,
+		instalarActualizacion,
+		omitirActualizacion,
+	} = useActualizaciones(introActiva, setEncima);
 	const [pruebaFoto, setPruebaFoto] = useState<Sesion | null>(null);
 	const [avisoFoto, setAvisoFoto] = useState<string | null>(null);
 	const [tema, setTema] = useState<Tema>(() => {
@@ -222,7 +232,7 @@ export default function App() {
 	};
 
 	const guardar = (d: Datos) => {
-		Storage.setItemSync(CLAVE, JSON.stringify(d));
+		guardarDatos(d);
 		setDatos(d);
 	};
 
@@ -250,10 +260,11 @@ export default function App() {
 				leerHistorial(s, perfil),
 			]);
 			if (sesion.current !== s) return;
+			const leido = Date.now();
 			guardar({
 				...base,
-				...(h.status === 'fulfilled' && { horario: h.value }),
-				...(n.status === 'fulfilled' && { historial: n.value }),
+				...(h.status === 'fulfilled' && { horario: h.value, horarioLeido: leido }),
+				...(n.status === 'fulfilled' && { historial: n.value, historialLeido: leido }),
 			});
 			const fallas = [
 				h.status === 'rejected' && 'el horario',
@@ -261,13 +272,14 @@ export default function App() {
 			].filter(Boolean);
 			if (fallas.length) setAviso({ texto: `No se pudo actualizar ${fallas.join(' ni ')}.` });
 		} catch (x) {
+			if (sesion.current !== s) return;
 			registrar('MiUPC', `Error al actualizar: ${(x as Error).message}`);
 			if (x instanceof ErrorSesion && !recienAbierta) {
 				sesion.current = null;
 				setAcceso('silencioso');
 			} else setAviso({ texto: (x as Error).message, entrar: x instanceof ErrorSesion });
 		} finally {
-			setCargando(false);
+			if (!sesion.current || sesion.current === s) setCargando(false);
 		}
 	}
 
@@ -292,89 +304,6 @@ export default function App() {
 		);
 		return () => sub.remove();
 	}, []);
-
-	const comprobar = async () => {
-		const actual = await versionActual();
-		return { actual, encontrada: await consultarActualizacion(actual) };
-	};
-
-	const aplicarResultado = (actual: { version: string }, encontrada: Actualizacion | null) => {
-		setVersionApp(actual.version);
-		Storage.setItemSync(CLAVE_ACT_REVISADO, String(Date.now()));
-		setNuevaVersion(encontrada);
-	};
-
-	const buscarActualizacion = async () => {
-		if (buscandoAct || progresoAct !== null) return;
-		setBuscandoAct(true);
-		try {
-			const { actual, encontrada } = await comprobar();
-			aplicarResultado(actual, encontrada);
-			if (encontrada) {
-				Storage.removeItemSync(CLAVE_ACT_OMITIDA);
-				setActOmitida(null);
-			} else {
-				avisar(
-					'Mi UPC está al día',
-					`Ya tienes la versión más reciente (${actual.version}).`,
-					[{ text: 'Aceptar' }]
-				);
-			}
-		} catch (err) {
-			avisar(
-				'No se pudo revisar',
-				(err as Error).message || 'Revisa tu conexión a internet e inténtalo de nuevo.',
-				[{ text: 'Aceptar' }]
-			);
-		} finally {
-			setBuscandoAct(false);
-		}
-	};
-
-	useEffect(() => {
-		if (introActiva) return;
-		let guardadas: { version?: string; notas?: string } = {};
-		try {
-			guardadas = JSON.parse(Storage.getItemSync(CLAVE_NOVEDADES) ?? '{}');
-		} catch {}
-		const vista = Storage.getItemSync(CLAVE_VERSION_VISTA);
-		const marcarVista = () => {
-			Storage.removeItemSync(CLAVE_NOVEDADES);
-			Storage.setItemSync(CLAVE_VERSION_VISTA, versionApp);
-		};
-		const mostrar = (notas: string) => {
-			const { resumen, puntos } = leerNovedades(notas);
-			avisar(
-				`Mi UPC ${versionApp}`,
-				resumen || `Ya tienes la versión ${versionApp}.`,
-				[{ text: 'Aceptar', onPress: marcarVista }],
-				{ fijo: true, puntos }
-			);
-		};
-		// Si la instalación se canceló, la versión no coincide y se espera a la próxima.
-		if (guardadas.version === versionApp) {
-			novedadesMostradas.current = true;
-			mostrar(guardadas.notas ?? '');
-			return;
-		}
-		if (vista === versionApp) return;
-		// Instalación nueva (sin versión anterior ni sesión) o Nightly: sin aviso.
-		if ((!vista && !guardados()) || appJson.expo.name !== 'Mi UPC') {
-			marcarVista();
-			return;
-		}
-		// Actualizada sin notas guardadas: desde una versión que no las guardaba o con el APK a mano.
-		novedadesMostradas.current = true;
-		let cancelado = false;
-		void consultarNotas(versionApp).then((notas) => {
-			if (cancelado || notas === null) return; // Sin internet: se intenta en la próxima apertura.
-			if (notas) mostrar(notas);
-			else marcarVista();
-		});
-		return () => {
-			cancelado = true;
-		};
-	}, [introActiva, versionApp]);
 
 	useEffect(() => {
 		if (!datos || introActiva || acceso === 'visible' || avisoNavidadMostrado.current) return;
@@ -414,77 +343,7 @@ export default function App() {
 		return () => {
 			cancelado = true;
 		};
-	}, [datos, acceso, introActiva]);
-
-	useEffect(() => {
-		void limpiarCacheApk();
-		if (!revisionPendiente()) {
-			void versionActual().then((v) => setVersionApp(v.version));
-			return;
-		}
-		comprobar()
-			.then(({ actual, encontrada }) => aplicarResultado(actual, encontrada))
-			.catch(() => {})
-			.finally(() => setBuscandoAct(false));
-	}, []);
-
-	const instalarActualizacion = async () => {
-		if (!nuevaVersion || progresoAct !== null) return;
-		if (!soportaInstalacionApk()) {
-			avisar(
-				`Versión ${nuevaVersion.version} disponible`,
-				'La instalación directa funciona en el APK propio de Android. Puedes ver el lanzamiento en GitHub.',
-				[
-					{ text: 'Cerrar', style: 'cancel' },
-					{
-						text: 'Ver release',
-						onPress: () =>
-							setEncima({ titulo: 'ACTUALIZACIÓN', url: URL_RELEASES_WEB }),
-					},
-				]
-			);
-			return;
-		}
-		const permitido = await puedeInstalarApk();
-		if (!permitido) {
-			avisar(
-				'Permiso necesario',
-				'Para actualizar Mi UPC, activa "Permitir desde esta fuente" en los ajustes de Android y vuelve aquí.',
-				[
-					{ text: 'Cancelar', style: 'cancel' },
-					{
-						text: 'Abrir ajustes',
-						onPress: () => {
-							void abrirPermisoInstalar();
-						},
-					},
-				]
-			);
-			return;
-		}
-		setProgresoAct(0);
-		Storage.setItemSync(
-			CLAVE_NOVEDADES,
-			JSON.stringify({ version: nuevaVersion.version, notas: nuevaVersion.notas })
-		);
-		try {
-			await descargarEInstalarApk(nuevaVersion.urlApk, nuevaVersion.sha256, setProgresoAct);
-		} catch (err) {
-			avisar(
-				'No se pudo actualizar',
-				(err as Error).message || 'Inténtalo de nuevo más tarde.',
-				[{ text: 'Aceptar' }]
-			);
-		} finally {
-			setProgresoAct(null);
-		}
-	};
-
-	const omitirActualizacion = () => {
-		if (!nuevaVersion) return;
-		Storage.setItemSync(CLAVE_ACT_OMITIDA, nuevaVersion.etiqueta);
-		setActOmitida(nuevaVersion.etiqueta);
-	};
+	}, [datos, acceso, introActiva, novedadesMostradas]);
 
 	const entrar = () => {
 		Storage.setItemSync(CLAVE_ENTRANDO, String(Date.now()));
@@ -502,7 +361,7 @@ export default function App() {
 			return true;
 		});
 		return () => atras.remove();
-	}, [acceso]);
+	}, [acceso, setAcceso]);
 
 	// El botón atrás vuelve primero a Inicio. El TIU y las páginas tienen su propio botón atrás, que va antes que este.
 	useEffect(() => {
@@ -525,9 +384,10 @@ export default function App() {
 					style: 'destructive',
 					onPress: () => {
 						sesion.current = null;
+						setCargando(false);
 						setPruebaFoto(null);
 						setAvisoFoto(null);
-						Storage.removeItemSync(CLAVE);
+						borrarDatos();
 						if (datos) {
 							// La foto del TIU se queda: va con el código del alumno, así que otra cuenta no la ve.
 							borrarCursos(datos.alumno.codUsuario);
@@ -544,13 +404,14 @@ export default function App() {
 
 	// Las cookies de Microsoft se conservan al cerrar sesión (guardan el "no volver a preguntar"); por eso se exige la contraseña.
 	const cuenta = datos ? null : Storage.getItemSync(CLAVE_CUENTA);
-	const panelAcceso = acceso && (
+	const panelAcceso = intentoAcceso && (
 		<Acceso
-			key={acceso}
-			silencioso={acceso === 'silencioso'}
+			key={intentoAcceso.tipo}
+			silencioso={intentoAcceso.tipo === 'silencioso'}
 			pedirClave={!!cuenta}
 			codigo={datos?.alumno.codUsuario ?? cuenta ?? undefined}
 			onListo={(s) => {
+				if (accesoActual.current !== intentoAcceso) return;
 				registrar(
 					'Acceso',
 					acceso === 'silencioso'
@@ -563,12 +424,25 @@ export default function App() {
 				actualizar(s, true);
 			}}
 			onError={(motivo, mensaje) => {
+				if (accesoActual.current !== intentoAcceso) return;
 				registrar('Acceso', `Error (${motivo}): ${mensaje}`);
 				setAcceso(null);
 				setAviso({ texto: mensaje, entrar: motivo === 'sesion' });
 			}}
 		/>
 	);
+	const ultimaLectura =
+		seccion === 'Inicio'
+			? datos?.horarioLeido
+			: seccion === 'Académico'
+				? datos?.historialLeido
+				: datos?.comprobado;
+	const lecturaGuardada = seccion === 'Inicio' ? datos?.horario : datos?.historial;
+	const estadoLectura = ultimaLectura
+		? `Actualizado ${cuando(ultimaLectura)}`
+		: lecturaGuardada
+			? 'Datos guardados'
+			: 'Sin datos guardados';
 
 	const avisoDatos = aviso && (
 		<View style={[e.fila, s.aviso]}>
@@ -628,7 +502,7 @@ export default function App() {
 												? 'Tu aula virtual de Blackboard'
 												: cargando || acceso
 													? 'Actualizando…'
-													: `Actualizado ${cuando(datos.comprobado)}`}
+													: estadoLectura}
 										</Text>
 									</View>
 									{/* Cursos tiene su propia hora y su propio botón: viene de otro servidor. */}
@@ -784,6 +658,7 @@ export default function App() {
 const estilos = enModos((C) =>
 	StyleSheet.create({
 		pantalla: { flex: 1, backgroundColor: C.fondo },
+		arranque: { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
 		todo: { flex: 1 },
 		cancelar: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' },
 		enlace: { fontFamily: F.editorial, color: C.rojo, fontSize: 15, fontWeight: '600' },

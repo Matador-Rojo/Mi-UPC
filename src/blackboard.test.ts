@@ -9,8 +9,30 @@ import {
 	esDelAula,
 	esMiAula,
 	leerCurso,
+	leerMensajeAula,
 	LEER_CURSOS,
 } from './blackboard.ts';
+
+test('Blackboard acepta el formato de sus mensajes y descarta mensajes incompletos', () => {
+	const archivo = {
+		url: 'https://aulavirtual.upc.edu.pe/bbcswebdav/apuntes.pdf',
+		nombre: 'Apuntes.pdf',
+		mime: 'application/pdf',
+	};
+	const mensajes = [
+		{ archivo },
+		{ enlace: 'https://example.org/material' },
+		{ estado: 401 },
+		{ yo: { name: {} }, datos: true },
+		{ yo: { name: {} }, datos: { cursos: [], ciclos: [] } },
+	];
+	for (const mensaje of mensajes) {
+		assert.deepEqual(leerMensajeAula(JSON.stringify(mensaje)), mensaje);
+	}
+	for (const texto of ['{', 'null', '[]', '{"archivo":null}', '{"estado":"401"}', '{"yo":{}}']) {
+		assert.equal(leerMensajeAula(texto), null);
+	}
+});
 
 const AHORA = Date.parse('2026-12-12T12:00:00Z');
 const ciclo = (id: string, name: string, start: string, end: string) => ({

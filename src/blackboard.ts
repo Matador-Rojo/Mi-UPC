@@ -15,7 +15,54 @@ export type CursoAula = {
 	detalle: string;
 	grupo: 'Este ciclo' | 'Anteriores' | 'Otros';
 };
-export type RespuestaAula = { yo: unknown; datos: any } | { estado: number };
+type MensajeAula =
+	| { yo: Record<string, unknown>; datos: unknown }
+	| { estado: number }
+	| { archivo: { url: string; nombre: string; mime: string } }
+	| { enlace: string };
+
+const esObjeto = (x: unknown): x is Record<string, unknown> =>
+	!!x && typeof x === 'object' && !Array.isArray(x);
+
+export function leerMensajeAula(texto: string): MensajeAula | null {
+	let mensaje: unknown;
+	try {
+		mensaje = JSON.parse(texto);
+	} catch {
+		return null;
+	}
+	if (!esObjeto(mensaje)) return null;
+	if ('archivo' in mensaje) {
+		const a = mensaje.archivo;
+		return esObjeto(a) &&
+			typeof a.url === 'string' &&
+			esArchivoDelAula(a.url) &&
+			typeof a.nombre === 'string' &&
+			typeof a.mime === 'string'
+			? { archivo: { url: a.url, nombre: a.nombre, mime: a.mime } }
+			: null;
+	}
+	if ('enlace' in mensaje) {
+		const enlace = mensaje.enlace;
+		if (typeof enlace !== 'string') return null;
+		try {
+			const url = new URL(enlace);
+			return (url.protocol === 'https:' || url.protocol === 'http:') &&
+				!url.username &&
+				!url.password
+				? { enlace: url.href }
+				: null;
+		} catch {
+			return null;
+		}
+	}
+	if ('estado' in mensaje) {
+		const estado = mensaje.estado;
+		return typeof estado === 'number' && Number.isInteger(estado) ? { estado } : null;
+	}
+	const { yo, datos } = mensaje;
+	return esObjeto(yo) && (datos === true || esObjeto(datos)) ? { yo, datos } : null;
+}
 
 /**
  * Arma lo que corre dentro de la página del aula, con su sesión. Responde con `yo` (para confirmar de quién es el aula) y `datos`,
@@ -70,12 +117,15 @@ export const leerCurso = (id: string) =>
 export const esDelAula = (url: string) => url === AULA || url.startsWith(`${AULA}/`);
 
 /** Blackboard recuerda su propia sesión: hay que confirmar que sea del alumno que entró a la app. */
-export function esMiAula(yo: any, alumno: { codUsuario: string; codAlumno: string }) {
+export function esMiAula(yo: unknown, alumno: { codUsuario: string; codAlumno: string }) {
+	if (!esObjeto(yo)) return false;
 	const igual = (a: unknown, b: string) =>
 		typeof a === 'string' && a.toUpperCase() === b.toUpperCase();
+	const contacto = esObjeto(yo.contact) ? yo.contact.email : null;
+	const otro = esObjeto(yo.name) ? yo.name.other : null;
 	return (
-		igual(yo?.contact?.email, `${alumno.codUsuario}@upc.edu.pe`) ||
-		igual(yo?.name?.other?.split?.('_').pop(), alumno.codAlumno)
+		igual(contacto, `${alumno.codUsuario}@upc.edu.pe`) ||
+		(typeof otro === 'string' && igual(otro.split('_').pop(), alumno.codAlumno))
 	);
 }
 

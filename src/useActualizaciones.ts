@@ -1,0 +1,207 @@
+import { useEffect, useRef, useState } from 'react';
+import appJson from '../app.json';
+import {
+	consultarActualizacion,
+	consultarNotas,
+	HORAS_ENTRE_REVISIONES,
+	leerNovedades,
+	URL_RELEASES_WEB,
+	type Actualizacion,
+} from './actualizador';
+import Storage from './almacen';
+import { avisar } from './Avisos';
+import { guardados } from './datosLocales';
+import {
+	abrirPermisoInstalar,
+	descargarEInstalarApk,
+	limpiarCacheApk,
+	puedeInstalarApk,
+	soportaInstalacionApk,
+	versionActual,
+} from './instalador';
+import type { Pagina } from './Perfil';
+
+const CLAVE_ACT_REVISADO = 'actualizacion:revisado';
+const CLAVE_ACT_OMITIDA = 'actualizacion:omitida';
+// Notas de la versión que se está instalando: se muestran una vez al abrirla.
+const CLAVE_NOVEDADES = 'actualizacion:novedades';
+// Última versión que ya mostró sus novedades (o que se instaló de cero).
+const CLAVE_VERSION_VISTA = 'actualizacion:vista';
+
+const revisionPendiente = () =>
+	Date.now() - Number(Storage.getItemSync(CLAVE_ACT_REVISADO) ?? 0) >=
+	HORAS_ENTRE_REVISIONES * 3_600_000;
+
+export function useActualizaciones(introActiva: boolean, abrirPagina: (pagina: Pagina) => void) {
+	const [versionApp, setVersionApp] = useState(appJson.expo.version);
+	const [nuevaVersion, setNuevaVersion] = useState<Actualizacion | null>(null);
+	const [buscandoAct, setBuscandoAct] = useState(revisionPendiente);
+	const [progresoAct, setProgresoAct] = useState<number | null>(null);
+	const [actOmitida, setActOmitida] = useState(() => Storage.getItemSync(CLAVE_ACT_OMITIDA));
+	const novedadesMostradas = useRef(false);
+
+	const comprobar = async () => {
+		const actual = await versionActual();
+		return { actual, encontrada: await consultarActualizacion(actual) };
+	};
+
+	const aplicarResultado = (actual: { version: string }, encontrada: Actualizacion | null) => {
+		setVersionApp(actual.version);
+		Storage.setItemSync(CLAVE_ACT_REVISADO, String(Date.now()));
+		setNuevaVersion(encontrada);
+	};
+
+	const buscarActualizacion = async () => {
+		if (buscandoAct || progresoAct !== null) return;
+		setBuscandoAct(true);
+		try {
+			const { actual, encontrada } = await comprobar();
+			aplicarResultado(actual, encontrada);
+			if (encontrada) {
+				Storage.removeItemSync(CLAVE_ACT_OMITIDA);
+				setActOmitida(null);
+			} else {
+				avisar(
+					'Mi UPC está al día',
+					`Ya tienes la versión más reciente (${actual.version}).`,
+					[{ text: 'Aceptar' }]
+				);
+			}
+		} catch (err) {
+			avisar(
+				'No se pudo revisar',
+				(err as Error).message || 'Revisa tu conexión a internet e inténtalo de nuevo.',
+				[{ text: 'Aceptar' }]
+			);
+		} finally {
+			setBuscandoAct(false);
+		}
+	};
+
+	useEffect(() => {
+		if (introActiva) return;
+		let guardadas: { version?: string; notas?: string } = {};
+		try {
+			guardadas = JSON.parse(Storage.getItemSync(CLAVE_NOVEDADES) ?? '{}');
+		} catch {}
+		const vista = Storage.getItemSync(CLAVE_VERSION_VISTA);
+		const marcarVista = () => {
+			Storage.removeItemSync(CLAVE_NOVEDADES);
+			Storage.setItemSync(CLAVE_VERSION_VISTA, versionApp);
+		};
+		const mostrar = (notas: string) => {
+			const { resumen, puntos } = leerNovedades(notas);
+			avisar(
+				`Mi UPC ${versionApp}`,
+				resumen || `Ya tienes la versión ${versionApp}.`,
+				[{ text: 'Aceptar', onPress: marcarVista }],
+				{ fijo: true, puntos }
+			);
+		};
+		// Si la instalación se canceló, la versión no coincide y se espera a la próxima.
+		if (guardadas.version === versionApp) {
+			novedadesMostradas.current = true;
+			mostrar(guardadas.notas ?? '');
+			return;
+		}
+		if (vista === versionApp) return;
+		// Instalación nueva (sin versión anterior ni sesión) o Nightly: sin aviso.
+		if ((!vista && !guardados()) || appJson.expo.name !== 'Mi UPC') {
+			marcarVista();
+			return;
+		}
+		// Actualizada sin notas guardadas: desde una versión que no las guardaba o con el APK a mano.
+		novedadesMostradas.current = true;
+		let cancelado = false;
+		void consultarNotas(versionApp).then((notas) => {
+			if (cancelado || notas === null) return; // Sin internet: se intenta en la próxima apertura.
+			if (notas) mostrar(notas);
+			else marcarVista();
+		});
+		return () => {
+			cancelado = true;
+		};
+	}, [introActiva, versionApp]);
+
+	useEffect(() => {
+		void limpiarCacheApk();
+		if (!revisionPendiente()) {
+			void versionActual().then((v) => setVersionApp(v.version));
+			return;
+		}
+		comprobar()
+			.then(({ actual, encontrada }) => aplicarResultado(actual, encontrada))
+			.catch(() => {})
+			.finally(() => setBuscandoAct(false));
+	}, []);
+
+	const instalarActualizacion = async () => {
+		if (!nuevaVersion || progresoAct !== null) return;
+		if (!soportaInstalacionApk()) {
+			avisar(
+				`Versión ${nuevaVersion.version} disponible`,
+				'La instalación directa funciona en el APK propio de Android. Puedes ver el lanzamiento en GitHub.',
+				[
+					{ text: 'Cerrar', style: 'cancel' },
+					{
+						text: 'Ver release',
+						onPress: () =>
+							abrirPagina({ titulo: 'ACTUALIZACIÓN', url: URL_RELEASES_WEB }),
+					},
+				]
+			);
+			return;
+		}
+		const permitido = await puedeInstalarApk();
+		if (!permitido) {
+			avisar(
+				'Permiso necesario',
+				'Para actualizar Mi UPC, activa "Permitir desde esta fuente" en los ajustes de Android y vuelve aquí.',
+				[
+					{ text: 'Cancelar', style: 'cancel' },
+					{
+						text: 'Abrir ajustes',
+						onPress: () => {
+							void abrirPermisoInstalar();
+						},
+					},
+				]
+			);
+			return;
+		}
+		setProgresoAct(0);
+		Storage.setItemSync(
+			CLAVE_NOVEDADES,
+			JSON.stringify({ version: nuevaVersion.version, notas: nuevaVersion.notas })
+		);
+		try {
+			await descargarEInstalarApk(nuevaVersion.urlApk, nuevaVersion.sha256, setProgresoAct);
+		} catch (err) {
+			avisar(
+				'No se pudo actualizar',
+				(err as Error).message || 'Inténtalo de nuevo más tarde.',
+				[{ text: 'Aceptar' }]
+			);
+		} finally {
+			setProgresoAct(null);
+		}
+	};
+
+	const omitirActualizacion = () => {
+		if (!nuevaVersion) return;
+		Storage.setItemSync(CLAVE_ACT_OMITIDA, nuevaVersion.etiqueta);
+		setActOmitida(nuevaVersion.etiqueta);
+	};
+
+	return {
+		versionApp,
+		nuevaVersion,
+		buscandoAct,
+		progresoAct,
+		actOmitida,
+		novedadesMostradas,
+		buscarActualizacion,
+		instalarActualizacion,
+		omitirActualizacion,
+	};
+}

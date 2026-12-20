@@ -1,4 +1,4 @@
-import Storage from 'expo-sqlite/kv-store';
+import Storage from './almacen';
 import { NativeModules, Platform } from 'react-native';
 import { CLAVE_ICONO, ICONO_DEFECTO, normalizarIcono, type IdIcono } from './iconos';
 

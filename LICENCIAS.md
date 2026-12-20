@@ -1,4 +1,8 @@
-# Licencias de terceros
+# Licencias y créditos
+
+Este documento actualiza los créditos y licencias de los recursos utilizados en Mi UPC, desde la primera versión hasta la v1.0.9. El autor confirmó las licencias y los permisos de uso de los recursos indicados para este proyecto. Cada recurso conserva su titularidad y se rige por sus propios términos.
+
+## Código adaptado
 
 `src/miupc.ts` y `src/blackboard.ts` adaptan código de [campus-cli](https://github.com/alejooroncoy/campus-cli).
 
@@ -18,12 +22,32 @@ LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
 OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
-Public Sans, Plus Jakarta Sans, Outfit, Figtree e IBM Plex Mono se usan con la licencia SIL Open Font License 1.1.
+## Tipografías
 
-`assets/fonts/Solano-Bold.otf` (Solano Gothic MVB Std Bold Caps) se usa en el encabezado y el nombre del TIU, y en los títulos de la bienvenida y de activar cuenta. El autor del prototipo confirmó que su licencia permite usar esta tipografía en el prototipo privado. `assets/fonts/Solano-Pro-Bold.otf` (Solano Gothic MVB Pro Bold), del título del TIU, viene de la app Mi UPC por medio de TIU Offline; su licencia está por confirmar.
+Public Sans, Plus Jakarta Sans, Outfit, Figtree e IBM Plex Mono se usan bajo la [SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/).
 
-`assets/fondo-tiu-claro.json` (fondo animado del TIU) es el paisaje de la app Mi UPC redibujado en vector, y `assets/sin-foto.jpg` (silueta sin foto) viene de esa app. `assets/sin-foto-oscuro.jpg` es la misma silueta con otros colores. `assets/logo-upc.png` es el logo oficial de la UPC, tomado del archivo en vector de su Portal del Estudiante (estudiante.upc.edu.pe); `assets/intro/cuna.png` y `assets/intro/llama.png` son ese mismo logo separado en dos piezas, y los íconos de `assets/iconos/` usan su silueta. Todo esto pertenece a UPC: hay que quitarlo o pedir permiso antes de compartir la app.
+Las variantes comerciales de Solano Gothic MVB se usan con la licencia confirmada para Mi UPC.
 
-El revisor de la foto descarga MediaPipe Tasks Vision y sus modelos, de Google, con licencia Apache 2.0.
+- `assets/fonts/Solano-Bold.otf` (Solano Gothic MVB Std Bold Caps) se usa en el nombre del TIU y en la variante de bienvenida y activación que emplea esta fuente.
+- `assets/fonts/Solano-Pro-Bold.otf` (Solano Gothic MVB Pro Bold) se usa en el título del TIU.
 
-El visor de PDF de los cursos descarga PDF.js (`pdfjs-dist`), de Mozilla, con licencia Apache 2.0.
+## Recursos de la UPC
+
+La Universidad Peruana de Ciencias Aplicadas (UPC) conserva la titularidad del logotipo, del paisaje original del TIU y de la imagen de perfil sin foto. Los permisos de uso para Mi UPC abarcan los siguientes recursos, según lo confirmado por el autor.
+
+- `assets/logo-upc.png` se basa en el vector del Portal del Estudiante. Las piezas `assets/intro/cuna.png` y `assets/intro/llama.png`, así como las variantes de `assets/iconos/`, usan ese logotipo.
+- `assets/fondo-tiu-claro.json` es la versión redibujada en vector del paisaje animado del TIU.
+- `assets/sin-foto.jpg` y `assets/sin-foto-oscuro.jpg` son la silueta de perfil y su variante oscura.
+
+## Revisor de fotos y visor de PDF
+
+- El APK incluye MediaPipe Tasks Vision 1.4.0 y los modelos Face Landmarker e Image Segmenter publicados por Google. Se usa [Apache 2.0](assets/revisor/LICENSE) y se conservan los [avisos de terceros](assets/revisor/NOTICE) del paquete. El análisis de la foto se realiza en el teléfono. [Modelo Face Landmarker](https://huggingface.co/litert-community/MediaPipe-FaceLandmarker) · [Ficha del modelo de segmentación](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Multiclass%20Segmentation.pdf)
+- El APK incluye PDF.js 6.5.438 de Mozilla bajo [Apache 2.0](assets/pdfjs/LICENSE). Los avisos de los componentes WASM usados por el lector se conservan en [la carpeta `wasm`](assets/pdfjs/wasm).
+
+## Tema del sistema
+
+La configuración de apariencia en Android usa `expo-system-ui`, de Expo, bajo licencia MIT.
+
+## Almacenamiento local
+
+`expo-sqlite`, `expo-file-system` y `expo-secure-store` son módulos de Expo con licencia MIT. El cifrado de SQLite usa [SQLCipher Community Edition](https://github.com/sqlcipher/sqlcipher/blob/master/LICENSE), de Zetetic, bajo BSD de tres cláusulas.

@@ -35,6 +35,44 @@ export type Medidas = {
 	tinte: number; // color del fondo, que debería ser blanco puro
 };
 
+const MEDIDAS_INICIALES: Medidas = {
+	ancho: 0,
+	alto: 0,
+	caras: 0,
+	giro: 0,
+	cabeceo: 0,
+	inclinacion: 0,
+	desnivel: 0,
+	ojos: 0,
+	boca: 0,
+	mirada: 0,
+	sonrisa: 0,
+	dientes: 0,
+	mueca: 0,
+	brillo: 0,
+	sombra: 0,
+	recorte: 0,
+	cortado: 0,
+	cabeza: 0,
+	fondo: 0,
+	blanco: 0,
+	hombros: 0,
+	lentes: 0,
+	accesorios: 0,
+	manos: 0,
+	color: 0,
+	nitidez: 0,
+	textura: 1,
+	tinta: 0,
+	tinte: 0,
+};
+
+export function sonMedidas(valor: unknown): valor is Medidas {
+	if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return false;
+	const m = valor as Record<string, unknown>;
+	return Object.keys(MEDIDAS_INICIALES).every((clave) => Number.isFinite(m[clave]));
+}
+
 /** Devuelve qué hay que corregir; vacío si cumple. Límites medidos con retratos de dominio público que cumplen y que no. */
 export function revisar(m: Medidas): string[] {
 	if (m.caras === 0) return ['No se ve una cara de frente.'];
@@ -95,12 +133,11 @@ export const firmaDeEdicion = (exif?: Record<string, unknown> | null) =>
 		.map((x) => String(exif?.[x] ?? '').match(APPS)?.[0])
 		.find(Boolean);
 
-const MEDIAPIPE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0';
-const MODELOS = 'https://storage.googleapis.com/mediapipe-models';
+export const URL_REVISOR = 'https://appassets.androidplatform.net/miupc-revisor/';
 
-// shortcut: los modelos (unos 30 MB) se bajan al abrir esta pantalla; incluirlos en el APK cuando deje de usarse Expo Go.
+// El cliente Android sirve estos archivos del APK bajo el mismo origen local de la página.
 export const PAGINA_REVISOR = `<!DOCTYPE html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://storage.googleapis.com; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
 </head><body><script type="module">
 const decir = (x) => window.ReactNativeWebView.postMessage(JSON.stringify(x));
 // El navegador guarda el JPG en color de 24 bits pero sin resolución: se anota 300 dpi en su cabecera (bytes 13 a 17).
@@ -110,12 +147,11 @@ const a300dpi = (url) => {
 };
 const W = 480, H = 576; // Doble de los 240 x 288 que pide UPC, para que se vea nítida en el teléfono.
 try {
-  const { FilesetResolver, FaceLandmarker, ImageSegmenter } = await import('${MEDIAPIPE}/vision_bundle.mjs');
-  const base = await FilesetResolver.forVisionTasks('${MEDIAPIPE}/wasm');
-  const [rostro, partes] = await Promise.all([
-    FaceLandmarker.createFromOptions(base, { baseOptions: { modelAssetPath: '${MODELOS}/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: 'CPU' }, runningMode: 'IMAGE', numFaces: 3, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true }),
-    ImageSegmenter.createFromOptions(base, { baseOptions: { modelAssetPath: '${MODELOS}/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite', delegate: 'CPU' }, runningMode: 'IMAGE', outputCategoryMask: true, outputConfidenceMasks: true }),
-  ]);
+  const { FaceLandmarker, ImageSegmenter } = await import('./vision_bundle.mjs');
+  const local = (nombre) => new URL(nombre, document.baseURI).href;
+  const base = { wasmLoaderPath: local('vision_wasm_internal.js'), wasmBinaryPath: local('vision_wasm_internal.wasm') };
+  const rostro = await FaceLandmarker.createFromOptions(base, { baseOptions: { modelAssetPath: local('face_landmarker.task'), delegate: 'CPU' }, runningMode: 'IMAGE', numFaces: 3, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true });
+  const partes = await ImageSegmenter.createFromOptions(base, { baseOptions: { modelAssetPath: local('selfie_multiclass_256x256.tflite'), delegate: 'CPU' }, runningMode: 'IMAGE', outputCategoryMask: true, outputConfidenceMasks: true });
   window.revisar = async (src) => {
     try {
       const img = new Image(); // Sin decode(): se queda esperando si la vista está oculta.
@@ -163,7 +199,7 @@ try {
       }
       const px = g.getImageData(0, 0, W, H).data;
       const r = rostro.detect(lienzo), p = r.faceLandmarks[0];
-      const m = { ancho: IW, alto: IH, caras: p ? caras : 0, recorte: 0, cortado, giro: 0, cabeceo: 0, inclinacion: 0, desnivel: 0, ojos: 0, boca: 0, mirada: 0, sonrisa: 0, dientes: 0, mueca: 0, brillo: 0, sombra: 0, cabeza: 0, fondo: 0, blanco: 0, hombros: 0, lentes: 0, accesorios: 0, manos: 0, color: 0, nitidez: 0, textura: 1, tinta: 0, tinte: 0 };
+      const m = { ...${JSON.stringify(MEDIDAS_INICIALES)}, ancho: IW, alto: IH, caras: p ? caras : 0, cortado };
       if (p) {
         const t = r.facialTransformationMatrixes[0].data, grados = 180 / Math.PI; // matriz 4x4 por columnas
         m.giro = Math.atan2(-t[2], Math.hypot(t[0], t[1])) * grados;
@@ -189,7 +225,7 @@ try {
         }
         brillos.sort((a, b) => a - b);
         m.brillo = brillos[Math.floor(brillos.length * .9)];
-        const izquierda = lados[0] / cuenta[0], derecha = lados[1] / cuenta[1]; m.sombra = Math.abs(izquierda - derecha) / Math.max(izquierda, derecha);
+        const izquierda = lados[0] / (cuenta[0] || 1), derecha = lados[1] / (cuenta[1] || 1); m.sombra = Math.abs(izquierda - derecha) / (Math.max(izquierda, derecha) || 1);
         m.color = sColor / n; m.nitidez = s2 / n - (s1 / n) ** 2;
         const seg = partes.segment(lienzo), mascara = seg.categoryMask.getAsUint8Array(), M = seg.categoryMask.width, N = seg.categoryMask.height;
         const parte = (x, y) => mascara[Math.min(N - 1, Math.max(0, Math.round(y * N / H))) * M + Math.min(M - 1, Math.max(0, Math.round(x * M / W)))];
@@ -216,7 +252,8 @@ try {
           (c === 1 ? pelos : finos).push(Math.abs(4 * gris(x, y) - gris(x - 1, y) - gris(x + 1, y) - gris(x, y - 1) - gris(x, y + 1)));
         }
         m.tinte = percentil(tintes, .5); m.tinta = pieles ? sello / pieles : 0;
-        if (pelos.length > finos.length * .15) m.textura = percentil(finos, .5) / percentil(pelos, .75);
+        const detallePelo = percentil(pelos, .75);
+        if (detallePelo > 0 && pelos.length > finos.length * .15) m.textura = percentil(finos, .5) / detallePelo;
         const contorno = []; // borde de la cabeza y el cabello, en píxeles de la foto original
         const D = 10; // Deja fuera el borde entre persona y fondo, que siempre sale mezclado.
         for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
