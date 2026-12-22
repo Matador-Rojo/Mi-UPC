@@ -2,7 +2,7 @@
 	"expo": {
 		"name": "Mi UPC",
 		"slug": "tu-upc",
-		"version": "1.1.0",
+		"version": "1.2.0",
 		"orientation": "portrait",
 		"icon": "./assets/iconos/claro.png",
 		"userInterfaceStyle": "automatic",
@@ -12,7 +12,7 @@
 		},
 		"android": {
 			"adaptiveIcon": {
-				"backgroundColor": "#F9FAFF",
+				"backgroundColor": "#FFFFFF",
 				"foregroundImage": "./assets/iconos/claro-fg.png",
 				"backgroundImage": "./assets/iconos/claro-bg.png",
 				"monochromeImage": "./assets/iconos/monocromo.png"
@@ -45,7 +45,7 @@
 				"me.everything.badger.permission.BADGE_COUNT_READ",
 				"me.everything.badger.permission.BADGE_COUNT_WRITE"
 			],
-			"versionCode": 11
+			"versionCode": 12
 		},
 		"plugins": [
 			["expo-sqlite", { "useSQLCipher": true }],

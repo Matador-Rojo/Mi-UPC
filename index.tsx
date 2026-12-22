@@ -1,6 +1,6 @@
 import { registerRootComponent } from 'expo';
 import { StrictMode } from 'react';
-import App from './App';
+import App from './src/app/App';
 
 function Root() {
 	return (
