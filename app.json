@@ -2,7 +2,7 @@
 	"expo": {
 		"name": "Mi UPC",
 		"slug": "tu-upc",
-		"version": "1.2.0",
+		"version": "1.2.1",
 		"orientation": "portrait",
 		"icon": "./assets/iconos/claro.png",
 		"userInterfaceStyle": "automatic",
@@ -45,10 +45,15 @@
 				"me.everything.badger.permission.BADGE_COUNT_READ",
 				"me.everything.badger.permission.BADGE_COUNT_WRITE"
 			],
-			"versionCode": 12
+			"versionCode": 13
 		},
 		"plugins": [
-			["expo-sqlite", { "useSQLCipher": true }],
+			[
+				"expo-sqlite",
+				{
+					"useSQLCipher": true
+				}
+			],
 			"expo-secure-store",
 			"expo-font",
 			[
@@ -75,7 +80,9 @@
 			"./plugins/iconos.js",
 			"./plugins/splash.js",
 			"./plugins/revisor.js",
-			"./plugins/seguridad.js"
+			"./plugins/seguridad.js",
+			"./plugins/segundo-plano.js",
+			"expo-background-task"
 		],
 		"experiments": {
 			"reactCompiler": true

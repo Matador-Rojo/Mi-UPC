@@ -8,13 +8,13 @@ import { useColores } from './tema';
 const LOGO = 52;
 /** Alto del espacio escondido sobre el contenido, donde vive el logo. */
 const HUECO = 136;
-/** Lo que queda abierto mientras se actualiza. */
+/** Lo que queda abierto mientras late. */
 const ABIERTO = 88;
 /** Desde aquí el logo se ve entero y empieza a llenarse. */
 const ENTERO = 48;
 /** Cuánto hay que bajar para que el logo quede lleno y recargue al soltar. */
 const PIDE = 116;
-const LATIDO = 760;
+const LATIDO = 480;
 
 /**
  * Al deslizar hacia abajo, arriba aparece el logo y se llena con el dedo. Lleno, al soltar se actualiza.
@@ -44,15 +44,20 @@ export function ConRecarga({
 	const anima = useContext(ConAnimaciones);
 	/** Dónde quedó la última vez que se detuvo. */
 	const donde = useRef(HUECO);
+	/** A dónde va por orden de la app. Al cambiarle el rumbo, Android avisa que se detuvo aunque siga en camino. */
+	const rumbo = useRef<number | null>(null);
+	/** Va en un ref: el final de un movimiento puede llegar antes de que se redibuje y volvería a abrirlo. */
+	const abierto = useRef(false);
 	const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
 	useEffect(() => () => clearTimeout(espera.current), []);
 
 	const ir = (a: number) => {
 		donde.current = a;
+		rumbo.current = a;
 		lista.current?.scrollTo({ y: a, animated: true });
 	};
-	const acomodar = (abierto: boolean) => {
-		const a = abierto ? HUECO - ABIERTO : HUECO;
+	const acomodar = () => {
+		const a = abierto.current ? HUECO - ABIERTO : HUECO;
 		if (donde.current < HUECO - 1 && Math.abs(donde.current - a) > 1) ir(a);
 	};
 	return (
@@ -71,24 +76,29 @@ export function ConRecarga({
 				useNativeDriver: true,
 			})}
 			onScrollBeginDrag={() => {
+				rumbo.current = null;
 				if (!recargando) fijo.setValue(0);
 			}}
 			onScrollEndDrag={(e) => {
 				donde.current = e.nativeEvent.contentOffset.y;
 				const pide = !recargando && donde.current <= HUECO - PIDE;
 				if (pide) {
+					abierto.current = true;
 					fijo.setValue(1);
 					setRecargando(true);
 					if (!cargando) onRecargar();
 				}
 				// Si soltó con impulso, se acomoda cuando se detenga.
 				clearTimeout(espera.current);
-				espera.current = setTimeout(() => acomodar(pide || recargando), 60);
+				espera.current = setTimeout(acomodar, 60);
 			}}
 			onMomentumScrollBegin={() => clearTimeout(espera.current)}
 			onMomentumScrollEnd={(e) => {
-				donde.current = e.nativeEvent.contentOffset.y;
-				acomodar(recargando);
+				const para = e.nativeEvent.contentOffset.y;
+				if (rumbo.current !== null && Math.abs(para - rumbo.current) > 1) return;
+				rumbo.current = null;
+				donde.current = para;
+				acomodar();
 			}}
 			keyboardShouldPersistTaps="handled"
 		>
@@ -97,15 +107,15 @@ export function ConRecarga({
 					y={y}
 					fijo={fijo}
 					activo={recargando}
-					cargando={cargando}
 					onFin={() => {
 						setRecargando(false);
-						acomodar(false);
+						abierto.current = false;
+						acomodar();
 						if (!anima) return;
 						vuelta.setValue(0);
 						Animated.timing(vuelta, {
 							toValue: 1,
-							delay: 220,
+							delay: 160,
 							duration: 460,
 							useNativeDriver: true,
 						}).start();
@@ -130,45 +140,37 @@ export function ConRecarga({
 	);
 }
 
-/** El logo pálido y, encima, el mismo logo lleno hasta donde llegó el dedo. Mientras se actualiza, late. */
+/** El logo pálido y, encima, el mismo logo lleno hasta donde llegó el dedo. Al soltar, late una vez. */
 function LogoQueSeLlena({
 	y,
 	fijo,
 	activo,
-	cargando,
 	onFin,
 }: {
 	y: Animated.Value;
 	fijo: Animated.Value;
 	activo: boolean;
-	cargando: boolean;
 	onFin: () => void;
 }) {
 	const { modo, C } = useColores();
 	const anima = useContext(ConAnimaciones);
 	const [late] = useState(() => new Animated.Value(0));
-	const ahora = useRef({ cargando, onFin });
+	const alFinal = useRef(onFin);
 	useEffect(() => {
-		ahora.current = { cargando, onFin };
+		alFinal.current = onFin;
 	});
+	// Un latido y se esconde: leer todo Mi UPC toma varios segundos y sigue por detrás.
 	useEffect(() => {
 		if (!activo) return;
-		const latir = () => {
-			late.setValue(0);
-			Animated.timing(late, {
-				toValue: 1,
-				duration: LATIDO,
-				easing: Easing.linear,
-				useNativeDriver: true,
-			}).start(({ finished }) => {
-				if (!finished) return;
-				if (ahora.current.cargando) latir();
-				else ahora.current.onFin();
-			});
-		};
-		latir();
+		const latido = Animated.timing(late, {
+			toValue: 1,
+			duration: LATIDO,
+			easing: Easing.linear,
+			useNativeDriver: true,
+		});
+		latido.start(({ finished }) => finished && alFinal.current());
 		return () => {
-			late.stopAnimation();
+			latido.stop();
 			late.setValue(0);
 		};
 	}, [activo, late]);

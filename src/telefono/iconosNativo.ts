@@ -4,7 +4,7 @@ import { CLAVE_ICONO, ICONO_DEFECTO, normalizarIcono, type IdIcono } from './ico
 
 type ModuloIconos = {
 	obtenerIcono(): Promise<string>;
-	cambiarIcono(id: IdIcono): Promise<string>;
+	programarIcono(id: IdIcono | null): Promise<void>;
 };
 
 const nativo: ModuloIconos | undefined =
@@ -13,33 +13,44 @@ const nativo: ModuloIconos | undefined =
 /** True cuando la app corre en su propio APK de Android con los alias nativos compilados. */
 export const soportaCambioIcono = (): boolean => !!nativo;
 
-/** Lee el ícono guardado localmente (o el predeterminado). */
+/** El que se eligió y se pondrá al salir de la app. */
+const CLAVE_PENDIENTE = 'icono_pendiente';
+
+/** El último que se eligió, aunque el teléfono todavía muestre el anterior. */
 export const leerIconoGuardado = (): IdIcono => {
 	try {
-		return normalizarIcono(Storage.getItemSync(CLAVE_ICONO));
+		return normalizarIcono(
+			Storage.getItemSync(CLAVE_PENDIENTE) ?? Storage.getItemSync(CLAVE_ICONO)
+		);
 	} catch {
 		return ICONO_DEFECTO;
 	}
 };
 
-/** Consulta al sistema operativo qué alias está activo y lo sincroniza en almacenamiento local. */
+/** Compara lo elegido con el ícono que muestra el teléfono. Si faltó cambiarlo, lo deja listo otra vez. */
 export async function sincronizarIconoActual(): Promise<IdIcono> {
 	if (!nativo) return leerIconoGuardado();
 	try {
 		const activo = normalizarIcono(await nativo.obtenerIcono());
 		Storage.setItemSync(CLAVE_ICONO, activo);
-		return activo;
+		const elegido = leerIconoGuardado();
+		if (elegido === activo) Storage.removeItemSync(CLAVE_PENDIENTE);
+		else await nativo.programarIcono(elegido);
+		return elegido;
 	} catch {
 		return leerIconoGuardado();
 	}
 }
 
-/** Cambia el ícono del aplicativo en Android y guarda la preferencia localmente. */
-export async function aplicarIconoApp(id: IdIcono): Promise<IdIcono> {
-	if (!nativo) {
-		throw new Error('El cambio de ícono solo está disponible en el APK instalado de Android.');
-	}
-	const aplicado = normalizarIcono(await nativo.cambiarIcono(id));
-	Storage.setItemSync(CLAVE_ICONO, aplicado);
-	return aplicado;
+/** Deja elegido el ícono: Android lo cambia cuando el alumno sale de la app, porque al hacerlo la cierra. */
+export async function elegirIcono(id: IdIcono) {
+	await nativo?.programarIcono(id);
+	guardarIconoElegido(id);
+}
+export const guardarIconoElegido = (id: IdIcono) => Storage.setItemSync(CLAVE_PENDIENTE, id);
+
+/** Sin sesión el ícono espera: al salir a buscar el código de Microsoft, el cambio cerraría la app a medio entrar. */
+export async function prepararIcono(conSesion: boolean) {
+	if (conSesion) await sincronizarIconoActual();
+	else await nativo?.programarIcono(null).catch(() => {});
 }

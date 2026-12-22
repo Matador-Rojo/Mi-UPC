@@ -18,6 +18,11 @@ import {
 	aReservas,
 	aServicios,
 	aSituacion,
+	aVez,
+	enDpi,
+	enOrden,
+	esDpi,
+	maximoFaltas,
 	aTramites,
 	enFrase,
 	leerCiclo,
@@ -55,6 +60,18 @@ test('cursos: elige al docente principal y tolera que no haya', () => {
 	assert.equal(a.profesor, 'Luis Soto');
 	assert.equal(a.creditos, 4);
 	assert.equal(b.profesor, null);
+	assert.deepEqual(
+		a.profesores?.map((p) => p.nombre),
+		['Luis Soto', 'Ana Rojas']
+	);
+	assert.deepEqual(['1', 2, 'PRIMERA VEZ', 'Tercera matrícula', '', undefined].map(aVez), [
+		'Primera vez',
+		'Segunda vez',
+		'Primera vez',
+		'Tercera vez',
+		null,
+		null,
+	]);
 });
 
 test('notas: sin nota no es cero y las filas de resumen no cuentan', () => {
@@ -81,8 +98,56 @@ test('faltas: sin registro es null, nunca cero', () => {
 	assert.equal(aFaltas({}), null);
 	assert.deepEqual(
 		aFaltas({ clasesInasistidas: '1', clasesDictadas: '8', porcentajeInasistidas: '12.5%' }),
-		{ faltas: 1, dictadas: 8, porcentaje: 12.5 }
+		{ faltas: 1, dictadas: 8, porcentaje: 12.5, programadas: null, registros: [] }
 	);
+	const f = aFaltas({
+		clasesInasistidas: '7',
+		clasesProgramadas: '28',
+		registrosInasistidas: [
+			{ fecha: '01/10/2026', hora: '10:00', estado: 'INASISTIDA' },
+			{ fecha: '08/10/2026', hora: '7:00 PM', estado: 'INASISTIDA' },
+		],
+	})!;
+	assert.deepEqual(f.registros, [
+		{ fecha: '2026-10-08', hora: '19:00' },
+		{ fecha: '2026-10-01', hora: '10:00' },
+	]);
+	assert.equal(maximoFaltas(f), 7);
+	const [curso] = aCursos([{ curso: { codCurso: 'X' } }]);
+	assert.equal(enDpi({ ...curso, faltas: f }), false);
+	assert.equal(enDpi({ ...curso, faltas: { ...f, faltas: 8 } }), true);
+	assert.equal(enDpi({ ...curso, dpi: esDpi({ notas: [{ nota: 'DPI' }] }) }), true);
+	assert.equal(esDpi({ notas: [{ nota: '12', es_dpi: false }] }), false);
+	// El DPI solo pone en 0 esa evaluación: con buenas notas igual se aprueba.
+	const notas = aEvaluaciones({
+		notas: [
+			{ desTipoPrueba: 'Parcial', pesoPonderado: '80', nota: '18' },
+			{ desTipoPrueba: 'Final', pesoPonderado: '20', nota: null, es_dpi: true },
+		],
+	});
+	assert.equal(notas[1].nota, 'DPI');
+	assert.equal(promedio(notas, 13).va, 14.4);
+});
+
+test('cursos: primero la carrera, después los electivos y al final inglés', () => {
+	const cursos = ['INGLÉS II', 'Fotografía', 'Física I', 'Cálculo II'].map((nombre) => ({
+		nombre,
+	}));
+	const malla = ['CÁLCULO II', 'FISICA I', 'Inglés II'].map((nombre) => ({
+		nombre,
+		nivel: '1',
+		creditos: 4,
+		nota: null,
+		estado: null,
+	}));
+	const nombres = (x: { nombre: string }[]) => x.map((c) => c.nombre);
+	assert.deepEqual(nombres(enOrden(cursos, malla)), [
+		'Física I',
+		'Cálculo II',
+		'Fotografía',
+		'INGLÉS II',
+	]);
+	assert.equal(nombres(enOrden(cursos)).at(-1), 'INGLÉS II');
 });
 
 test('situación: avance acotado y estado de cada nivel', () => {
@@ -106,6 +171,7 @@ test('situación: avance acotado y estado de cada nivel', () => {
 	});
 	assert.equal(s.creditos.porcentaje, 48);
 	assert.equal(s.electivos.porcentaje, 100);
+	assert.deepEqual([s.asignaturas?.cumplido, s.asignaturas?.total], [1, 4]);
 	assert.equal(s.egreso.length, 3);
 	assert.deepEqual(s.niveles, [
 		{ nivel: '1', estado: 'aprobado' },
@@ -145,6 +211,27 @@ test('calendario, pagos, trámites, reservas y avisos', () => {
 			],
 		},
 	]);
+	const [suelto] = aPagos(
+		[
+			{
+				clientes: [
+					{
+						documentos: [
+							{
+								totalFacturado: '900',
+								descripcion: [
+									{ texto: 'INGENIERÍA INDUSTRIAL' },
+									{ texto: 'CURSO DE VERANO' },
+								],
+							},
+						],
+					},
+				],
+			},
+		],
+		'Ingeniería Industrial'
+	);
+	assert.equal(suelto.nombre, 'Curso de verano');
 	assert.deepEqual(pago, {
 		nombre: 'Cuota 3',
 		vence: '2026-10-23',

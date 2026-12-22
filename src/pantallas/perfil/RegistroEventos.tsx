@@ -1,15 +1,15 @@
-import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Subpantalla } from '../../diseno/Pantalla';
 import { Boton, Lista, Vacio } from '../../diseno/piezas';
 import { T } from '../../diseno/Texto';
 import { leerRegistro, limpiarRegistro, textoRegistro } from '../../telefono/registro';
+import { useCopiar } from '../../telefono/useCopiar';
 
 /** Lo que hizo la app por dentro, para enviarlo con un reporte. No guarda datos personales. */
 export function RegistroEventos({ onVolver }: { onVolver: () => void }) {
 	const [eventos, setEventos] = useState(leerRegistro);
-	const [copiado, setCopiado] = useState(false);
+	const { copiado, copiar } = useCopiar();
 	return (
 		<Subpantalla titulo="Registro de eventos" onVolver={onVolver}>
 			{eventos.length ? (
@@ -21,11 +21,7 @@ export function RegistroEventos({ onVolver }: { onVolver: () => void }) {
 								tipo="fuerte"
 								icono={copiado ? 'check-circle' : 'copy'}
 								texto={copiado ? 'Copiado' : 'Copiar'}
-								onPress={() =>
-									void Clipboard.setStringAsync(textoRegistro()).then(() =>
-										setCopiado(true)
-									)
-								}
+								onPress={() => void copiar(textoRegistro())}
 							/>
 						</View>
 						<View style={s.todo}>

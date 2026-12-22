@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState, Linking } from 'react-native';
+import { decir } from '../../diseno/AvisoBreve';
 import { avisar } from '../../diseno/Dialogos';
 import { type NombreIcono } from '../../diseno/Icono';
 import { Fila, Grupo, Lista } from '../../diseno/piezas';
@@ -12,6 +13,7 @@ import {
 	programarAvisos,
 	tienePermiso,
 } from '../../telefono/avisosTelefono';
+import { avisaVersion, guardarAvisaVersion } from '../../telefono/versionEnFondo';
 import { type Datos } from '../../upc/datosLocales';
 import { MINUTOS_ANTES, type TipoAviso } from '../../upc/planAvisos';
 
@@ -60,11 +62,12 @@ export function AjustesAvisos({ datos }: { datos: Datos }) {
 		});
 		return () => sub.remove();
 	}, []);
+	const [version, setVersion] = useState(avisaVersion);
 	useEffect(() => {
 		if (permiso) void programarAvisos(datos);
 	}, [permiso, quiere, datos]);
 
-	const cambiar = async (tipo: TipoAviso, valor: boolean) => {
+	const cambiar = async (valor: boolean, guardar: () => void) => {
 		if (valor && !(await pedirPermiso())) {
 			setPermiso(false);
 			avisar(
@@ -78,15 +81,27 @@ export function AjustesAvisos({ datos }: { datos: Datos }) {
 			return;
 		}
 		if (valor) setPermiso(true);
-		const nuevas = { ...quiere, [tipo]: valor };
-		guardarPreferencias(nuevas);
-		setQuiere(nuevas);
+		guardar();
 	};
+	const cambiarTipo = (tipo: TipoAviso) => {
+		const nuevas = { ...quiere, [tipo]: !quiere[tipo] };
+		void cambiar(nuevas[tipo], () => {
+			guardarPreferencias(nuevas);
+			setQuiere(nuevas);
+		});
+	};
+	const cambiarVersion = () =>
+		void cambiar(!version, () => {
+			setVersion(!version);
+			guardarAvisaVersion(!version).catch(() =>
+				decir('Tu teléfono no deja revisar versiones con la app cerrada.')
+			);
+		});
 
 	return (
 		<Grupo titulo="Avisos del teléfono">
 			<Lista>
-				{!permiso && Object.values(quiere).some(Boolean) && (
+				{!permiso && (version || Object.values(quiere).some(Boolean)) && (
 					<Fila
 						icono="warning-circle"
 						tono="rojo"
@@ -96,17 +111,21 @@ export function AjustesAvisos({ datos }: { datos: Datos }) {
 					/>
 				)}
 				{TIPOS.map(({ id, ...fila }) => (
-					<Fila
-						key={id}
-						{...fila}
-						activo={quiere[id]}
-						onPress={() => void cambiar(id, !quiere[id])}
-					/>
+					<Fila key={id} {...fila} activo={quiere[id]} onPress={() => cambiarTipo(id)} />
 				))}
+				<Fila
+					icono="arrows-clockwise"
+					tono="verde"
+					titulo="Versiones nuevas"
+					sub="Cuando salga una actualización de Mi UPC"
+					activo={version}
+					onPress={cambiarVersion}
+				/>
 			</Lista>
 			<T l="detalle" c="suave">
-				Salen con los últimos datos guardados: abre la app cada pocos días. El aula virtual
-				no dice si ya entregaste, así que ese aviso puede salir igual.
+				Los de clases, entregas y pagos salen con los últimos datos guardados: abre la app
+				cada pocos días. El aula virtual no dice si ya entregaste, así que ese aviso puede
+				salir igual.
 			</T>
 		</Grupo>
 	);

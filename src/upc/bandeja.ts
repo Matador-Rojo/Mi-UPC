@@ -1,5 +1,12 @@
 // Lo que se acumula en la campana de Inicio. Solo cálculo: sale de los datos guardados, así que funciona sin internet.
-import { fechaCuota, montoCorto, tituloDe, type Aviso, type Pago } from './ciclo.ts';
+import {
+	fechaCuota,
+	montoCorto,
+	PAGO_SIN_NOMBRE,
+	tituloDe,
+	type Aviso,
+	type Pago,
+} from './ciclo.ts';
 import { plazo, type Entrega } from './entregas.ts';
 import { aIso, deIso, sumarDias, type Horario } from './miupc.ts';
 import { alas, dondeEs, MINUTOS_ANTES } from './planAvisos.ts';
@@ -27,18 +34,21 @@ const enDias = (n: number) => (n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} 
 /** Pagos que ya vencieron o están por vencer. Son lo único de pagos que sale fuera de Servicios. */
 export const pagosCerca = (pagos: Pago[] | undefined, ahora: Date) =>
 	(pagos ?? []).flatMap((pago) => {
-		const { nombre, vence } = pago;
+		const { nombre, vence, cuota } = pago;
 		if (!vence) return [];
 		const dias = diasHasta(vence, ahora);
 		if (dias > DIAS_PAGO) return [];
 		return {
 			id: `pago:${vence}:${nombre}`,
 			nombre: `${nombre}, ${montoCorto(pago)}`,
+			monto: montoCorto(pago),
+			/** Qué se paga, si UPC lo dice. */
+			concepto: nombre === PAGO_SIN_NOMBRE ? null : nombre,
 			plazo: dias < 0 ? `Venció el ${fechaCuota(vence)}` : `Vence ${enDias(dias)}`,
 			titulo:
 				dias < 0
-					? `Tu cuota venció el ${fechaCuota(vence)}`
-					: `Tu cuota vence ${enDias(dias)}`,
+					? `Tu ${cuota ? 'cuota' : 'pago'} venció el ${fechaCuota(vence)}`
+					: `Tu ${cuota ? 'cuota' : 'pago'} vence ${enDias(dias)}`,
 			desde: sumarDias(vence, -DIAS_PAGO),
 		};
 	});

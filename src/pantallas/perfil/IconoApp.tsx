@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { decir } from '../../diseno/AvisoBreve';
 import { avisar } from '../../diseno/Dialogos';
 import { Icono } from '../../diseno/Icono';
 import { Subpantalla } from '../../diseno/Pantalla';
 import { Grupo } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
-import { ICONOS, nombreIcono, type IdIcono } from '../../telefono/iconos';
+import { ICONOS, type IdIcono } from '../../telefono/iconos';
 import {
-	aplicarIconoApp,
+	elegirIcono,
 	sincronizarIconoActual,
 	soportaCambioIcono,
 } from '../../telefono/iconosNativo';
@@ -35,7 +36,6 @@ export function IconoApp({
 	onCambiar: (id: IdIcono) => void;
 	onVolver: () => void;
 }) {
-	const [cambiando, setCambiando] = useState(false);
 	useEffect(() => {
 		let vivo = true;
 		void sincronizarIconoActual().then((id) => vivo && onCambiar(id));
@@ -44,39 +44,26 @@ export function IconoApp({
 		};
 	}, [onCambiar]);
 
-	const aplicar = async (id: IdIcono) => {
-		setCambiando(true);
-		try {
-			onCambiar(await aplicarIconoApp(id));
-		} catch (x) {
-			avisar('No se pudo cambiar el ícono', (x as Error).message || 'Intenta nuevamente.');
-		} finally {
-			setCambiando(false);
-		}
-	};
-	const elegir = (id: IdIcono) => {
+	const elegir = async (id: IdIcono) => {
 		if (id === actual) return;
 		if (!soportaCambioIcono())
 			return avisar(
 				'Disponible en la app instalada',
 				'El ícono se cambia en Mi UPC para Android.'
 			);
-		// Android cierra la app al cambiar el ícono: el aviso va antes, para que se alcance a leer.
-		avisar(
-			`Ícono ${nombreIcono(id)}`,
-			'Al aceptar, la app se cerrará para cambiarlo. Android puede tardar unos segundos en mostrarlo en tu pantalla de inicio.',
-			[
-				{ text: 'Cancelar', style: 'cancel' },
-				{ text: 'Aceptar', onPress: () => void aplicar(id) },
-			]
-		);
+		try {
+			await elegirIcono(id);
+			onCambiar(id);
+			decir('Tu ícono nuevo ya viene. Lo verás cuando salgas de la app.');
+		} catch (x) {
+			avisar('No se pudo cambiar el ícono', (x as Error).message || 'Intenta nuevamente.');
+		}
 	};
 	const iconos = (navidad: boolean) => (
 		<Cuadricula
 			iconos={ICONOS.filter(({ id }) => esNavideno(id) === navidad)}
 			actual={actual}
-			apagados={cambiando}
-			onElegir={elegir}
+			onElegir={(id) => void elegir(id)}
 		/>
 	);
 	return (
@@ -90,12 +77,10 @@ export function IconoApp({
 function Cuadricula({
 	iconos,
 	actual,
-	apagados,
 	onElegir,
 }: {
 	iconos: readonly { id: IdIcono; nombre: string }[];
 	actual: IdIcono;
-	apagados: boolean;
 	onElegir: (id: IdIcono) => void;
 }) {
 	const { modo, s } = useEstilos(estilos);
@@ -109,11 +94,10 @@ function Cuadricula({
 					<Pressable
 						key={id}
 						onPress={() => onElegir(id)}
-						disabled={apagados}
 						style={({ pressed }) => [
 							s.icono,
 							elegido && { borderColor: borde },
-							(pressed || apagados) && s.presionado,
+							pressed && s.presionado,
 						]}
 						accessibilityRole="radio"
 						accessibilityLabel={nombre}

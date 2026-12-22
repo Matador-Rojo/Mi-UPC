@@ -18,10 +18,19 @@ type PropsLectura<T> = {
 	guion: string;
 	convertir: (datos: any) => T;
 	enSilencio?: boolean;
+	/** Para datos de otras personas: se leen cada vez y no quedan en el teléfono. */
+	sinGuardar?: boolean;
 };
 
 /** Lo último guardado del aula virtual. Se actualiza al entrar si tiene más de 15 minutos. `lector` va dibujado en la pantalla. */
-export function useLectura<T>({ alumno, de, guion, convertir, enSilencio }: PropsLectura<T>) {
+export function useLectura<T>({
+	alumno,
+	de,
+	guion,
+	convertir,
+	enSilencio,
+	sinGuardar,
+}: PropsLectura<T>) {
 	const clave = `${raiz(alumno.codUsuario)}:${de}`;
 	const [guardado, setGuardado] = useState<Guardado<T> | null>(() => {
 		try {
@@ -46,7 +55,7 @@ export function useLectura<T>({ alumno, de, guion, convertir, enSilencio }: Prop
 			onDatos={(x) => {
 				try {
 					const nuevo = { leido: Date.now(), datos: convertir(x) };
-					Storage.setItemSync(clave, JSON.stringify(nuevo));
+					if (!sinGuardar) Storage.setItemSync(clave, JSON.stringify(nuevo));
 					setGuardado(nuevo);
 				} catch {
 					setError('No se pudo actualizar el contenido del aula virtual.');

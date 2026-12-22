@@ -122,6 +122,7 @@ export function Semana({ datos, cursos, ahora, dia, onDia, onCurso }: PropsDia) 
 													curso={c.curso}
 													color={tono.cifra}
 													tam={22}
+													conNivel
 												/>
 											)}
 											<T

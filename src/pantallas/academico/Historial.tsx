@@ -56,7 +56,7 @@ function Ciclos({ programa: { periodos } }: { programa: Programa }) {
 										`${p.cursos.length} ${p.cursos.length === 1 ? 'curso' : 'cursos'}`}
 								</T>
 							</View>
-							{!!p.promedio && <T l="seccion">{p.promedio.toFixed(1)}</T>}
+							{!!p.promedio && <T l="seccion">{p.promedio.toFixed(2)}</T>}
 							<Icono
 								n={visible ? 'caret-up' : 'caret-down'}
 								tam={20}

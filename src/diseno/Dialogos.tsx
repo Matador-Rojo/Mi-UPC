@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { enModos, useEstilos } from './tema';
 import { T } from './Texto';
@@ -19,7 +19,19 @@ type Opciones = {
 };
 type Aviso = Opciones & { titulo: string; texto: string; botones: Accion[] };
 
-let mostrar: (aviso: Aviso) => void = () => {};
+// Vive fuera del componente: al abrir la app se puede avisar antes de que `Dialogos` esté en pantalla.
+let actual: Aviso | null = null;
+let alCambiar = () => {};
+const poner = (aviso: Aviso | null) => {
+	actual = aviso;
+	alCambiar();
+};
+const suscribir = (cambio: () => void) => {
+	alCambiar = cambio;
+	return () => {
+		alCambiar = () => {};
+	};
+};
 
 /** Reemplaza a `Alert.alert`, que no sigue el tema de la app. */
 export const avisar = (
@@ -27,19 +39,13 @@ export const avisar = (
 	texto: string,
 	botones: Accion[] = [{ text: 'Entendido' }],
 	opciones: Opciones = {}
-) => mostrar({ titulo, texto, botones, ...opciones });
+) => poner({ titulo, texto, botones, ...opciones });
 
 /** Dibuja las ventanas de aviso de toda la app. Va una sola vez, en `Aplicacion.tsx`. */
 export function Dialogos() {
 	const { modo, C, s } = useEstilos(estilos);
-	const [aviso, setAviso] = useState<Aviso | null>(null);
-	useEffect(() => {
-		mostrar = setAviso;
-		return () => {
-			mostrar = () => {};
-		};
-	}, []);
-	const cerrar = () => setAviso(null);
+	const aviso = useSyncExternalStore(suscribir, () => actual);
+	const cerrar = () => poner(null);
 
 	if (!aviso) return null;
 	const cerrarFuera = aviso.fijo ? () => {} : cerrar;
@@ -143,7 +149,7 @@ const estilos = enModos((C) =>
 		centro: { textAlign: 'center' },
 		cuerpo: { flexGrow: 0, marginTop: 6 },
 		punto: { marginTop: 10 },
-		botones: { marginTop: 18, gap: 4 },
+		botones: { marginTop: 20, gap: 12 },
 		boton: {
 			minHeight: 52,
 			borderRadius: 26,

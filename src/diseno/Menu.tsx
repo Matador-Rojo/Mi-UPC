@@ -162,6 +162,8 @@ function Opcion({
 		>
 			<Pressable
 				onPress={onPress}
+				// Se puede tocar en todo el alto de la barra, no solo sobre la pastilla.
+				hitSlop={{ top: RELLENO + 1, bottom: RELLENO + 1 }}
 				style={s.opcion}
 				accessibilityRole="tab"
 				accessibilityState={{ selected: abierta }}

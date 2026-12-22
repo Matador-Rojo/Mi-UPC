@@ -50,7 +50,7 @@ export function Curva({ puntos }: { puntos: { nombre: string; valor: number }[] 
 			style={{ height: ALTO }}
 			onLayout={(e) => setAncho(e.nativeEvent.layout.width)}
 			accessible
-			accessibilityLabel={puntos.map((p) => `${p.nombre}: ${p.valor.toFixed(1)}`).join(', ')}
+			accessibilityLabel={puntos.map((p) => `${p.nombre}: ${p.valor.toFixed(2)}`).join(', ')}
 		>
 			{ancho > 0 && (
 				<>
@@ -161,7 +161,7 @@ export function Curva({ puntos }: { puntos: { nombre: string; valor: number }[] 
 									]}
 									maxFontSizeMultiplier={1.15}
 								>
-									{p.valor.toFixed(1)}
+									{p.valor.toFixed(2)}
 								</T>
 								<T
 									l="chico"

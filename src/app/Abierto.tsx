@@ -38,6 +38,7 @@ export function Abierto({
 			return (
 				<Perfil
 					datos={datos}
+					cargando={sesion.refresco.cargando}
 					foto={sesion.foto}
 					ajustes={ajustes}
 					actualizaciones={actualizaciones}

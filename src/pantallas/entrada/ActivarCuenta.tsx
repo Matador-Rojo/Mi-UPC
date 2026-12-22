@@ -1,5 +1,4 @@
-import * as Clipboard from 'expo-clipboard';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { avisar } from '../../diseno/Dialogos';
 import { L } from '../../diseno/letras';
@@ -7,6 +6,7 @@ import { Subpantalla } from '../../diseno/Pantalla';
 import { Boton, Tarjeta } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
+import { useCopiar } from '../../telefono/useCopiar';
 import { WHATSAPP_UPC } from '../../upc/enlaces';
 
 const FRASE_ACTIVAR = 'PRIMER PASO OBLIGATORIO: ACTIVA TU CUENTA';
@@ -14,32 +14,14 @@ const FRASE_ACTIVAR = 'PRIMER PASO OBLIGATORIO: ACTIVA TU CUENTA';
 /** Los tres pasos en orden, cada uno con lo que hay que copiar. */
 export function ActivarCuenta({ onVolver }: { onVolver: () => void }) {
 	const { s } = useEstilos(estilos);
-	const [copiado, setCopiado] = useState<'numero' | 'frase' | null>(null);
-	const reloj = useRef<ReturnType<typeof setTimeout> | null>(null);
-	useEffect(
-		() => () => {
-			if (reloj.current) clearTimeout(reloj.current);
-		},
-		[]
-	);
-
-	const copiar = async (que: 'numero' | 'frase', valor: string) => {
-		try {
-			await Clipboard.setStringAsync(valor);
-			setCopiado(que);
-			if (reloj.current) clearTimeout(reloj.current);
-			reloj.current = setTimeout(() => setCopiado(null), 2200);
-		} catch {
-			avisar('No se pudo copiar', 'Copia el texto manualmente.');
-		}
-	};
+	const { copiado, copiar } = useCopiar();
 	const abrirWhatsapp = () =>
 		Linking.openURL(WHATSAPP_UPC.enlace).catch(() =>
 			avisar(
 				'No se pudo abrir WhatsApp',
 				`Copia el número ${WHATSAPP_UPC.numero} y escríbele desde el equipo donde tengas WhatsApp.`,
 				[
-					{ text: 'Copiar número', onPress: () => copiar('numero', WHATSAPP_UPC.limpio) },
+					{ text: 'Copiar número', onPress: () => copiar(WHATSAPP_UPC.limpio) },
 					{ text: 'Cerrar', style: 'cancel' },
 				]
 			)
@@ -60,14 +42,14 @@ export function ActivarCuenta({ onVolver }: { onVolver: () => void }) {
 			</View>
 		</Tarjeta>
 	);
-	const boton = (que: 'numero' | 'frase', valor: string, texto: string) => (
+	const boton = (valor: string, texto: string) => (
 		<View style={s.copiar}>
 			<Boton
 				chico
 				tipo="fuerte"
-				icono={copiado === que ? 'check-circle' : 'copy'}
-				texto={copiado === que ? 'Copiado' : texto}
-				onPress={() => void copiar(que, valor)}
+				icono={copiado === valor ? 'check-circle' : 'copy'}
+				texto={copiado === valor ? 'Copiado' : texto}
+				onPress={() => void copiar(valor)}
 			/>
 		</View>
 	);
@@ -84,7 +66,7 @@ export function ActivarCuenta({ onVolver }: { onVolver: () => void }) {
 						<T l="pantalla" selectable maxFontSizeMultiplier={1.1}>
 							{WHATSAPP_UPC.numero}
 						</T>
-						{boton('numero', WHATSAPP_UPC.limpio, 'Copiar número')}
+						{boton(WHATSAPP_UPC.limpio, 'Copiar número')}
 					</>
 				)}
 				{paso(
@@ -94,7 +76,7 @@ export function ActivarCuenta({ onVolver }: { onVolver: () => void }) {
 						<T l="cuerpoFuerte" selectable style={s.frase}>
 							{FRASE_ACTIVAR}
 						</T>
-						{boton('frase', FRASE_ACTIVAR, 'Copiar frase')}
+						{boton(FRASE_ACTIVAR, 'Copiar frase')}
 					</>
 				)}
 				{paso(3, 'Sigue los pasos del mensaje que aparece.')}

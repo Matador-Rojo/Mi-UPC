@@ -1,6 +1,7 @@
 // Ejecutar con: npm test. Todos los datos son inventados.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { aCompaneros } from './companeros.ts';
 import {
 	aContenido,
 	aCursos,
@@ -247,4 +248,32 @@ test('los archivos se reconocen por su tipo o su nombre, y solo se abren los del
 	assert.ok(!esArchivoDelAula('https://blackboard.com.otro.com/x'));
 	assert.ok(!esArchivoDelAula('https://otro.com/?a=.blackboard.com'));
 	assert.ok(!esArchivoDelAula('https://blackboard.com@otro.com/'));
+});
+
+test('compañeros: solo alumnos, por apellido y sin uno mismo', () => {
+	const persona = (rol: string, user: object) => ({ courseRoleId: rol, user });
+	const lista = aCompaneros(
+		{
+			personas: [
+				persona('Instructor', { name: { given: 'EVA', family: 'PAZ' } }),
+				persona('Student', {
+					userName: 'U20261A234',
+					name: { given: 'LUIS', family: 'SOTO' },
+				}),
+				persona('Student', {
+					userName: 'x',
+					name: { given: 'ANA', family: 'DÍAZ', other: 'UPC_20261b001' },
+				}),
+				persona('Student', { userName: 'u202600000', name: { given: 'YO', family: 'A' } }),
+				persona('Student', { name: { given: 'Sin', family: 'Código' } }),
+			],
+		},
+		'U202600000'
+	);
+	assert.deepEqual(lista, [
+		{ nombre: 'Código, Sin', codigo: null, correo: null },
+		{ nombre: 'Díaz, Ana', codigo: 'U20261B001', correo: 'u20261b001@upc.edu.pe' },
+		{ nombre: 'Soto, Luis', codigo: 'U20261A234', correo: 'u20261a234@upc.edu.pe' },
+	]);
+	assert.deepEqual(aCompaneros(null, ''), []);
 });

@@ -30,6 +30,7 @@ export function Secciones({
 					onSemana={() => abrir('Semana')}
 					onComoLlegar={() => abrir('Cómo llegar')}
 					onServicios={() => irA('Servicios')}
+					onDetalle={abrir}
 					onCurso={(c) => abrir({ curso: c })}
 					onPagina={abrir}
 				/>

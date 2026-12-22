@@ -29,8 +29,19 @@ export function Lienzo({
 				]}
 			>
 				<Fondo de={de} />
-				{navidad && <Nieve />}
 			</Animated.View>
+			{navidad && (
+				// Durante la entrada solo se ve el logo: la nieve empieza cuando la pantalla ya está puesta.
+				<Animated.View
+					style={[
+						StyleSheet.absoluteFill,
+						{ pointerEvents: 'none' },
+						entrada && { opacity: tramo(entrada, 1300, 400, [0, 1]) },
+					]}
+				>
+					<Nieve />
+				</Animated.View>
+			)}
 			<View style={{ flex: 1, paddingTop: top }}>{children}</View>
 		</View>
 	);

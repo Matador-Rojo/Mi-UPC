@@ -7,7 +7,8 @@ import { Subpantalla } from '../../diseno/Pantalla';
 import { Fila, Grupo } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
-import { dibujoDe, useTonoCurso, type NombreTono } from '../../diseno/tonos';
+import { iconoDeCurso } from '../../diseno/iconosCurso';
+import { useTonoCurso, type NombreTono } from '../../diseno/tonos';
 import { leerPreferencias } from '../../telefono/avisosTelefono';
 import { bandeja, porDia, type AvisoBandeja } from '../../upc/bandeja';
 import { avisosVistos, entregasGuardadas, guardarVistos, type Datos } from '../../upc/datosLocales';
@@ -101,15 +102,13 @@ export function Avisos({
 					<View>
 						{g.avisos.map((a) => {
 							const [icono, tono] = ICONOS[a.tipo];
-							const dibujo = a.curso ? dibujoDe(a.curso) : null;
 							const nuevo = !vistos.includes(a.id);
 							// Un pago vale desde que empieza el día: su hora no dice nada.
 							const conHora = a.fecha && a.tipo !== 'pago' && g.titulo !== 'Antes';
 							return (
 								<Fila
 									key={a.id}
-									icono={dibujo ? undefined : icono}
-									dibujo={dibujo ?? undefined}
+									icono={a.curso ? iconoDeCurso(a.curso) : icono}
 									tono={a.curso ? tonoDe(a.curso) : tono}
 									titulo={a.titulo}
 									sub={a.texto}

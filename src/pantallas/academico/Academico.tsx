@@ -93,8 +93,14 @@ function Promedio({ programa }: { programa: Programa }) {
 					<T l="detalle" c="destacadoSuave">
 						Promedio
 					</T>
-					<T l="aula" c="sobreDestacado" maxFontSizeMultiplier={1}>
-						{programa.promedio?.toFixed(1) ?? 'Sin dato'}
+					<T
+						l="aula"
+						c="sobreDestacado"
+						maxFontSizeMultiplier={1}
+						numberOfLines={1}
+						adjustsFontSizeToFit
+					>
+						{programa.promedio?.toFixed(2) ?? 'Sin dato'}
 					</T>
 				</View>
 				{!!tercio && (

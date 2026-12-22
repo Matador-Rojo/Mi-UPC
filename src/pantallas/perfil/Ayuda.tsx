@@ -10,15 +10,7 @@ const abrirFuera = (url: string, numero: string) =>
 		avisar('No se pudo abrir', `Comunícate con la UPC al ${numero}.`)
 	);
 
-export function Ayuda({
-	version,
-	onPagina,
-	onRegistro,
-}: {
-	version: string;
-	onPagina: (p: Pagina) => void;
-	onRegistro: () => void;
-}) {
+export function Ayuda({ version, onPagina }: { version: string; onPagina: (p: Pagina) => void }) {
 	return (
 		<Grupo titulo="Ayuda">
 			<Lista>
@@ -44,17 +36,10 @@ export function Ayuda({
 					onPress={() => onPagina({ ...RECUPERAR_CLAVE, titulo: 'Cambiar contraseña' })}
 				/>
 				<Fila
-					icono="file-text"
-					tono="indigo"
-					titulo="Reportar un problema"
-					sub="Con el registro de eventos"
-					onPress={onRegistro}
-				/>
-				<Fila
 					icono="info"
 					tono="rosa"
 					titulo="Acerca de Mi UPC"
-					sub="Versión y licencias"
+					sub="Quién la hizo y licencias"
 					onPress={() =>
 						avisar(
 							`Mi UPC ${version}`,
