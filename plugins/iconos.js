@@ -1,5 +1,5 @@
 // Permite cambiar el ícono de Mi UPC desde Perfil -> Ajustes en Android usando <activity-alias>.
-// Genera los recursos adaptativos para las 3 variantes alternativas (oscuro, navidad_claro, navidad_oscuro)
+// Genera los recursos adaptativos para las variantes que no son la predeterminada
 // y registra el módulo nativo IconosApp en Kotlin.
 const fs = require('fs');
 const path = require('path');
@@ -9,6 +9,16 @@ const {
 	withMainApplication,
 } = require('expo/config-plugins');
 
+const alternativo = (id, alias) => ({
+	id,
+	alias,
+	archivo: id.replace('_', '-'),
+	recurso: id,
+	porDefecto: false,
+	icon: `@mipmap/ic_launcher_${id}`,
+	roundIcon: `@mipmap/ic_launcher_${id}_round`,
+});
+
 const ALIASES = [
 	{
 		id: 'claro',
@@ -17,33 +27,13 @@ const ALIASES = [
 		icon: '@mipmap/ic_launcher',
 		roundIcon: '@mipmap/ic_launcher_round',
 	},
-	{
-		id: 'oscuro',
-		alias: '.IconoOscuro',
-		archivo: 'oscuro',
-		recurso: 'oscuro',
-		porDefecto: false,
-		icon: '@mipmap/ic_launcher_oscuro',
-		roundIcon: '@mipmap/ic_launcher_oscuro_round',
-	},
-	{
-		id: 'navidad_claro',
-		alias: '.IconoNavidadClaro',
-		archivo: 'navidad-claro',
-		recurso: 'navidad_claro',
-		porDefecto: false,
-		icon: '@mipmap/ic_launcher_navidad_claro',
-		roundIcon: '@mipmap/ic_launcher_navidad_claro_round',
-	},
-	{
-		id: 'navidad_oscuro',
-		alias: '.IconoNavidadOscuro',
-		archivo: 'navidad-oscuro',
-		recurso: 'navidad_oscuro',
-		porDefecto: false,
-		icon: '@mipmap/ic_launcher_navidad_oscuro',
-		roundIcon: '@mipmap/ic_launcher_navidad_oscuro_round',
-	},
+	alternativo('rojo', '.IconoRojo'),
+	alternativo('oscuro', '.IconoOscuro'),
+	alternativo('negro', '.IconoNegro'),
+	alternativo('navidad_claro', '.IconoNavidadClaro'),
+	alternativo('navidad_rojo', '.IconoNavidadRojo'),
+	alternativo('navidad_oscuro', '.IconoNavidadOscuro'),
+	alternativo('navidad_negro', '.IconoNavidadNegro'),
 ];
 
 const xmlAdaptativo = (recurso) => `<?xml version="1.0" encoding="utf-8"?>
@@ -66,10 +56,7 @@ import com.facebook.react.bridge.ReactMethod
 class IconosModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx) {
   companion object {
     private val ALIASES = linkedMapOf(
-      "claro" to ".IconoClaro",
-      "oscuro" to ".IconoOscuro",
-      "navidad_claro" to ".IconoNavidadClaro",
-      "navidad_oscuro" to ".IconoNavidadOscuro"
+${ALIASES.map((i) => `      "${i.id}" to "${i.alias}"`).join(',\n')}
     )
   }
 

@@ -1,0 +1,182 @@
+import { createContext, useContext } from 'react';
+
+/** Los cuatro temas. `rojo` es el que el alumno ve como «Carmesí»: conserva su nombre para no perder lo guardado. */
+export type ModoColor = 'claro' | 'rojo' | 'oscuro' | 'negro';
+/** Lo que elige el alumno en Perfil: `sistema` sigue el modo del teléfono. */
+export type Tema = ModoColor | 'sistema';
+/** Claro va primero: es el tema con el que empieza la app. */
+export const TEMAS: readonly (readonly [Tema, string])[] = [
+	['claro', 'Claro'],
+	['rojo', 'Carmesí'],
+	['oscuro', 'Oscuro'],
+	['negro', 'Negro'],
+	['sistema', 'Sistema'],
+];
+
+const TINTA = '#14183A';
+const claro = {
+	/** Con qué abre la app. Es el mismo color que pinta Android antes de cargarla: ver `plugins/splash.js`. */
+	fondo: '#FFFFFF',
+	texto: TINTA,
+	suave: '#4A5072',
+	enlace: '#C70812',
+	linea: 'rgba(20, 24, 58, 0.13)',
+	/** Bloques que dejan ver el degradado de atrás. */
+	tarjeta: 'rgba(255, 255, 255, 0.62)',
+	/** Ventanas de aviso: van encima de todo y no dejan ver nada. */
+	ventana: '#FFFFFF',
+	velo: 'rgba(8, 10, 30, 0.5)',
+	rojo: '#E50A17',
+	boton: '#E50A17',
+	sobreBoton: '#FFFFFF',
+	/** Opción elegida en un selector y botón de segunda importancia. */
+	elegido: TINTA,
+	sobreElegido: '#FFFFFF',
+	/** Tarjeta principal que no es de un curso: tu promedio, un día sin clases. */
+	destacado: '#1B2052',
+	sobreDestacado: '#FFFFFF',
+	destacadoSuave: '#FFFFFF',
+	bien: '#08704F',
+	bienSuave: '#D9F2E6',
+	ambar: '#8A4B00',
+	ambarSuave: '#FBE7CF',
+	/** El logo grande detrás del inicio de sesión. */
+	marca: 'rgba(229, 10, 23, 0.20)',
+	/** Plano de la sede: fondo, jardines, caminos, edificios y letras. */
+	mapa: ['#ECEAF9', '#CFEBDD', '#FFFFFF', '#C3C4EE', TINTA] as readonly string[],
+	menu: {
+		fondo: 'rgba(255, 255, 255, 0.58)',
+		borde: 'rgba(255, 255, 255, 0.85)',
+		sombra: '0px 8px 24px rgba(70, 60, 150, 0.18)',
+		icono: '#4A5072',
+		abierta: '#FFFFFF',
+		iconoAbierta: '#E50A17',
+		textoAbierta: TINTA,
+		tiu: '#E50A17',
+		sobreTiu: '#FFFFFF',
+	},
+};
+export type Colores = typeof claro;
+
+const rojo: Colores = {
+	...claro,
+	fondo: '#BE1030',
+	texto: '#FFFFFF',
+	suave: '#FFFFFF',
+	enlace: '#FFFFFF',
+	linea: 'rgba(255, 255, 255, 0.30)',
+	tarjeta: 'rgba(60, 0, 14, 0.24)',
+	rojo: '#BE1030',
+	boton: '#FFFFFF',
+	sobreBoton: '#A30D29',
+	elegido: '#FFFFFF',
+	sobreElegido: TINTA,
+	destacado: '#FFFFFF',
+	sobreDestacado: TINTA,
+	destacadoSuave: '#5A6080',
+	marca: 'rgba(80, 0, 20, 0.50)',
+	menu: {
+		fondo: 'rgba(140, 9, 34, 0.88)',
+		borde: 'rgba(255, 255, 255, 0.07)',
+		sombra: '0px 8px 22px rgba(60, 0, 14, 0.26)',
+		icono: '#FFFFFF',
+		abierta: 'rgba(255, 255, 255, 0.24)',
+		iconoAbierta: '#FFFFFF',
+		textoAbierta: '#FFFFFF',
+		tiu: '#FFFFFF',
+		sobreTiu: '#BE1030',
+	},
+};
+
+const oscuro: Colores = {
+	...claro,
+	fondo: '#0B1020',
+	texto: '#F0F2FC',
+	suave: '#AEB6D6',
+	enlace: '#F0F2FC',
+	linea: 'rgba(170, 185, 255, 0.22)',
+	tarjeta: 'rgba(128, 146, 255, 0.13)',
+	ventana: '#1A2148',
+	velo: 'rgba(0, 0, 0, 0.6)',
+	elegido: '#F0F2FC',
+	sobreElegido: '#0B1020',
+	destacado: '#1D2760',
+	bien: '#6FE0B5',
+	bienSuave: 'rgba(70, 200, 150, 0.18)',
+	ambar: '#FFC58A',
+	ambarSuave: 'rgba(255, 170, 80, 0.18)',
+	marca: 'rgba(150, 165, 255, 0.30)',
+	mapa: ['#1A2146', '#1F4A45', '#2B3463', '#4C57A0', '#FFFFFF'],
+	menu: {
+		fondo: 'rgba(43, 51, 110, 0.86)',
+		borde: 'rgba(180, 192, 255, 0.10)',
+		sombra: '0px 8px 22px rgba(0, 0, 0, 0.26)',
+		icono: '#C9CFEC',
+		abierta: 'rgba(170, 185, 255, 0.28)',
+		iconoAbierta: '#FFFFFF',
+		textoAbierta: '#FFFFFF',
+		tiu: '#E50A17',
+		sobreTiu: '#FFFFFF',
+	},
+};
+
+/** Negro puro: en pantallas OLED esos puntos quedan apagados. Sin degradado y con los botones en blanco. */
+const negro: Colores = {
+	...oscuro,
+	fondo: '#000000',
+	texto: '#F6F6F8',
+	suave: '#AEB0BA',
+	enlace: '#F6F6F8',
+	linea: '#2A2C33',
+	tarjeta: '#141519',
+	ventana: '#1C1D22',
+	boton: '#FFFFFF',
+	sobreBoton: '#000000',
+	elegido: '#F6F6F8',
+	sobreElegido: '#000000',
+	destacado: '#FFFFFF',
+	sobreDestacado: '#101114',
+	destacadoSuave: '#5B5D66',
+	marca: '#2B2D35',
+	menu: {
+		fondo: '#1C1D22',
+		borde: '#30323A',
+		sombra: '0px 0px 0px rgba(0, 0, 0, 0)',
+		icono: '#AEB0BA',
+		abierta: '#FFFFFF',
+		iconoAbierta: '#000000',
+		textoAbierta: '#000000',
+		tiu: '#1C1D22',
+		sobreTiu: '#FFFFFF',
+	},
+};
+
+/** Fondo oscuro de verdad: las páginas del aula van en oscuro y la foto que falta, también. */
+export const esOscuro = (modo: ModoColor) => modo === 'oscuro' || modo === 'negro';
+/** Los íconos del teléfono (hora, batería, botones de Android) que se leen sobre cada tema. */
+export const barrasDe = (modo: ModoColor) => (modo === 'claro' ? 'dark' : 'light');
+
+export const Modo = createContext<ModoColor>('claro');
+/** Prepara lo mismo para los cuatro temas. */
+export const enModos = <T>(crear: (C: Colores, modo: ModoColor) => T): Record<ModoColor, T> => ({
+	claro: crear(claro, 'claro'),
+	rojo: crear(rojo, 'rojo'),
+	oscuro: crear(oscuro, 'oscuro'),
+	negro: crear(negro, 'negro'),
+});
+const colores = enModos((C) => C);
+/** El color con que empieza cada tema. */
+export const fondoDe = (modo: ModoColor) => colores[modo].fondo;
+/** Las páginas del aula están pensadas para fondo blanco: en Carmesí se leen con los colores de Claro. */
+export const coloresDeLectura = (modo: ModoColor) =>
+	modo === 'rojo' ? { ...claro, enlace: '#A30D29', boton: rojo.rojo } : colores[modo];
+
+export function useColores() {
+	const modo = useContext(Modo);
+	return { modo, C: colores[modo] };
+}
+/** Colores (C) y estilos de la pantalla (s) según el tema elegido. */
+export function useEstilos<T>(estilos: Record<ModoColor, T>) {
+	const { modo, C } = useColores();
+	return { modo, C, s: estilos[modo] };
+}

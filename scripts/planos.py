@@ -1,6 +1,6 @@
 # Dibuja los planos de las sedes con los datos abiertos de OpenStreetMap (ODbL).
 # Uso: python scripts/planos.py   (necesita Pillow e internet)
-# Deja siluetas en assets/planos/, que la app pinta con sus colores, y las letras en src/planos.ts.
+# Deja siluetas en assets/planos/, que la app pinta con sus colores, y las letras en src/pantallas/servicios/planos.ts.
 import json, math, os, re, sys, urllib.parse, urllib.request
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -68,7 +68,7 @@ def main():
             m = m.resize((ANCHO * ESCALA, alto * ESCALA), Image.LANCZOS)
             Image.merge('LA', (Image.new('L', m.size, 255), m)).save(
                 os.path.join(RAIZ, 'assets', 'planos', f'{nombre}.png'), optimize=True)
-            return f"require('../assets/planos/{nombre}.png')"
+            return f"require('../../../assets/planos/{nombre}.png')"
 
         def linea(d, q, grosor):
             d.line(px(q), fill=255, width=round(grosor * z), joint='curve')
@@ -109,7 +109,7 @@ def main():
             filas.append(f"\t\t\t{{ letra: '{letra}', x: {x:.1f}, y: {y:.1f}, silueta: {silueta} }},")
         salida.append('\n'.join([f"\t'{sede}': {{", f'\t\talto: {alto},', f'\t\tnorte: {round(math.degrees(giro))},', *[f'\t\t{n}: {r},' for n, r in capas],
                                  '\t\tpabellones: [', *filas, '\t\t],', '\t},']))
-    with open(os.path.join(RAIZ, 'src', 'planos.ts'), 'w', encoding='utf-8', newline='\n') as f:
+    with open(os.path.join(RAIZ, 'src', 'pantallas', 'servicios', 'planos.ts'), 'w', encoding='utf-8', newline='\n') as f:
         f.write("// Lo genera scripts/planos.py con datos de OpenStreetMap: no lo edites a mano.\n"
                 "import { type ImageSourcePropType } from 'react-native';\n\n"
                 "export type Plano = {\n\talto: number;\n\t/** Grados que gira la flecha del norte. */\n\tnorte: number;\n\tzona: ImageSourcePropType;\n\tcaminos: ImageSourcePropType;\n\tedificios: ImageSourcePropType;\n"
