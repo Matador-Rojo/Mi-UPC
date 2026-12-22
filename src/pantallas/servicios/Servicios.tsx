@@ -23,15 +23,14 @@ import { entregasGuardadas, type Datos } from '../../upc/datosLocales';
 import {
 	AULA_VIRTUAL,
 	COMPROBANTES,
-	EXPLORA,
 	MAS_SERVICIOS,
 	PAGOS,
-	PORTAL_ESTUDIANTE,
 	RESERVAS,
 	TRAMITES,
 } from '../../upc/enlaces';
 import { aIso, deIso } from '../../upc/miupc';
 import { type Pagina } from '../../web/PaginaWeb';
+import { masServicios } from './iconosServicio';
 import { Sede } from './Sede';
 
 /** Todo lo que ofrece la UPC fuera de las clases. Muestra el estado; pagar, reservar o pedir se hace en la página de la UPC. */
@@ -46,15 +45,12 @@ export function Servicios({
 	onPagina: (p: Pagina) => void;
 	onCatalogo: () => void;
 }) {
+	const { s } = useEstilos(estilos);
 	const ahora = useAhora();
 	const { pagos, tramites, reservas, servicios } = datos.ciclo ?? {};
 	const falta = (que: string) =>
 		refresco.cargando ? `Buscando ${que}…` : `Todavía no se pudo leer ${que}.`;
-	/** La dirección la da UPC en su lista de servicios; si no llegó, se abre la lista en el portal. */
-	const servicio = (patron: RegExp) => () => {
-		const x = servicios?.find((v) => patron.test(v.nombre));
-		onPagina(x ? { titulo: x.nombre, url: x.url } : MAS_SERVICIOS);
-	};
+	const { vistos, otros } = masServicios(servicios);
 	const tareas = entregasGuardadas(datos.alumno.codUsuario).filter(({ vence }) => {
 		const falta = Date.parse(vence) - ahora.getTime();
 		return falta > 0 && falta < 7 * 864e5;
@@ -75,37 +71,25 @@ export function Servicios({
 			</Grupo>
 			<Grupo
 				titulo="Más servicios"
-				accion="Ver todos"
-				onAccion={servicios?.length ? onCatalogo : () => onPagina(MAS_SERVICIOS)}
+				accion={otros.length || !servicios?.length ? 'Ver más' : undefined}
+				onAccion={otros.length ? onCatalogo : () => onPagina(MAS_SERVICIOS)}
 			>
-				<Accesos
-					accesos={[
-						{
-							icono: 'books',
-							nombre: 'Biblioteca',
-							tono: 'verde',
-							onPress: servicio(/bibliotec|centro de informaci/i),
-						},
-						{
-							icono: 'shopping-bag',
-							nombre: 'Tienda',
-							tono: 'indigo',
-							onPress: servicio(/tienda/i),
-						},
-						{
-							icono: 'globe',
-							nombre: 'Explora UPC',
-							tono: 'azul',
-							onPress: () => onPagina(EXPLORA),
-						},
-						{
-							icono: 'buildings',
-							nombre: 'Portal',
-							tono: 'naranja',
-							onPress: () => onPagina(PORTAL_ESTUDIANTE),
-						},
-					]}
-				/>
+				<View style={s.masServicios}>
+					{[vistos.slice(0, 4), vistos.slice(4)].map(
+						(fila, i) =>
+							fila.length > 0 && (
+								<Accesos
+									key={i}
+									accesos={fila.map(({ nombre, icono, tono, url }) => ({
+										icono,
+										nombre,
+										tono,
+										onPress: () => onPagina({ titulo: nombre, url }),
+									}))}
+								/>
+							)
+					)}
+				</View>
 			</Grupo>
 			<Sede datos={datos} ahora={ahora} onPagina={onPagina} />
 		</Pantalla>
@@ -339,5 +323,6 @@ const estilos = enModos((C) =>
 		pagos: { paddingVertical: 4 },
 		cuota: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 92 },
 		botones: { flexDirection: 'row', gap: 10 },
+		masServicios: { gap: 18 },
 	})
 );

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import appJson from '../../app.json';
 import {
 	consultarActualizacion,
@@ -9,6 +10,7 @@ import {
 	type Actualizacion,
 } from '../telefono/actualizador';
 import Storage from '../telefono/almacen';
+import { decir } from '../diseno/AvisoBreve';
 import { avisar } from '../diseno/Dialogos';
 import { guardados } from '../upc/datosLocales';
 import {
@@ -26,17 +28,27 @@ const CLAVE_ACT_OMITIDA = 'actualizacion:omitida';
 // Notas de la versión que se está instalando: se muestran una vez al abrirla.
 const CLAVE_NOVEDADES = 'actualizacion:novedades';
 // Última versión que ya mostró sus novedades (o que se instaló de cero).
-const CLAVE_VERSION_VISTA = 'actualizacion:vista';
+export const CLAVE_VERSION_VISTA = 'actualizacion:vista';
 
 const revisionPendiente = () =>
 	Date.now() - Number(Storage.getItemSync(CLAVE_ACT_REVISADO) ?? 0) >=
 	HORAS_ENTRE_REVISIONES * 3_600_000;
 
+const mostrarNovedades = (version: string, notas: string, alCerrar?: () => void) => {
+	const { resumen, puntos } = leerNovedades(notas);
+	avisar(
+		`Mi UPC ${version}`,
+		resumen || `Ya tienes la versión ${version}.`,
+		[{ text: 'Aceptar', onPress: alCerrar }],
+		{ fijo: !!alCerrar, puntos }
+	);
+};
+
 /** Busca versiones nuevas en GitHub, las instala y, al abrir una recién instalada, cuenta qué trae. */
 export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagina) => void) {
 	const [versionApp, setVersionApp] = useState(appJson.expo.version);
 	const [nuevaVersion, setNuevaVersion] = useState<Actualizacion | null>(null);
-	const [buscandoAct, setBuscandoAct] = useState(revisionPendiente);
+	const [buscandoAct, setBuscandoAct] = useState(false);
 	const [progresoAct, setProgresoAct] = useState<number | null>(null);
 	const [actOmitida, setActOmitida] = useState(() => Storage.getItemSync(CLAVE_ACT_OMITIDA));
 	/** Es la primera vez que se abre esta versión: hay novedades que contar. */
@@ -51,7 +63,9 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 
 	const aplicarResultado = (actual: { version: string }, encontrada: Actualizacion | null) => {
 		setVersionApp(actual.version);
-		Storage.setItemSync(CLAVE_ACT_REVISADO, String(Date.now()));
+		// Con una pendiente se vuelve a mirar en cada apertura: solo se guarda en memoria.
+		if (encontrada) Storage.removeItemSync(CLAVE_ACT_REVISADO);
+		else Storage.setItemSync(CLAVE_ACT_REVISADO, String(Date.now()));
 		setNuevaVersion(encontrada);
 	};
 
@@ -64,19 +78,10 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 			if (encontrada) {
 				Storage.removeItemSync(CLAVE_ACT_OMITIDA);
 				setActOmitida(null);
-			} else {
-				avisar(
-					'Mi UPC está al día',
-					`Ya tienes la versión más reciente (${actual.version}).`,
-					[{ text: 'Aceptar' }]
-				);
-			}
-		} catch (err) {
-			avisar(
-				'No se pudo revisar',
-				(err as Error).message || 'Revisa tu conexión a internet e inténtalo de nuevo.',
-				[{ text: 'Aceptar' }]
-			);
+			} else decir(`Tienes la última versión (${actual.version}).`);
+			return encontrada;
+		} catch {
+			decir('No se pudo revisar. Mira tu conexión e inténtalo de nuevo.');
 		} finally {
 			setBuscandoAct(false);
 		}
@@ -93,15 +98,7 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 			Storage.removeItemSync(CLAVE_NOVEDADES);
 			Storage.setItemSync(CLAVE_VERSION_VISTA, versionApp);
 		};
-		const mostrar = (notas: string) => {
-			const { resumen, puntos } = leerNovedades(notas);
-			avisar(
-				`Mi UPC ${versionApp}`,
-				resumen || `Ya tienes la versión ${versionApp}.`,
-				[{ text: 'Aceptar', onPress: marcarVista }],
-				{ fijo: true, puntos }
-			);
-		};
+		const mostrar = (notas: string) => mostrarNovedades(versionApp, notas, marcarVista);
 		// Si la instalación se canceló, la versión no coincide y se espera a la próxima.
 		if (guardadas.version === versionApp) {
 			mostrar(guardadas.notas ?? '');
@@ -127,17 +124,29 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 
 	useEffect(() => {
 		void limpiarCacheApk();
-		if (!revisionPendiente()) {
-			void versionActual().then((v) => setVersionApp(v.version));
-			return;
-		}
-		comprobar()
-			.then(({ actual, encontrada }) => aplicarResultado(actual, encontrada))
-			.catch(() => {})
-			.finally(() => setBuscandoAct(false));
+		void versionActual().then((v) => setVersionApp(v.version));
+		let ocupada = false;
+		const revisar = () => {
+			if (ocupada || AppState.currentState !== 'active' || !revisionPendiente()) return;
+			ocupada = true;
+			comprobar()
+				.then(({ actual, encontrada }) => aplicarResultado(actual, encontrada))
+				.catch(() => {})
+				.finally(() => {
+					ocupada = false;
+				});
+		};
+		revisar();
+		// También mientras se usa la app y al volver a ella.
+		const reloj = setInterval(revisar, 30 * 60_000);
+		const sub = AppState.addEventListener('change', revisar);
+		return () => {
+			clearInterval(reloj);
+			sub.remove();
+		};
 	}, []);
 
-	const instalarActualizacion = async () => {
+	const instalarActualizacion = async (nuevaVersion: Actualizacion | null | undefined) => {
 		if (!nuevaVersion || progresoAct !== null) return;
 		if (!soportaInstalacionApk()) {
 			avisar(
@@ -205,7 +214,19 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 		omitida: actOmitida,
 		conNovedades,
 		buscar: () => void buscarActualizacion(),
-		instalar: () => void instalarActualizacion(),
+		instalar: () => void instalarActualizacion(nuevaVersion),
+		/** Al tocar la notificación: busca la versión y la instala. */
+		ponerseAlDia: () => void buscarActualizacion().then(instalarActualizacion),
+		verNovedades: () =>
+			void consultarNotas(versionApp).then((notas) =>
+				notas
+					? mostrarNovedades(versionApp, notas)
+					: decir(
+							notas === null
+								? 'Conéctate a internet para ver las novedades.'
+								: 'Esta versión todavía no tiene novedades publicadas.'
+						)
+			),
 		omitir: omitirActualizacion,
 	};
 }

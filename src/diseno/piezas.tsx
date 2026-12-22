@@ -12,9 +12,10 @@ import {
 import { ConAnimaciones, suave } from './animacion';
 import { Dibujo, type NombreDibujo } from './Dibujo';
 import { Icono, type NombreIcono } from './Icono';
+import { iconoDeCurso, nivelDeIngles } from './iconosCurso';
 import { enModos, useColores, useEstilos } from './tema';
 import { T } from './Texto';
-import { dibujoDe, useTonoCurso, useTonos, type NombreTono, type Tono } from './tonos';
+import { useTonoCurso, useTonos, type NombreTono, type Tono } from './tonos';
 
 /** Botón de una acción. `principal` es la de la pantalla; `fuerte`, la segunda; `suave`, las demás. */
 export function Boton({
@@ -154,7 +155,7 @@ export function Lista({ children }: { children: ReactNode }) {
 }
 
 /** Cuadro con un ícono de color. */
-function CuadroIcono({
+export function CuadroIcono({
 	icono,
 	dibujo,
 	tono,
@@ -192,21 +193,28 @@ function CuadroIcono({
 	);
 }
 
-/** El dibujo de un curso, o su inicial si no tiene uno. */
-export function SignoCurso({ curso, color, tam }: { curso: string; color: string; tam: number }) {
-	const dibujo = dibujoDe(curso);
-	return dibujo ? (
-		<Dibujo n={dibujo} color={color} tam={tam} />
-	) : (
-		<T
-			l="boton"
-			color={color}
-			maxFontSizeMultiplier={1}
-			accessible={false}
-			style={{ fontSize: tam * 0.84, lineHeight: tam, includeFontPadding: false }}
-		>
-			{curso.trim()[0]?.toUpperCase()}
-		</T>
+/** El ícono del curso. `conNivel` es para donde no se ve su nombre: ahí Inglés muestra su número. */
+export function SignoCurso({
+	curso,
+	color,
+	tam,
+	conNivel,
+}: {
+	curso: string;
+	color: string;
+	tam: number;
+	conNivel?: boolean;
+}) {
+	const nivel = conNivel ? nivelDeIngles(curso) : null;
+	const icono = <Icono n={iconoDeCurso(curso)} tam={tam} color={color} />;
+	if (nivel === null) return icono;
+	return (
+		<View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+			{icono}
+			<T l="chicoFuerte" color={color} maxFontSizeMultiplier={1}>
+				{nivel}
+			</T>
+		</View>
 	);
 }
 
@@ -243,6 +251,7 @@ export function Fila({
 	sub,
 	derecha,
 	activo,
+	alTocar = 'caret-right',
 	onPress,
 }: {
 	icono?: NombreIcono;
@@ -255,6 +264,8 @@ export function Fila({
 	derecha?: ReactNode;
 	/** Con un valor, la fila entera es un interruptor. */
 	activo?: boolean;
+	/** Lo que se ve al final cuando la fila se puede tocar. */
+	alTocar?: NombreIcono;
 	onPress?: () => void;
 }) {
 	const { C, s } = useEstilos(estilos);
@@ -285,7 +296,9 @@ export function Fila({
 				<Interruptor activo={activo} />
 			) : (
 				(!abajo && derecha) ||
-				(onPress && <Icono n="caret-right" tam={18} color={C.suave} />)
+				(onPress && (
+					<Icono n={alTocar} tam={alTocar === 'caret-right' ? 18 : 22} color={C.suave} />
+				))
 			)}
 		</Pressable>
 	);
@@ -398,7 +411,7 @@ type AccesoRapido = {
 	tono: NombreTono;
 	onPress: () => void;
 };
-/** Cuatro accesos en fila: el ícono y su nombre debajo. */
+/** Cuatro accesos en fila: el ícono y su nombre debajo. Con menos, los que hay no se estiran. */
 export function Accesos({ accesos }: { accesos: AccesoRapido[] }) {
 	const { s } = useEstilos(estilos);
 	return (
@@ -415,11 +428,15 @@ export function Accesos({ accesos }: { accesos: AccesoRapido[] }) {
 						l="chicoFuerte"
 						numberOfLines={2}
 						style={s.accesoNombre}
-						maxFontSizeMultiplier={1.15}
+						// Más grande partiría palabras como «Internacional».
+						maxFontSizeMultiplier={1}
 					>
 						{nombre}
 					</T>
 				</Pressable>
+			))}
+			{Array.from({ length: 4 - accesos.length }, (_, i) => (
+				<View key={i} style={s.acceso} />
 			))}
 		</View>
 	);

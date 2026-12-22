@@ -19,7 +19,7 @@ const iconoDe = ({ nombre }: Entrega): NombreIcono =>
 			? 'list-checks'
 			: 'file-text';
 
-/** Lo que tiene fecha límite: el pago que está por vencer y las entregas del aula virtual. */
+/** Las entregas del aula virtual y, aparte, los pagos vencidos o por vencer. */
 export function Pendientes({
 	datos,
 	ahora,
@@ -48,64 +48,72 @@ export function Pendientes({
 	const fallo = !!error && !guardado;
 	const haySitio = entregas.length <= A_LA_VISTA;
 	return (
-		<Grupo
-			titulo="Pendientes"
-			accion={haySitio ? undefined : todas ? 'Ver menos' : 'Ver todos'}
-			onAccion={() => setTodas(!todas)}
-		>
-			{(pagos.length > 0 || entregas.length > 0 || fallo) && (
-				<Lista>
-					{pagos.map((p) => (
-						<Fila
-							key={p.id}
-							icono="credit-card"
-							tono="rojo"
-							titulo={p.nombre}
-							sub={p.plazo}
-							onPress={onServicios}
-						/>
-					))}
-					{entregas.slice(0, todas ? undefined : A_LA_VISTA).map((x, i) => {
-						const curso = cursoDe(x);
-						return (
+		<>
+			<Grupo
+				titulo="Entregas"
+				accion={haySitio ? undefined : todas ? 'Ver menos' : 'Ver todos'}
+				onAccion={() => setTodas(!todas)}
+			>
+				{(entregas.length > 0 || fallo) && (
+					<Lista>
+						{entregas.slice(0, todas ? undefined : A_LA_VISTA).map((x, i) => {
+							const curso = cursoDe(x);
+							return (
+								<Fila
+									key={`${x.vence} ${i}`}
+									icono={iconoDe(x)}
+									tono={tonoDe(x.curso ?? '')}
+									titulo={x.nombre}
+									sub={x.curso}
+									derecha={
+										Date.parse(x.vence) - ahora.getTime() < DOS_DIAS ? (
+											<Etiqueta texto={plazo(x.vence, ahora)} tono="ambar" />
+										) : (
+											<T l="detalle" c="suave">
+												{plazo(x.vence, ahora)}
+											</T>
+										)
+									}
+									onPress={curso ? () => onCurso(curso) : undefined}
+								/>
+							);
+						})}
+						{fallo && (
 							<Fila
-								key={`${x.vence} ${i}`}
-								icono={iconoDe(x)}
-								tono={tonoDe(x.curso ?? '')}
-								titulo={x.nombre}
-								sub={x.curso}
-								derecha={
-									Date.parse(x.vence) - ahora.getTime() < DOS_DIAS ? (
-										<Etiqueta texto={plazo(x.vence, ahora)} tono="ambar" />
-									) : (
-										<T l="detalle" c="suave">
-											{plazo(x.vence, ahora)}
-										</T>
-									)
-								}
-								onPress={curso ? () => onCurso(curso) : undefined}
+								icono="arrows-clockwise"
+								tono="azul"
+								titulo="No se pudieron leer tus entregas"
+								sub={`${error} Toca para reintentar.`}
+								onPress={leer}
 							/>
-						);
-					})}
-					{fallo && (
-						<Fila
-							icono="arrows-clockwise"
-							tono="azul"
-							titulo="No se pudieron leer tus entregas"
-							sub={`${error} Toca para reintentar.`}
-							onPress={leer}
-						/>
-					)}
-				</Lista>
+						)}
+					</Lista>
+				)}
+				{!entregas.length && !fallo && (
+					<Vacio>
+						{leyendo
+							? 'Buscando tus entregas…'
+							: 'No tienes entregas en las próximas semanas.'}
+					</Vacio>
+				)}
+				{lector}
+			</Grupo>
+			{pagos.length > 0 && (
+				<Grupo titulo="Pagos">
+					<Lista>
+						{pagos.map((p) => (
+							<Fila
+								key={p.id}
+								icono="credit-card"
+								tono="rojo"
+								titulo={p.monto}
+								sub={[p.concepto, p.plazo].filter(Boolean).join('. ')}
+								onPress={onServicios}
+							/>
+						))}
+					</Lista>
+				</Grupo>
 			)}
-			{!entregas.length && !fallo && (
-				<Vacio>
-					{leyendo
-						? 'Buscando tus entregas…'
-						: 'No tienes entregas en las próximas semanas.'}
-				</Vacio>
-			)}
-			{lector}
-		</Grupo>
+		</>
 	);
 }

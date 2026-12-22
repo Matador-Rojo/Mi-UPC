@@ -10,9 +10,10 @@ import { Luces } from '../../navidad/Luces';
 import { useAhora } from '../../telefono/useAhora';
 import { fechaEscrita, lugarDe } from '../../upc/ciclo';
 import { type Datos } from '../../upc/datosLocales';
-import { AULA_VIRTUAL, PAGOS, RESERVAS } from '../../upc/enlaces';
+import { AULA_VIRTUAL } from '../../upc/enlaces';
 import { aIso } from '../../upc/miupc';
 import { type Pagina } from '../../web/PaginaWeb';
+import { type DetalleAcademico } from '../academico/Academico';
 import { FilaClase, momentoDe } from '../horario/FilaClase';
 import { SIN_FOTO } from '../perfil/CambiarFoto';
 import { sinVer } from './Avisos';
@@ -37,6 +38,7 @@ export function Inicio({
 	onSemana,
 	onComoLlegar,
 	onServicios,
+	onDetalle,
 	onCurso,
 	onPagina,
 }: {
@@ -50,6 +52,7 @@ export function Inicio({
 	onSemana: () => void;
 	onComoLlegar: () => void;
 	onServicios: () => void;
+	onDetalle: (d: DetalleAcademico) => void;
 	onCurso: (c: CursoAula) => void;
 	onPagina: (p: Pagina) => void;
 }) {
@@ -114,31 +117,32 @@ export function Inicio({
 				/>
 				{navidad && <Luces />}
 			</View>
+			{/* Aula virtual, pagos y cubículos están en Servicios: aquí no se repiten. */}
 			<Accesos
 				accesos={[
 					{
-						icono: 'laptop',
-						nombre: 'Aula virtual',
-						tono: 'rosa',
-						onPress: () => onPagina(AULA_VIRTUAL),
-					},
-					{
-						icono: 'calendar-blank',
+						icono: 'clock',
 						nombre: 'Horario',
 						tono: 'indigo',
 						onPress: onHorario,
 					},
 					{
-						icono: 'credit-card',
-						nombre: 'Pagos',
+						icono: 'exam',
+						nombre: 'Historial',
 						tono: 'verde',
-						onPress: () => onPagina(PAGOS),
+						onPress: () => onDetalle('Historial'),
 					},
 					{
-						icono: 'users-three',
-						nombre: 'Cubículos',
+						icono: 'tree-structure',
+						nombre: 'Malla',
+						tono: 'azul',
+						onPress: () => onDetalle('Malla'),
+					},
+					{
+						icono: 'calendar-star',
+						nombre: 'Calendario',
 						tono: 'naranja',
-						onPress: () => onPagina(RESERVAS),
+						onPress: () => onDetalle('Calendario'),
 					},
 				]}
 			/>

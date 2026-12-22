@@ -15,6 +15,7 @@ const CANALES: Record<TipoAviso, string> = {
 	entregas: 'Entregas',
 	pagos: 'Pagos',
 };
+const CANAL_VERSION = 'version';
 
 // Sin esto, un aviso que llega con la app abierta no se muestra.
 Notifications.setNotificationHandler({
@@ -43,6 +44,10 @@ const crearCanales = async () => {
 			name,
 			importance: id === 'clases' ? AndroidImportance.HIGH : AndroidImportance.DEFAULT,
 		});
+	await Notifications.setNotificationChannelAsync(CANAL_VERSION, {
+		name: 'Versiones nuevas',
+		importance: AndroidImportance.DEFAULT,
+	});
 };
 
 export const tienePermiso = async () => (await Notifications.getPermissionsAsync()).granted;
@@ -93,3 +98,19 @@ export const programarAvisos = (datos: Datos | null) =>
 	(cola = cola
 		.then(() => programar(datos))
 		.catch((x) => registrar('Avisos', `No se pudieron programar: ${(x as Error).message}`)));
+
+/** Avisa ahora mismo de una versión nueva. Al tocarlo, la app la descarga. */
+export async function avisarVersion(version: string) {
+	if (!(await tienePermiso())) return false;
+	await crearCanales();
+	await Notifications.scheduleNotificationAsync({
+		identifier: CANAL_VERSION,
+		content: {
+			title: `Mi UPC ${version} ya está disponible`,
+			body: 'Toca para actualizar.',
+			data: { tipo: CANAL_VERSION },
+		},
+		trigger: { channelId: CANAL_VERSION },
+	});
+	return true;
+}

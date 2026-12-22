@@ -19,20 +19,41 @@ import {
 	type Horario,
 } from './miupc.ts';
 
-export type Evaluacion = { nombre: string; peso: number; nota: string | null };
-export type Faltas = { faltas: number; dictadas: number; porcentaje: number | null };
+export type Evaluacion = {
+	nombre: string;
+	/** Como la llama la fórmula: PC1. */
+	sigla?: string | null;
+	peso: number;
+	nota: string | null;
+};
+export type Falta = { fecha: string | null; hora: string | null };
+export type Faltas = {
+	faltas: number;
+	dictadas: number;
+	porcentaje: number | null;
+	programadas?: number | null;
+	/** Cuándo fue cada una, de la más reciente a la más antigua. */
+	registros?: Falta[];
+};
+export type Profesor = { nombre: string; correo: string | null };
 export type CursoCiclo = {
 	codigo: string;
 	seccion: string;
 	nombre: string;
 	modalidad: string | null;
 	creditos: number | null;
+	/** El principal. */
 	profesor: string | null;
-	correoProfesor: string | null;
+	profesores?: Profesor[];
+	/** «Primera vez», «Segunda vez»… */
+	vez?: string | null;
 	/** Como lo escribe UPC: 202620. */
 	periodo: string | null;
 	/** Sin definir: no se pudo leer. Vacía: UPC todavía no publica notas. */
 	notas?: Evaluacion[];
+	formula?: string | null;
+	/** UPC lo marcó como desaprobado por inasistencia. */
+	dpi?: boolean;
 	/** null: UPC no registra asistencia en este curso. */
 	faltas?: Faltas | null;
 };
@@ -46,6 +67,8 @@ export type CursoMalla = {
 	estado: string | null;
 };
 export type Situacion = {
+	/** Falta en lo guardado antes de la 1.2.1. */
+	asignaturas?: Avance;
 	creditos: Avance;
 	electivos: Avance;
 	ingles: Avance;
@@ -106,28 +129,58 @@ const enlace = (v: unknown) => {
 	return url && hostDe(url) ? url : null;
 };
 
+const VECES = ['Primera', 'Segunda', 'Tercera', 'Cuarta'];
+/** UPC lo da como número o con palabras. */
+export function aVez(v: unknown) {
+	const s = texto(String(v ?? ''));
+	if (!s) return null;
+	const n =
+		numero(s) ?? VECES.findIndex((x) => llave(s).startsWith(x.slice(0, 5).toLowerCase())) + 1;
+	return VECES[n - 1] ? `${VECES[n - 1]} vez` : numero(s) === null ? enFrase(s) : null;
+}
+const esSi = (v: unknown) => /^(s|si|sí|y|true|1)$/i.test(String(v));
+
 export const aCursos = (data: unknown): CursoCiclo[] =>
 	filas(data)
 		.filter((x) => objeto(x.curso) && texto(x.curso.codCurso))
 		.map(({ curso: c, profe }) => {
 			const lista = Array.isArray(profe) ? profe.filter(objeto) : [];
-			const p = lista.find((x) => /^(s|si|sí|y|true|1)$/i.test(String(x.docentePrincipal)));
-			const docente = p ?? lista[0];
-			const nombre = [docente?.nombresDocente, docente?.apellidosDocente]
-				.map(texto)
-				.filter(Boolean)
-				.join(' ');
+			const profesores = lista
+				.sort((a, b) => Number(esSi(b.docentePrincipal)) - Number(esSi(a.docentePrincipal)))
+				.flatMap((x) => {
+					const nombre = [x.nombresDocente, x.apellidosDocente]
+						.map(texto)
+						.filter(Boolean)
+						.join(' ');
+					return nombre
+						? { nombre: enNombre(nombre), correo: texto(x.emailDocente) }
+						: [];
+				});
 			return {
 				codigo: String(c.codCurso),
 				seccion: String(c.seccion ?? ''),
 				nombre: enFrase(texto(c.descEspecialCurso) ?? String(c.codCurso)),
 				modalidad: texto(c.modalidad),
 				creditos: numero(c.creditos),
-				profesor: nombre ? enNombre(nombre) : null,
-				correoProfesor: texto(docente?.emailDocente),
+				profesor: profesores[0]?.nombre ?? null,
+				profesores,
+				vez: aVez(c.cursado_por),
 				periodo: texto(String(c.periodo ?? '')),
 			};
 		});
+
+function aSigla(n: Fila) {
+	const tipo = texto(n.codTipoPrueba);
+	return tipo && tipo + (numero(String(n.numPrueba ?? '')) ?? '');
+}
+/** La fórmula de la nota final, tal como la publica UPC. */
+export const aFormula = (data: unknown) => (objeto(data) ? sinHtml(data.dscFormula) : null);
+/** La evaluación que no se pudo dar por pasar el límite de faltas. */
+export const esDpiLaNota = ({ nota }: { nota: unknown }) => /^dpi$/i.test(String(nota));
+export const esDpi = (data: unknown) =>
+	objeto(data) &&
+	(/^dpi$/i.test(String(data.notaFinal)) ||
+		filas(data.notas ?? []).some((n) => esSi(n.es_dpi) || esDpiLaNota({ nota: n.nota })));
 
 export const aEvaluaciones = (data: unknown): Evaluacion[] =>
 	objeto(data)
@@ -137,8 +190,11 @@ export const aEvaluaciones = (data: unknown): Evaluacion[] =>
 				if (!peso) return [];
 				return {
 					nombre: enFrase(texto(n.desTipoPrueba) ?? String(n.codTipoPrueba ?? 'Nota')),
+					sigla: aSigla(n),
 					peso,
-					nota: texto(typeof n.nota === 'number' ? String(n.nota) : n.nota),
+					nota: esSi(n.es_dpi)
+						? 'DPI'
+						: texto(typeof n.nota === 'number' ? String(n.nota) : n.nota),
 				};
 			})
 		: [];
@@ -146,11 +202,23 @@ export const aEvaluaciones = (data: unknown): Evaluacion[] =>
 export function aFaltas(data: unknown): Faltas | null {
 	if (!objeto(data)) return null;
 	const faltas = numero(data.clasesInasistidas),
-		dictadas = numero(data.clasesDictadas) ?? numero(data.clasesProgramadas);
+		programadas = numero(data.clasesProgramadas),
+		dictadas = numero(data.clasesDictadas) ?? programadas;
 	if (faltas === null || dictadas === null) return null;
 	const porcentaje = numero(String(data.porcentajeInasistidas ?? '').replace('%', ''));
-	return { faltas, dictadas, porcentaje };
+	const registros = filas(data.registrosInasistidas ?? [])
+		.filter((r) => !/^asisti/i.test(String(r.estado)))
+		.map((r) => ({ fecha: aFecha(r.fecha), hora: aHora(r.hora) }))
+		.sort((a, b) => ((b.fecha ?? '') + b.hora).localeCompare((a.fecha ?? '') + a.hora));
+	return { faltas, dictadas, porcentaje, programadas, registros };
 }
+/** Con más de la cuarta parte de las clases perdidas, hay DPI: no se puede dar la última evaluación, pero el curso aún se puede aprobar. */
+export const maximoFaltas = ({ programadas }: Faltas) =>
+	programadas ? Math.floor(programadas * 0.25) : null;
+export const enDpi = ({ dpi, faltas }: CursoCiclo) => {
+	const maximo = faltas ? maximoFaltas(faltas) : null;
+	return !!dpi || (maximo !== null && faltas!.faltas > maximo);
+};
 
 const aAvance = (nombre: string, v: unknown): Avance => {
 	const x = objeto(v) ? v : {};
@@ -173,8 +241,21 @@ export function aSituacion(d: unknown): Situacion {
 	});
 	const es = (c: Fila, estado: RegExp) => estado.test(String(c.estado));
 	const ingles = aAvance('Inglés', egreso.nivelIngles);
+	const resumen: Fila = d.resumenCumplimientoAsignaturasObligatorias ?? {};
+	const obligatorias = niveles.flatMap((n) => n.cursos);
+	const cumplidas = obligatorias.filter((c) => es(c, /^cumplid/i)).length;
 	return {
-		creditos: aAvance('Créditos', d.resumenCumplimientoAsignaturasObligatorias?.creditos),
+		asignaturas: aAvance(
+			'Asignaturas',
+			objeto(resumen.asignaturas)
+				? resumen.asignaturas
+				: {
+						cumplido: cumplidas,
+						aCumplir: obligatorias.length,
+						porcentaje: (100 * cumplidas) / (obligatorias.length || 1),
+					}
+		),
+		creditos: aAvance('Créditos', resumen.creditos),
 		electivos: aAvance('Electivos', d.resumenCumplimientoCreditosElectivos),
 		ingles,
 		egreso: [
@@ -220,14 +301,18 @@ export const aCalendario = (data: unknown): Fecha[] =>
 		})
 		.sort((a, b) => a.desde.localeCompare(b.desde));
 
-export const aPagos = (data: unknown): Pago[] =>
+export const PAGO_SIN_NOMBRE = 'Pago pendiente';
+/** UPC pone la carrera entre los textos de cada pago: no dice qué se paga, así que se salta. */
+export const aPagos = (data: unknown, carrera = ''): Pago[] =>
 	filas(data)
 		.flatMap((g) => filas(g.clientes ?? []).flatMap((c) => filas(c.documentos ?? [])))
 		.map((d) => {
 			const monto = numero(d.totalFacturado) ?? numero(d.montoTotal) ?? 0;
-			const nombre = Array.isArray(d.descripcion)
-				? d.descripcion.map((x: Fila) => sinHtml(x?.texto)).find(Boolean)
-				: sinHtml(d.descripcion);
+			const nombre = (
+				Array.isArray(d.descripcion) ? d.descripcion : [{ texto: d.descripcion }]
+			)
+				.map((x: Fila) => sinHtml(x?.texto))
+				.find((x: string | null) => x && llave(x) !== llave(carrera));
 			const cuota = texto(String(d.cuota ?? '')),
 				numeroCuota = cuota && Number(cuota) ? String(Number(cuota)) : null;
 			return {
@@ -235,7 +320,7 @@ export const aPagos = (data: unknown): Pago[] =>
 					? `Cuota ${numeroCuota}`
 					: nombre
 						? enFrase(nombre)
-						: 'Pago pendiente',
+						: PAGO_SIN_NOMBRE,
 				vence: aFecha(d.fechaVencimiento),
 				monto: `${texto(d.simboloMoneda) ?? 'S/'} ${monto.toFixed(2).replace(/\B(?=(\d{3})+(?=\.))/g, ',')}`,
 				cuota: numeroCuota,
@@ -404,7 +489,11 @@ export async function leerCiclo(a: Acceso, p: Fila): Promise<{ ciclo: Ciclo; fal
 				]);
 				return {
 					...c,
-					...(notas.status === 'fulfilled' && { notas: aEvaluaciones(notas.value) }),
+					...(notas.status === 'fulfilled' && {
+						notas: aEvaluaciones(notas.value),
+						formula: aFormula(notas.value),
+						dpi: esDpi(notas.value),
+					}),
 					...(faltas.status === 'fulfilled' && { faltas: aFaltas(faltas.value) }),
 				};
 			})
@@ -433,7 +522,8 @@ export async function leerCiclo(a: Acceso, p: Fila): Promise<{ ciclo: Ciclo; fal
 			),
 		pagos: async () =>
 			aPagos(
-				(await dato(`/Pagos/v1/MisPagosInterna/${a.codigo}`, {}, { sinDatos: nada })) ?? []
+				(await dato(`/Pagos/v1/MisPagosInterna/${a.codigo}`, {}, { sinDatos: nada })) ?? [],
+				texto(p.desPrograma) ?? ''
 			),
 		tramites: async () =>
 			aTramites(
@@ -507,13 +597,13 @@ export async function leerCiclo(a: Acceso, p: Fila): Promise<{ ciclo: Ciclo; fal
 
 // --- Cálculos de pantalla ---
 
-/** Promedio con lo publicado y lo que hace falta en lo que queda. Con una nota en letras (NR, DPI) no se calcula: UPC decide cuánto vale. */
+/** Promedio con lo publicado y lo que hace falta en lo que queda. El DPI vale 0; con otra nota en letras (NR) no se calcula: UPC decide cuánto vale. */
 export function promedio(notas: Evaluacion[], meta: number) {
 	let suma = 0,
 		hecho = 0,
 		resta = 0;
 	for (const { peso, nota } of notas) {
-		const n = numero(nota);
+		const n = esDpiLaNota({ nota }) ? 0 : numero(nota);
 		if (nota !== null && n === null) return { va: null, necesita: null };
 		if (n === null) resta += peso;
 		else {
@@ -613,7 +703,8 @@ export function notasNuevas(antes: CursoCiclo[] | undefined, ahora: CursoCiclo[]
 	});
 }
 
-const llave = (v: string) =>
+/** Un nombre sin tildes, mayúsculas ni signos, para comparar. */
+export const llave = (v: string) =>
 	v
 		.normalize('NFD')
 		.replace(/\p{M}/gu, '')
@@ -622,6 +713,17 @@ const llave = (v: string) =>
 		.trim();
 /** Une un curso de Mi UPC con el suyo en el aula virtual: los dos sistemas usan códigos distintos. */
 export const mismoCurso = (a: string, b: string) => llave(a) === llave(b);
+/** Primero los de la carrera, después los electivos (los que no están en la malla obligatoria) y al final los de inglés. */
+export function enOrden<C extends { nombre: string }>(cursos: C[], malla: CursoMalla[] = []) {
+	const obligatorios = new Set(malla.map((c) => llave(c.nombre)));
+	const lugar = ({ nombre }: C) =>
+		/^ingles\b/.test(llave(nombre))
+			? 2
+			: malla.length && !obligatorios.has(llave(nombre))
+				? 1
+				: 0;
+	return [...cursos].sort((a, b) => lugar(a) - lugar(b));
+}
 /** Los cursos en un orden que no cambia entre lecturas: su lugar decide el color de cada uno. */
 export function cursosConocidos(cursos: { nombre: string }[] = [], clases: Clase[] = []) {
 	const unicos = (nombres: string[]) => [...new Set(nombres.map(llave))].sort();

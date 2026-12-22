@@ -1,10 +1,9 @@
-import * as Clipboard from 'expo-clipboard';
-import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Icono } from '../../diseno/Icono';
 import { Lista } from '../../diseno/piezas';
 import { enModos, esOscuro, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
+import { useCopiar } from '../../telefono/useCopiar';
 import { enNombre, sedeEn } from '../../upc/ciclo';
 import { type Alumno } from '../../upc/miupc';
 import { SIN_FOTO } from './CambiarFoto';
@@ -40,10 +39,10 @@ export function Identidad({ alumno, foto }: { alumno: Alumno; foto: string | nul
 
 function Dato({ nombre, valor }: { nombre: string; valor: string }) {
 	const { C, s } = useEstilos(estilos);
-	const [copiado, setCopiado] = useState(false);
+	const { copiado, copiar } = useCopiar();
 	return (
 		<Pressable
-			onPress={() => void Clipboard.setStringAsync(valor).then(() => setCopiado(true))}
+			onPress={() => void copiar(valor)}
 			style={({ pressed }) => [s.dato, pressed && s.presionado]}
 			accessibilityRole="button"
 			accessibilityLabel={`${nombre}: ${valor}. Copiar`}

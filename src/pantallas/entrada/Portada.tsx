@@ -7,8 +7,7 @@ import { L } from '../../diseno/letras';
 import { Boton } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
-import { LogoEsquina } from './LogoEsquina';
-import { useMedidas } from './medidas';
+import { colorLogo, useMedidas } from './medidas';
 
 const FRASE = ['TODA TU', 'VIDA EN', 'LA UPC'];
 
@@ -26,7 +25,7 @@ export function Portada({
 	onRecuperar: () => void;
 	onActivar: () => void;
 }) {
-	const { C, s } = useEstilos(estilos);
+	const { modo, C, s } = useEstilos(estilos);
 	const { width, height, centro, esquina, grande } = useMedidas();
 	const { bottom } = useSafeAreaInsets();
 	/** Solo se mueve si se dibujó durante la entrada de la app; al cerrar sesión aparece quieta. */
@@ -106,7 +105,7 @@ export function Portada({
 				<View style={s.nombre}>
 					{/* Durante la entrada, este logo es el que viaja por encima. */}
 					<View style={{ opacity: enCurso ? 0 : 1 }}>
-						<LogoEsquina tam={esquina.lado} />
+						<Dibujo n="logo" tam={esquina.lado} color={colorLogo(C, modo)} />
 					</View>
 					<Animated.View
 						style={

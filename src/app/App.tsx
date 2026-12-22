@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Button, StyleSheet, Text, View } from 'react-native';
 import { prepararAlmacen } from '../telefono/almacen';
+import '../telefono/versionEnFondo';
 import { Aplicacion } from './Aplicacion';
 
 /** Abre los datos guardados y, con ellos listos, la app. */

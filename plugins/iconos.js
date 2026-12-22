@@ -46,8 +46,14 @@ const xmlAdaptativo = (recurso) => `<?xml version="1.0" encoding="utf-8"?>
 
 const codigoModulo = (paquete) => `package ${paquete}
 
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.Application
 import android.content.ComponentName
+import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Bundle
+import android.os.PowerManager
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -65,49 +71,85 @@ ${ALIASES.map((i) => `      "${i.id}" to "${i.alias}"`).join(',\n')}
   @ReactMethod
   fun obtenerIcono(promise: Promise) {
     try {
-      val pm = ctx.packageManager
-      val pkg = ctx.packageName
-      for ((id, alias) in ALIASES) {
-        val state = pm.getComponentEnabledSetting(ComponentName(pkg, "$pkg$alias"))
-        if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-          promise.resolve(id)
-          return
-        }
-      }
-      promise.resolve("claro")
+      promise.resolve(activo())
     } catch (e: Exception) {
       promise.reject("ICONO_ERROR", e.message, e)
     }
   }
 
+  private var pendiente: String? = null
+
+  init {
+    (ctx.applicationContext as Application).registerActivityLifecycleCallbacks(
+      object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityStopped(activity: Activity) {
+          val id = pendiente ?: return
+          if (!salio(activity)) return
+          pendiente = null
+          try {
+            cambiarIcono(id)
+          } catch (e: Exception) {
+            // Sigue anotado en la app: se intenta otra vez cuando se vuelva a abrir.
+          }
+        }
+        override fun onActivityCreated(activity: Activity, estado: Bundle?) {}
+        override fun onActivityStarted(activity: Activity) {}
+        override fun onActivityResumed(activity: Activity) {}
+        override fun onActivityPaused(activity: Activity) {}
+        override fun onActivitySaveInstanceState(activity: Activity, estado: Bundle) {}
+        override fun onActivityDestroyed(activity: Activity) {}
+      }
+    )
+  }
+
+  // Android cierra la app al cambiar el ícono. Con la pantalla bloqueada, o con la cámara o la galería
+  // abiertas encima, el alumno piensa volver: ahí no se toca.
+  @Suppress("DEPRECATION")
+  private fun salio(activity: Activity): Boolean {
+    if (activity.isChangingConfigurations) return false
+    if (!(ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive) return false
+    val tareas = (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).appTasks
+    val encima = tareas.mapNotNull { it.taskInfo }.firstOrNull { it.id == activity.taskId }?.topActivity
+    return encima == null || encima.className == activity.javaClass.name
+  }
+
+  // El cambio se hace al salir de la app. Con null no se cambia nada.
   @ReactMethod
-  fun cambiarIcono(id: String, promise: Promise) {
-    if (!ALIASES.containsKey(id)) {
+  fun programarIcono(id: String?, promise: Promise) {
+    if (id != null && !ALIASES.containsKey(id)) {
       promise.reject("ICONO_INVALIDO", "Ícono desconocido: $id")
       return
     }
-    try {
-      val pm = ctx.packageManager
-      val pkg = ctx.packageName
-      val objetivo = ALIASES[id]!!
+    pendiente = id?.takeIf { it != activo() }
+    promise.resolve(null)
+  }
 
-      // Activa primero el alias nuevo y luego desactiva los demás para que el launcher nunca pierda el acceso directo.
+  private fun activo(): String {
+    val pm = ctx.packageManager
+    val pkg = ctx.packageName
+    return ALIASES.entries.firstOrNull { (_, alias) ->
+      pm.getComponentEnabledSetting(ComponentName(pkg, "$pkg$alias")) ==
+        PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+    }?.key ?: "claro"
+  }
+
+  private fun cambiarIcono(id: String) {
+    val pm = ctx.packageManager
+    val pkg = ctx.packageName
+    val objetivo = ALIASES[id]!!
+    // Activa primero el alias nuevo y luego desactiva los demás para que el launcher nunca pierda el acceso directo.
+    pm.setComponentEnabledSetting(
+      ComponentName(pkg, "$pkg$objetivo"),
+      PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    for ((otroId, otroAlias) in ALIASES) {
+      if (otroId == id) continue
       pm.setComponentEnabledSetting(
-        ComponentName(pkg, "$pkg$objetivo"),
-        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+        ComponentName(pkg, "$pkg$otroAlias"),
+        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
         PackageManager.DONT_KILL_APP
       )
-      for ((otroId, otroAlias) in ALIASES) {
-        if (otroId == id) continue
-        pm.setComponentEnabledSetting(
-          ComponentName(pkg, "$pkg$otroAlias"),
-          PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-          PackageManager.DONT_KILL_APP
-        )
-      }
-      promise.resolve(id)
-    } catch (e: Exception) {
-      promise.reject("ICONO_ERROR", e.message, e)
     }
   }
 }

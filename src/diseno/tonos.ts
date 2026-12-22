@@ -1,6 +1,5 @@
 import { createContext, useContext } from 'react';
 import { lugarDeColor } from '../upc/ciclo';
-import { type NombreDibujo } from './Dibujo';
 import { enModos, useColores, type ModoColor } from './tema';
 
 /** Un color por curso, igual en toda la app. El rojo no está: queda para la marca y los exámenes. El último, gris, es para los desconocidos. */
@@ -157,13 +156,3 @@ export function useTonoCurso() {
 	const conocidos = useContext(CursosConocidos);
 	return (curso: string) => cursos[lugarDeColor(curso, conocidos, cursos.length)];
 }
-
-const DIBUJOS: [RegExp, NombreDibujo][] = [
-	[/f[ií]sic|qu[ií]mic|biolog|ciencia/i, 'atomo'],
-	[/c[aá]lculo|matem[aá]t|[aá]lgebra|geometr|ecuacion|num[eé]ric/i, 'funcion'],
-	[/estad[ií]st|probabil|econom|finan|contab|datos|marketing/i, 'barras'],
-	[/proces|producci|operacion|industri|log[ií]stic|manufact|material/i, 'fabrica'],
-	[/[eé]tic|derech|legal|ciudadan|constituc|justicia/i, 'balanza'],
-];
-/** El dibujo de un curso por su nombre; sin uno propio, se muestra su inicial. */
-export const dibujoDe = (curso: string) => DIBUJOS.find(([r]) => r.test(curso))?.[1] ?? null;

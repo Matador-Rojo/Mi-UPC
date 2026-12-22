@@ -18,14 +18,15 @@ import { BorrarDatos } from './BorrarDatos';
 import { CambiarFoto } from './CambiarFoto';
 import { IconoApp } from './IconoApp';
 import { Identidad } from './Identidad';
-import { RegistroEventos } from './RegistroEventos';
+import { Informar } from './Informar';
 import { SelectorTema } from './SelectorTema';
 
-type Vista = 'icono' | 'foto' | 'registro';
+type Vista = 'icono' | 'foto' | 'informar';
 
 /** Quién eres, cómo se ve la app y a quién pedir ayuda. */
 export function Perfil({
 	datos,
+	cargando,
 	foto,
 	ajustes,
 	actualizaciones,
@@ -34,6 +35,7 @@ export function Perfil({
 	onVolver,
 }: {
 	datos: Datos;
+	cargando: boolean;
 	foto: Sesion['foto'];
 	ajustes: Ajustes;
 	actualizaciones: Actualizaciones;
@@ -56,7 +58,9 @@ export function Perfil({
 				onVolver={cerrar}
 			/>
 		),
-		registro: <RegistroEventos onVolver={cerrar} />,
+		informar: (
+			<Informar version={actualizaciones.version} tema={ajustes.tema} onVolver={cerrar} />
+		),
 	};
 	return (
 		<View style={s.todo}>
@@ -106,14 +110,13 @@ export function Perfil({
 								}
 								onPress={() => setVista('foto')}
 							/>
-							<FilaActualizar {...actualizaciones} />
 						</Lista>
 					</Grupo>
-					<Ayuda
-						version={actualizaciones.version}
-						onPagina={onPagina}
-						onRegistro={() => setVista('registro')}
+					<Versiones
+						actualizaciones={actualizaciones}
+						onInformar={() => setVista('informar')}
 					/>
+					<Ayuda version={actualizaciones.version} onPagina={onPagina} />
 					<View style={s.final}>
 						<Boton
 							tipo="suave"
@@ -123,7 +126,9 @@ export function Perfil({
 						/>
 						<BorrarDatos />
 						<T l="detalle" c="suave" style={s.centro}>
-							Datos de Mi UPC actualizados {cuando(datos.comprobado)}
+							{cargando
+								? 'Actualizando tus datos…'
+								: `Datos de Mi UPC actualizados ${cuando(datos.comprobado)}`}
 						</T>
 					</View>
 				</Subpantalla>
@@ -133,32 +138,51 @@ export function Perfil({
 	);
 }
 
-function FilaActualizar({ version, nueva, buscando, progreso, buscar, instalar }: Actualizaciones) {
+function Versiones({
+	actualizaciones: { version, nueva, buscando, progreso, buscar, instalar, verNovedades },
+	onInformar,
+}: {
+	actualizaciones: Actualizaciones;
+	onInformar: () => void;
+}) {
 	const ocupada = buscando || progreso !== null;
 	const tamano = nueva && formatearTamano(nueva.tamano);
-	const estado =
-		progreso !== null
-			? `Descargando y verificando… ${progreso}%`
-			: buscando
-				? 'Buscando actualizaciones…'
-				: nueva
-					? `Nueva versión ${nueva.version}${tamano ? ` (${tamano})` : ''}`
-					: `Versión ${version}. Toca para buscar`;
 	return (
-		<Fila
-			icono="arrows-clockwise"
-			tono="verde"
-			titulo="Actualizaciones"
-			sub={estado}
-			derecha={
-				nueva && !ocupada ? (
-					<T l="detalleFuerte" c="enlace">
-						Instalar
-					</T>
-				) : undefined
-			}
-			onPress={ocupada ? undefined : nueva ? instalar : buscar}
-		/>
+		<Grupo titulo="Actualizaciones">
+			<Lista>
+				<Fila
+					icono={nueva ? 'cloud-arrow-down' : 'arrows-clockwise'}
+					tono="verde"
+					titulo={
+						nueva ? `Instalar la versión ${nueva.version}` : 'Buscar actualizaciones'
+					}
+					sub={
+						progreso !== null
+							? `Descargando y verificando… ${progreso}%`
+							: buscando
+								? 'Buscando…'
+								: nueva
+									? [`Tienes la ${version}`, tamano].filter(Boolean).join('. ')
+									: `Tienes la versión ${version}`
+					}
+					onPress={ocupada ? undefined : nueva ? instalar : buscar}
+				/>
+				<Fila
+					icono="sparkle"
+					tono="indigo"
+					titulo="Novedades de esta versión"
+					sub={`Qué trajo la ${version}`}
+					onPress={verNovedades}
+				/>
+				<Fila
+					icono="chat-text"
+					tono="naranja"
+					titulo="Informar un problema"
+					sub="O contarnos una idea"
+					onPress={onInformar}
+				/>
+			</Lista>
+		</Grupo>
 	);
 }
 

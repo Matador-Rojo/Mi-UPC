@@ -54,4 +54,4 @@ La Universidad Peruana de Ciencias Aplicadas (UPC) conserva la titularidad del l
 
 ## Almacenamiento local
 
-`expo-sqlite`, `expo-file-system`, `expo-secure-store` y `expo-notifications` son módulos de Expo con licencia MIT. El cifrado de SQLite usa [SQLCipher Community Edition](https://github.com/sqlcipher/sqlcipher/blob/master/LICENSE), de Zetetic, bajo BSD de tres cláusulas.
+`expo-sqlite`, `expo-file-system`, `expo-secure-store`, `expo-notifications`, `expo-background-task` y `expo-task-manager` son módulos de Expo con licencia MIT. El cifrado de SQLite usa [SQLCipher Community Edition](https://github.com/sqlcipher/sqlcipher/blob/master/LICENSE), de Zetetic, bajo BSD de tres cláusulas.

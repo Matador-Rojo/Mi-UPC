@@ -1,10 +1,11 @@
 import { BlurTargetView } from 'expo-blur';
 import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { ConAnimaciones, Entrada, Sentido } from '../diseno/animacion';
+import { AvisoBreve } from '../diseno/AvisoBreve';
 import { Dialogos } from '../diseno/Dialogos';
 import { Escena } from '../diseno/Escena';
 import { Lienzo } from '../diseno/Lienzo';
@@ -19,6 +20,7 @@ import { AnimacionEntrada, INICIO_ENTRADA } from '../pantallas/entrada/Animacion
 import { Bienvenida } from '../pantallas/entrada/Bienvenida';
 import { Cargando } from '../pantallas/inicio/Cargando';
 import { Tiu } from '../pantallas/tiu/Tiu';
+import { prepararIcono } from '../telefono/iconosNativo';
 import { conExamenes, cursosConocidos } from '../upc/ciclo';
 import { type Datos } from '../upc/datosLocales';
 import { Abierto } from './Abierto';
@@ -30,6 +32,7 @@ import { useAjustes, type Ajustes } from './useAjustes';
 import { useAvisoTocado } from './useAvisoTocado';
 import { useFuentes } from './useFuentes';
 import { useNavegacion } from './useNavegacion';
+import { usePrimeraVez } from './usePrimeraVez';
 import { useSesion, type Falla, type Sesion } from './useSesion';
 
 /** Qué se ve en cada momento: la entrada, la portada, Microsoft o la app con los datos del alumno. */
@@ -38,16 +41,19 @@ export function Aplicacion() {
 	const fuentes = useFuentes();
 	const sesion = useSesion();
 	const navegacion = useNavegacion();
+	const preguntando = usePrimeraVez(fuentes, ajustes);
 	const [entrando, setEntrando] = useState(true);
 	const [reloj] = useState(() => new Animated.Value(INICIO_ENTRADA));
 	const actualizaciones = useActualizaciones(entrando, navegacion.abrir);
 	const { datos, falla } = sesion;
-	useAvisoTocado(!!datos, navegacion);
+	useAvisoTocado(!!datos, navegacion, actualizaciones.ponerseAlDia);
 	useAvisoNavidad(
 		!!datos && !entrando && !sesion.entrando && !actualizaciones.conNovedades,
 		ajustes.modo,
 		{ activado: ajustes.navidad, onActivar: () => ajustes.onNavidad(true) }
 	);
+	const conSesion = !!datos && !sesion.entrando;
+	useEffect(() => void prepararIcono(conSesion), [conSesion]);
 	const enTiu = !!datos && !sesion.entrando && navegacion.encima === 'TIU';
 	// El TIU se ve siempre como el oficial.
 	const modo = enTiu ? 'claro' : ajustes.modo;
@@ -106,7 +112,8 @@ export function Aplicacion() {
 							{entrando && (
 								<AnimacionEntrada
 									reloj={reloj}
-									listo={fuentes}
+									// Las preguntas salen sobre el logo quieto y la entrada sigue desde ahí.
+									listo={fuentes && !preguntando}
 									aPortada={!datos && !sesion.entrando}
 									conAnimaciones={ajustes.animaciones}
 									onTerminar={() => setEntrando(false)}
@@ -119,6 +126,7 @@ export function Aplicacion() {
 									onFin={ajustes.onOndaFin}
 								/>
 							)}
+							<AvisoBreve />
 							<Dialogos />
 						</SafeAreaProvider>
 					</Entrada.Provider>
@@ -234,9 +242,9 @@ function mensajeDe(
 	return progreso !== null
 		? { texto: `Descargando Mi UPC ${nueva.version}… ${progreso}%`, acciones: [] }
 		: {
-				texto: `Mi UPC ${nueva.version} está lista`,
+				texto: `Ya salió la ${nueva.version}`,
 				acciones: [
-					{ texto: 'Después', onPress: omitir },
+					{ texto: 'Ahora no', onPress: omitir },
 					{ texto: 'Actualizar', onPress: instalar },
 				],
 			};

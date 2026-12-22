@@ -1,21 +1,10 @@
-import { type NombreIcono } from '../../diseno/Icono';
 import { Subpantalla } from '../../diseno/Pantalla';
 import { Fila, Lista } from '../../diseno/piezas';
 import { type Servicio } from '../../upc/ciclo';
 import { type Pagina } from '../../web/PaginaWeb';
+import { masServicios } from './iconosServicio';
 
-const iconoDe = (nombre: string): NombreIcono =>
-	/bibliotec/i.test(nombre)
-		? 'books'
-		: /cub[ií]culo|reserva|sala/i.test(nombre)
-			? 'users-three'
-			: /tienda/i.test(nombre)
-				? 'shopping-bag'
-				: /aula/i.test(nombre)
-					? 'laptop'
-					: 'globe';
-
-/** La lista completa de servicios que publica Mi UPC. */
+/** Los servicios de la UPC que no se ven en la pantalla de Servicios. */
 export function Catalogo({
 	servicios,
 	onPagina,
@@ -26,13 +15,13 @@ export function Catalogo({
 	onVolver: () => void;
 }) {
 	return (
-		<Subpantalla titulo="Todos los servicios" onVolver={onVolver}>
+		<Subpantalla titulo="Otros servicios" onVolver={onVolver}>
 			<Lista>
-				{servicios.map((x) => (
+				{masServicios(servicios).otros.map((x) => (
 					<Fila
 						key={x.nombre}
-						icono={iconoDe(x.nombre)}
-						tono="indigo"
+						icono={x.icono}
+						tono={x.tono}
 						titulo={x.nombre}
 						onPress={() => onPagina({ titulo: x.nombre, url: x.url })}
 					/>

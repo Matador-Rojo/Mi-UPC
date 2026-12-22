@@ -3,7 +3,6 @@ import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-nat
 import { suave, tramo } from '../../diseno/animacion';
 import { Dibujo } from '../../diseno/Dibujo';
 import { useColores } from '../../diseno/tema';
-import { LogoEsquina } from './LogoEsquina';
 import { colorLogo, useMedidas } from './medidas';
 
 /** Antes de cero no se mueve nada: si el teléfono se traba al arrancar, lo que se pierde es esto. */
@@ -34,12 +33,13 @@ export function AnimacionEntrada({
 	const { centro, esquina, grande } = useMedidas();
 	const [logoListo, setLogoListo] = useState(false);
 	/** `null` mientras no se sabe si el teléfono tiene las animaciones apagadas. */
-	const [quieta, setQuieta] = useState<boolean | null>(conAnimaciones ? null : true);
+	const [reducido, setReducido] = useState<boolean | null>(null);
+	const quieta = conAnimaciones ? reducido : true;
 	useEffect(() => {
 		let vivo = true;
 		void AccessibilityInfo.isReduceMotionEnabled()
 			.catch(() => false)
-			.then((reducido) => vivo && setQuieta((q) => q ?? reducido));
+			.then((si) => vivo && setReducido(si));
 		const espera = setTimeout(() => setLogoListo(true), ESPERA);
 		return () => {
 			vivo = false;
@@ -136,7 +136,7 @@ export function AnimacionEntrada({
 						700
 					)}
 				>
-					<LogoEsquina tam={esquina.lado * 3} />
+					<Dibujo n="logo" tam={esquina.lado * 3} color={color} />
 				</Animated.View>
 			)}
 		</View>

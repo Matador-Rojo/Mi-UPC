@@ -4,7 +4,7 @@
 export const REPO_ACTUALIZACIONES = 'Matador-Rojo/Mi-UPC';
 export const URL_RELEASES_WEB = `https://github.com/${REPO_ACTUALIZACIONES}/releases/latest`;
 export const URL_RELEASE_LATEST = `https://api.github.com/repos/${REPO_ACTUALIZACIONES}/releases/latest`;
-export const HORAS_ENTRE_REVISIONES = 6;
+export const HORAS_ENTRE_REVISIONES = 3;
 
 const HOSTS_GITHUB = new Set([
 	'github.com',

@@ -1,6 +1,6 @@
-import { ENTRAR_AULA } from '../aula/blackboard';
-import { PORTAL } from './miupc';
-import { type Pagina } from '../web/PaginaWeb';
+import { ENTRAR_AULA } from '../aula/blackboard.ts';
+import type { Pagina } from '../web/PaginaWeb';
+import { PORTAL } from './miupc.ts';
 
 // Páginas oficiales de la UPC. Todas se abren dentro de la app.
 const enlace = (titulo: string, url: string): Pagina => ({ titulo, url });

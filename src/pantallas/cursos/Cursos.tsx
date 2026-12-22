@@ -12,6 +12,7 @@ import { useTonoCurso } from '../../diseno/tonos';
 import { useAhora } from '../../telefono/useAhora';
 import {
 	cicloDe,
+	enOrden,
 	evaluadoDe,
 	lugarDe,
 	mismoCurso,
@@ -51,8 +52,9 @@ export function Cursos({
 	/** Dónde estaba la tarjeta que se tocó, para que crezca desde ahí. */
 	const [origen, setOrigen] = useState<Origen | null>(null);
 	const ahora = useAhora();
-	const aula = guardado?.datos.filter((c) => c.grupo === 'Este ciclo') ?? [];
-	const cursos = datos.ciclo?.cursos ?? [];
+	const malla = datos.ciclo?.situacion?.malla;
+	const aula = enOrden(guardado?.datos.filter((c) => c.grupo === 'Este ciclo') ?? [], malla);
+	const cursos = enOrden(datos.ciclo?.cursos ?? [], malla);
 	const sueltos = aula.filter((a) => !cursos.some((c) => mismoCurso(c.nombre, a.nombre)));
 	const periodo = cursos.find((c) => c.periodo)?.periodo;
 	const abierto = cursos.find((c) => elegido && mismoCurso(c.nombre, elegido));
@@ -64,6 +66,7 @@ export function Cursos({
 			{abierto ? (
 				<CursoAbierto
 					key={abierto.codigo}
+					alumno={datos.alumno}
 					curso={abierto}
 					origen={origen}
 					clases={clasesDe(abierto)}

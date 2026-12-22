@@ -5,21 +5,15 @@ import { ConAnimaciones, rebote } from '../../diseno/animacion';
 import { Cuenta } from '../../diseno/Cuenta';
 import { L } from '../../diseno/letras';
 import { Subpantalla } from '../../diseno/Pantalla';
-import {
-	Barra,
-	Boton,
-	CuadroCurso,
-	Fila,
-	Lista,
-	Segmentos,
-	SignoCurso,
-	Tarjeta,
-} from '../../diseno/piezas';
+import { Barra, Boton, CuadroCurso, Fila, Lista, Segmentos, SignoCurso } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useTonoCurso } from '../../diseno/tonos';
 import { evaluadoDe, lugarDe, NOTA_APROBATORIA, promedio, type CursoCiclo } from '../../upc/ciclo';
-import { aIso, deIso, DIAS, sumarDias, type Clase } from '../../upc/miupc';
+import { aIso, deIso, DIAS, sumarDias, type Alumno, type Clase } from '../../upc/miupc';
+import { Asistencia } from './Asistencia';
+import { Companeros } from './Companeros';
+import { Ficha } from './Ficha';
 import { NotasCurso } from './NotasCurso';
 
 /** En qué altura de la pantalla estaba la tarjeta que se tocó y cuánto medía. */
@@ -34,6 +28,7 @@ const PARTES: [Parte, string][] = [
 
 /** Todo lo de un curso: cómo vas, su contenido, sus notas, cuándo toca y tus faltas. */
 export function CursoAbierto({
+	alumno,
 	curso: c,
 	origen,
 	clases,
@@ -44,6 +39,7 @@ export function CursoAbierto({
 	onEntrar,
 	onContenido,
 }: {
+	alumno: Alumno;
 	curso: CursoCiclo;
 	/** Sin él, el curso se abrió desde otra pantalla. */
 	origen: Origen | null;
@@ -55,23 +51,39 @@ export function CursoAbierto({
 	onEntrar: () => void;
 	onContenido: (c: CursoAula) => void;
 }) {
+	const { s } = useEstilos(estilos);
 	const [parte, setParte] = useState<Parte>('notas');
+	const [conCompaneros, setConCompaneros] = useState(false);
+	if (conCompaneros && contenido)
+		return (
+			<Companeros
+				alumno={alumno}
+				curso={contenido}
+				onVolver={() => setConCompaneros(false)}
+			/>
+		);
 	return (
 		<Subpantalla
 			titulo={c.nombre}
-			sub={[c.modalidad, c.creditos !== null && `${c.creditos} créditos`]
-				.filter(Boolean)
-				.join(', ')}
+			sub={c.modalidad ?? undefined}
 			conHeroe={!!origen}
 			onVolver={onVolver}
 		>
 			<Nota curso={c} origen={origen} />
 			{contenido ? (
-				<Boton
-					icono="folder-open"
-					texto="Abrir el contenido"
-					onPress={() => onContenido(contenido)}
-				/>
+				<View style={s.botones}>
+					<Boton
+						icono="folder-open"
+						texto="Abrir el contenido"
+						onPress={() => onContenido(contenido)}
+					/>
+					<Boton
+						tipo="suave"
+						icono="users-three"
+						texto="Ver a mis compañeros"
+						onPress={() => setConCompaneros(true)}
+					/>
+				</View>
 			) : (
 				<View style={{ gap: 12 }}>
 					<T c="suave">
@@ -84,6 +96,7 @@ export function CursoAbierto({
 					)}
 				</View>
 			)}
+			<Ficha curso={c} />
 			<View style={{ gap: 14 }}>
 				<Segmentos
 					ancho
@@ -206,9 +219,6 @@ function HorarioCurso({ curso, clases }: { curso: CursoCiclo; clases: Clase[] })
 		(a, b) =>
 			((a.dia + 6) % 7) - ((b.dia + 6) % 7) || a.clase.inicio.localeCompare(b.clase.inicio)
 	);
-	const pie = [curso.seccion && `NRC ${curso.seccion}`, curso.profesor, curso.correoProfesor]
-		.filter(Boolean)
-		.join('. ');
 	return (
 		<>
 			{lista.length ? (
@@ -230,32 +240,7 @@ function HorarioCurso({ curso, clases }: { curso: CursoCiclo; clases: Clase[] })
 			) : (
 				<T c="suave">No tiene clases con hora en las próximas semanas.</T>
 			)}
-			{!!pie && (
-				<T l="detalle" c="suave" selectable>
-					{pie}
-				</T>
-			)}
 		</>
-	);
-}
-
-function Asistencia({ curso: { faltas } }: { curso: CursoCiclo }) {
-	const { s } = useEstilos(estilos);
-	if (faltas === undefined) return <T c="suave">No se pudo leer la asistencia de este curso.</T>;
-	if (faltas === null) return <T c="suave">UPC todavía no registra asistencia.</T>;
-	const cuantas = faltas.faltas;
-	return (
-		<Tarjeta style={s.faltas}>
-			<View style={s.todo}>
-				<T l="tarjeta">
-					{cuantas ? `${cuantas} ${cuantas === 1 ? 'falta' : 'faltas'}` : 'Sin faltas'}
-				</T>
-				<T l="detalle" c="suave">
-					De {faltas.dictadas} clases dictadas
-				</T>
-			</View>
-			{faltas.porcentaje !== null && <T l="bloque">{faltas.porcentaje} %</T>}
-		</Tarjeta>
 	);
 }
 
@@ -274,6 +259,6 @@ const estilos = enModos(() =>
 		dibujo: { position: 'absolute', right: -14, top: -14, opacity: 0.2 },
 		sinNota: { ...L.pantalla, marginVertical: 24 },
 		avance: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6 },
-		faltas: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+		botones: { gap: 10 },
 	})
 );
