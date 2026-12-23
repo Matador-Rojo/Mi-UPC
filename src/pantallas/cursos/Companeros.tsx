@@ -1,8 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { type CursoAula } from '../../aula/blackboard';
-import { aCompaneros, leerCompaneros, type Companero } from '../../aula/companeros';
-import { useLectura } from '../../aula/useLectura';
 import { Icono, type NombreIcono } from '../../diseno/Icono';
 import { L } from '../../diseno/letras';
 import { Subpantalla } from '../../diseno/Pantalla';
@@ -10,30 +7,27 @@ import { Boton, Lista, Vacio } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useCopiar } from '../../telefono/useCopiar';
-import { llave } from '../../upc/ciclo';
-import { type Alumno } from '../../upc/miupc';
+import { llave, type CursoCiclo } from '../../upc/ciclo';
+import { type Companero } from '../../upc/companeros';
 
 /** Quiénes llevan el curso contigo, para escribirles. */
 export function Companeros({
-	alumno,
 	curso,
+	leer,
 	onVolver,
 }: {
-	alumno: Alumno;
-	curso: CursoAula;
+	curso: CursoCiclo;
+	leer: (c: CursoCiclo) => Promise<Companero[]>;
 	onVolver: () => void;
 }) {
 	const { C, s } = useEstilos(estilos);
 	const [busca, setBusca] = useState('');
 	const { copiado, copiar } = useCopiar();
-	const { guardado, leyendo, error, leer, lector } = useLectura({
-		alumno,
-		de: `companeros:${curso.id}`,
-		guion: leerCompaneros(curso.id),
-		convertir: (x) => aCompaneros(x, alumno.codUsuario),
-		sinGuardar: true,
-	});
-	const todos = guardado?.datos ?? [];
+	const { todos, leyendo, error, reintentar } = useCompaneros(curso, leer);
+	const correos = todos
+		.map((c) => c.correo)
+		.filter(Boolean)
+		.join('; ');
 	// Cada palabra por separado: «rojas ana» y «ana rojas» encuentran a la misma persona.
 	const palabras = llave(busca).split(' ').filter(Boolean);
 	const vistos = todos.filter((c) => {
@@ -44,7 +38,11 @@ export function Companeros({
 		<View style={s.todo}>
 			<Subpantalla
 				titulo="Compañeros"
-				sub={todos.length ? `${curso.nombre}, ${todos.length}` : curso.nombre}
+				sub={
+					todos.length
+						? `${curso.nombre}, ${todos.length} ${todos.length === 1 ? 'compañero' : 'compañeros'}`
+						: curso.nombre
+				}
 				onVolver={onVolver}
 			>
 				{todos.length > 0 && (
@@ -71,6 +69,16 @@ export function Companeros({
 						)}
 					</View>
 				)}
+				{!!correos && !busca && (
+					<Boton
+						tipo="suave"
+						icono={copiado === correos ? 'check-circle' : 'copy'}
+						texto={
+							copiado === correos ? 'Correos copiados' : 'Copiar todos los correos'
+						}
+						onPress={() => void copiar(correos)}
+					/>
+				)}
 				{vistos.length > 0 && (
 					<Lista>
 						{vistos.map((c, i) => (
@@ -85,16 +93,39 @@ export function Companeros({
 							: (error ??
 								(todos.length
 									? 'Nadie coincide con esa búsqueda.'
-									: 'El aula virtual no muestra a los alumnos de este curso.'))}
+									: 'Mi UPC no publica la lista de este curso.'))}
 					</Vacio>
 				)}
 				{!!error && !leyendo && (
-					<Boton icono="arrows-clockwise" texto="Reintentar" onPress={leer} />
+					<Boton icono="arrows-clockwise" texto="Reintentar" onPress={reintentar} />
 				)}
 			</Subpantalla>
-			{lector}
 		</View>
 	);
+}
+
+/** Son datos de otras personas: se leen cada vez y no quedan en el teléfono. */
+function useCompaneros(curso: CursoCiclo, leer: (c: CursoCiclo) => Promise<Companero[]>) {
+	const [estado, setEstado] = useState<{ todos: Companero[]; error: string | null } | null>(null);
+	const [intento, setIntento] = useState(0);
+	useEffect(() => {
+		let vigente = true;
+		leer(curso)
+			.then((todos) => vigente && setEstado({ todos, error: null }))
+			.catch((x: Error) => vigente && setEstado({ todos: [], error: x.message }));
+		return () => void (vigente = false);
+		// Se lee al entrar y al reintentar, no cada vez que se actualizan los datos del curso.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [intento]);
+	return {
+		todos: estado?.todos ?? [],
+		error: estado?.error ?? null,
+		leyendo: !estado,
+		reintentar: () => {
+			setEstado(null);
+			setIntento((n) => n + 1);
+		},
+	};
 }
 
 function Uno({

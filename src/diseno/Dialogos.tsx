@@ -9,11 +9,9 @@ type Accion = {
 	style?: 'cancel' | 'destructive';
 	onPress?: () => void;
 };
-type Punto = { titulo: string; texto: string };
 type Opciones = {
 	/** Solo se cierra con sus botones, ni tocando afuera ni con atrás. */
 	fijo?: boolean;
-	puntos?: Punto[];
 	/** Dibujo sobre el título. */
 	arriba?: ReactNode;
 };
@@ -81,16 +79,6 @@ export function Dialogos() {
 						<T color={suave} style={centro}>
 							{aviso.texto}
 						</T>
-						{aviso.puntos?.map((p, i) => (
-							<T key={i} color={suave} style={s.punto}>
-								{!!p.titulo && (
-									<T l="cuerpoFuerte" color={texto}>
-										{p.titulo}{' '}
-									</T>
-								)}
-								{p.texto}
-							</T>
-						))}
 					</ScrollView>
 					<View style={s.botones}>
 						{botones.map((b) => {
@@ -148,7 +136,6 @@ const estilos = enModos((C) =>
 		arriba: { alignItems: 'center', marginBottom: 16 },
 		centro: { textAlign: 'center' },
 		cuerpo: { flexGrow: 0, marginTop: 6 },
-		punto: { marginTop: 10 },
 		botones: { marginTop: 20, gap: 12 },
 		boton: {
 			minHeight: 52,

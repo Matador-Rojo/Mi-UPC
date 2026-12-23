@@ -156,18 +156,77 @@ test('las novedades salen del resumen y de "## Novedades", sin descargas ni huel
 		'| Archivo | Qué es |',
 		'- **Verificación SHA-256:** `abc`',
 	].join('\r\n');
-	assert.deepEqual(a.leerNovedades(notas), {
+	assert.deepEqual(a.leerNotas(notas), {
 		resumen: 'Versión de prueba con dos cambios.',
-		puntos: [
-			{ titulo: 'Tema.', texto: 'Elige Claro, Oscuro o Sistema.' },
-			{ titulo: '', texto: 'Sin título en negrita.' },
+		secciones: [
+			{
+				tipo: 'novedades',
+				puntos: [
+					{ titulo: 'Tema.', texto: 'Elige Claro, Oscuro o Sistema.' },
+					{ titulo: '', texto: 'Sin título en negrita.' },
+				],
+			},
 		],
 	});
-	assert.deepEqual(a.leerNovedades(''), { resumen: '', puntos: [] });
-	assert.deepEqual(a.leerNovedades('Solo un texto suelto.'), {
+	assert.deepEqual(a.leerNotas(''), { resumen: '', secciones: [] });
+	assert.deepEqual(a.leerNotas('Solo un texto suelto.'), {
 		resumen: 'Solo un texto suelto.',
-		puntos: [],
+		secciones: [],
 	});
+});
+
+test('separa novedades, correcciones y rendimiento, y cuenta solo las que hay', () => {
+	const notas = a.leerNotas(
+		'## Novedades\n- **A.** Uno con [enlace](https://x.pe) y `código`.\n- B\n\n### Correcciones\n- C\n\n### Rendimiento\n\n## Descargas\n- D'
+	);
+	assert.deepEqual(
+		notas.secciones.map((s) => [s.tipo, s.puntos.length]),
+		[
+			['novedades', 2],
+			['correcciones', 1],
+		]
+	);
+	assert.equal(notas.secciones[0].puntos[0].texto, 'Uno con enlace y código.');
+	assert.equal(a.contar([notas]), '2 novedades y 1 corrección');
+	const rapida = a.leerNotas('## Rendimiento\n- E');
+	assert.equal(a.contar([notas, rapida]), '2 novedades, 1 corrección y 1 mejora de rendimiento');
+	assert.equal(a.contar([rapida]), '1 mejora de rendimiento');
+	assert.equal(a.contar([]), '');
+});
+
+test('una novedad puede decir qué pantalla abre, sin que se lea en el texto', () => {
+	const notas = '## Novedades\n\n- **Semana.** Ahora se desliza. <!-- abre: Horario -->\n- Otra.';
+	assert.deepEqual(a.leerNotas(notas).secciones[0].puntos, [
+		{ titulo: 'Semana.', texto: 'Ahora se desliza.', abre: 'Horario' },
+		{ titulo: '', texto: 'Otra.' },
+	]);
+	assert.equal(a.enBreve({ notas, tamano: 124_000_000 }), '2 novedades. 118 MB');
+});
+
+test('calcula lo que falta sin prometer de más', () => {
+	assert.equal(a.loQueFalta(1_000, 50), '');
+	assert.equal(a.loQueFalta(10_000, 1), '');
+	assert.equal(a.loQueFalta(60_000, 30), 'faltan cerca de 2 minutos');
+	assert.equal(a.loQueFalta(60_000, 50), 'falta cerca de 1 minuto');
+	assert.equal(a.loQueFalta(60_000, 90), 'falta menos de un minuto');
+});
+
+test('las versiones van de la más nueva a la más antigua, sin borradores ni pruebas', () => {
+	const de = (tag_name: string, extra = {}) =>
+		releaseBase({ tag_name, body: '', published_at: '2026-12-20T07:49:04Z', ...extra });
+	const lista = a.leerVersiones([
+		de('v1.2.0'),
+		de('nightly', { prerelease: true }),
+		de('v1.10.0'),
+		de('v1.9.9'),
+		de('v2.0.0', { draft: true }),
+	]);
+	assert.deepEqual(
+		lista.map((v) => v.version),
+		['1.10.0', '1.9.9', '1.2.0']
+	);
+	assert.equal(lista[0].fecha, '2026-12-20T07:49:04Z');
+	assert.deepEqual(a.leerVersiones({ message: 'límite' }), []);
 });
 
 test('las notas de la versión abierta: 404 sin notas, pre-release ignorado, sin red se reintenta', async () => {

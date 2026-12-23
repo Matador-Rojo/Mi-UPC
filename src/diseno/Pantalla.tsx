@@ -121,6 +121,7 @@ export function Subpantalla({
 	sub,
 	derecha,
 	conHeroe,
+	pie,
 	onVolver,
 	children,
 }: {
@@ -129,6 +130,8 @@ export function Subpantalla({
 	derecha?: ReactNode;
 	/** El primer bloque crece desde donde lo tocaste, y los demás lo esperan. */
 	conHeroe?: boolean;
+	/** Queda fijo abajo mientras lo demás se desliza. */
+	pie?: ReactNode;
 	onVolver: () => void;
 	children: ReactNode;
 }) {
@@ -153,13 +156,17 @@ export function Subpantalla({
 								true
 							);
 					}}
-					contentContainerStyle={[s.contenidoSub, { paddingBottom: bottom + 32 }]}
+					contentContainerStyle={[
+						s.contenidoSub,
+						{ paddingBottom: pie ? 24 : bottom + 32 },
+					]}
 					keyboardShouldPersistTaps="handled"
 				>
 					<Cascada quietos={conHeroe ? 1 : 0} espera={conHeroe ? 250 : 0}>
 						{children}
 					</Cascada>
 				</ScrollView>
+				{!!pie && <View style={[s.pie, { paddingBottom: bottom + 16 }]}>{pie}</View>}
 			</KeyboardAvoidingView>
 		</>
 	);
@@ -170,6 +177,7 @@ const estilos = enModos(() =>
 		todo: { flex: 1 },
 		contenido: { paddingTop: 12, paddingHorizontal: 20, gap: SEPARACION },
 		contenidoSub: { paddingTop: 12, paddingHorizontal: 20, gap: SEPARACION },
+		pie: { gap: 6, paddingTop: 12, paddingHorizontal: 20 },
 		titulo: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
 		encabezado: {
 			flexDirection: 'row',

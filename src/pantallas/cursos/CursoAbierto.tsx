@@ -10,7 +10,8 @@ import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useTonoCurso } from '../../diseno/tonos';
 import { evaluadoDe, lugarDe, NOTA_APROBATORIA, promedio, type CursoCiclo } from '../../upc/ciclo';
-import { aIso, deIso, DIAS, sumarDias, type Alumno, type Clase } from '../../upc/miupc';
+import { type Companero } from '../../upc/companeros';
+import { aIso, deIso, DIAS, sumarDias, type Clase } from '../../upc/miupc';
 import { Asistencia } from './Asistencia';
 import { Companeros } from './Companeros';
 import { Ficha } from './Ficha';
@@ -28,7 +29,7 @@ const PARTES: [Parte, string][] = [
 
 /** Todo lo de un curso: cómo vas, su contenido, sus notas, cuándo toca y tus faltas. */
 export function CursoAbierto({
-	alumno,
+	leerCompaneros,
 	curso: c,
 	origen,
 	clases,
@@ -39,7 +40,7 @@ export function CursoAbierto({
 	onEntrar,
 	onContenido,
 }: {
-	alumno: Alumno;
+	leerCompaneros: (c: CursoCiclo) => Promise<Companero[]>;
 	curso: CursoCiclo;
 	/** Sin él, el curso se abrió desde otra pantalla. */
 	origen: Origen | null;
@@ -51,16 +52,11 @@ export function CursoAbierto({
 	onEntrar: () => void;
 	onContenido: (c: CursoAula) => void;
 }) {
-	const { s } = useEstilos(estilos);
 	const [parte, setParte] = useState<Parte>('notas');
 	const [conCompaneros, setConCompaneros] = useState(false);
-	if (conCompaneros && contenido)
+	if (conCompaneros)
 		return (
-			<Companeros
-				alumno={alumno}
-				curso={contenido}
-				onVolver={() => setConCompaneros(false)}
-			/>
+			<Companeros curso={c} leer={leerCompaneros} onVolver={() => setConCompaneros(false)} />
 		);
 	return (
 		<Subpantalla
@@ -71,19 +67,11 @@ export function CursoAbierto({
 		>
 			<Nota curso={c} origen={origen} />
 			{contenido ? (
-				<View style={s.botones}>
-					<Boton
-						icono="folder-open"
-						texto="Abrir el contenido"
-						onPress={() => onContenido(contenido)}
-					/>
-					<Boton
-						tipo="suave"
-						icono="users-three"
-						texto="Ver a mis compañeros"
-						onPress={() => setConCompaneros(true)}
-					/>
-				</View>
+				<Boton
+					icono="folder-open"
+					texto="Abrir el contenido"
+					onPress={() => onContenido(contenido)}
+				/>
 			) : (
 				<View style={{ gap: 12 }}>
 					<T c="suave">
@@ -96,6 +84,12 @@ export function CursoAbierto({
 					)}
 				</View>
 			)}
+			<Boton
+				tipo="suave"
+				icono="users-three"
+				texto="Ver a mis compañeros"
+				onPress={() => setConCompaneros(true)}
+			/>
 			<Ficha curso={c} />
 			<View style={{ gap: 14 }}>
 				<Segmentos
@@ -259,6 +253,5 @@ const estilos = enModos(() =>
 		dibujo: { position: 'absolute', right: -14, top: -14, opacity: 0.2 },
 		sinNota: { ...L.pantalla, marginVertical: 24 },
 		avance: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6 },
-		botones: { gap: 10 },
 	})
 );

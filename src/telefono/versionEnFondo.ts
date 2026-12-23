@@ -2,7 +2,7 @@
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 import { AppState } from 'react-native';
-import { consultarActualizacion } from './actualizador';
+import { consultarActualizacion, enBreve } from './actualizador';
 import Storage, { prepararAlmacen } from './almacen';
 import { avisarVersion } from './avisosTelefono';
 import { versionActual } from './instalador';
@@ -18,7 +18,8 @@ export async function revisarVersion() {
 	if (!avisaVersion() || AppState.currentState === 'active') return;
 	const nueva = await consultarActualizacion(await versionActual());
 	if (!nueva || Storage.getItemSync(CLAVE_AVISADA) === nueva.etiqueta) return;
-	if (await avisarVersion(nueva.version)) Storage.setItemSync(CLAVE_AVISADA, nueva.etiqueta);
+	if (await avisarVersion(nueva.version, enBreve(nueva)))
+		Storage.setItemSync(CLAVE_AVISADA, nueva.etiqueta);
 }
 
 // Android abre la app sin pantallas para correrla: tiene que quedar definida al cargar el código.

@@ -27,6 +27,7 @@ export type ReleaseGitHub = {
 	body?: string;
 	draft?: boolean;
 	prerelease?: boolean;
+	published_at?: string;
 	assets?: ActivoRelease[];
 };
 
@@ -42,26 +43,93 @@ export type Actualizacion = {
 	tamano: number;
 };
 
-export type Novedad = { titulo: string; texto: string };
+export type Novedad = {
+	titulo: string;
+	texto: string;
+	/** Qué pantalla abre, si la nota lo dice con `<!-- abre: Horario -->`. */
+	abre?: string;
+};
+export type TipoSeccion = 'novedades' | 'correcciones' | 'rendimiento';
+export type Seccion = { tipo: TipoSeccion; puntos: Novedad[] };
+export type Notas = { resumen: string; secciones: Seccion[] };
 
-/** Del texto del release (plantilla de AGENTS.md) toma el primer párrafo y los puntos de "## Novedades". */
-export function leerNovedades(notas: string): { resumen: string; puntos: Novedad[] } {
-	const lineas = notas.replace(/\r/g, '').split('\n');
-	const inicio = lineas.findIndex((l) => /^##\s+Novedades\b/i.test(l));
+const SECCIONES: readonly (readonly [TipoSeccion, RegExp])[] = [
+	['novedades', /^(novedades|qué incluye)/i],
+	['correcciones', /^(correcciones|arreglos)/i],
+	['rendimiento', /^(rendimiento|optimizaci)/i],
+];
+const sinFormato = (s: string) =>
+	s
+		.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+		.replace(/\*\*|`/g, '')
+		.trim();
+
+/** Del texto del release (plantilla de AGENTS.md) toma el primer párrafo y los puntos de cada sección. Lo demás no se muestra. */
+export function leerNotas(notas: string): Notas {
 	const resumen: string[] = [];
-	for (const l of lineas.slice(0, inicio < 0 ? lineas.length : inicio)) {
-		if (!l.trim()) {
-			if (resumen.length) break;
-		} else if (!/^\s*(#|\||-|\*)/.test(l)) resumen.push(l.trim());
+	const secciones: Seccion[] = [];
+	let actual: Seccion | null = null;
+	let enResumen = true;
+	for (const linea of notas.replace(/\r/g, '').split('\n')) {
+		const abre = /<!--\s*abre:\s*(.+?)\s*-->/i.exec(linea)?.[1];
+		const l = linea.replace(/<!--.*?-->/g, '').trimEnd();
+		const titulo = /^#{2,3}\s+(.+)/.exec(l)?.[1];
+		if (titulo) {
+			enResumen = false;
+			const tipo = SECCIONES.find(([, patron]) => patron.test(titulo))?.[0];
+			actual = tipo ? { tipo, puntos: [] } : null;
+			if (actual) secciones.push(actual);
+		} else if (enResumen) {
+			if (!l.trim()) enResumen = !resumen.length;
+			else if (!/^\s*(#|\||-|\*(?!\*))/.test(l)) resumen.push(l.trim());
+		} else if (actual) {
+			const m = /^\s*[-*]\s+(?:\*\*(.+?)\*\*)?\s*(.*)$/.exec(l);
+			if (m && (m[1] || m[2]))
+				actual.puntos.push({
+					titulo: sinFormato(m[1] ?? ''),
+					texto: sinFormato(m[2]),
+					...(abre && { abre }),
+				});
+		}
 	}
-	const puntos: Novedad[] = [];
-	for (const l of inicio < 0 ? [] : lineas.slice(inicio + 1)) {
-		if (/^#{1,2}\s/.test(l)) break;
-		const m = /^\s*[-*]\s+(?:\*\*(.+?)\*\*)?\s*(.*)$/.exec(l);
-		if (m && (m[1] || m[2]))
-			puntos.push({ titulo: (m[1] ?? '').trim(), texto: m[2].replace(/\*\*/g, '').trim() });
-	}
-	return { resumen: resumen.join(' ').replace(/\*\*/g, ''), puntos };
+	return {
+		resumen: sinFormato(resumen.join(' ')),
+		secciones: secciones.filter((s) => s.puntos.length),
+	};
+}
+
+const NOMBRES: Record<TipoSeccion, readonly [string, string]> = {
+	novedades: ['novedad', 'novedades'],
+	correcciones: ['corrección', 'correcciones'],
+	rendimiento: ['mejora de rendimiento', 'mejoras de rendimiento'],
+};
+/** Cuánto hay de cada cosa, con todas las versiones juntas. Lo que no hay no sale. */
+export const cuantos = (notas: Notas[]) =>
+	SECCIONES.map(([tipo]) => ({
+		tipo,
+		n: notas
+			.flatMap((x) => x.secciones)
+			.reduce((suma, s) => suma + (s.tipo === tipo ? s.puntos.length : 0), 0),
+	})).filter(({ n }) => n);
+/** "3 novedades, 4 correcciones y 1 mejora de rendimiento" */
+export function contar(notas: Notas[]): string {
+	const partes = cuantos(notas).map(({ tipo, n }) => `${n} ${NOMBRES[tipo][n === 1 ? 0 : 1]}`);
+	return partes.length > 1
+		? `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`
+		: (partes[0] ?? '');
+}
+
+/** Lo que cabe en un aviso: "3 novedades y 2 correcciones. 118 MB". */
+export const enBreve = ({ notas, tamano }: Pick<Actualizacion, 'notas' | 'tamano'>) =>
+	[contar([leerNotas(notas)]), formatearTamano(tamano)].filter(Boolean).join('. ');
+
+/** Sin tanta precisión: la conexión cambia y un número exacto se equivocaría. Al empezar todavía no se sabe. */
+export function loQueFalta(ms: number, parte: number): string {
+	if (ms < 3_000 || parte < 4 || parte >= 100) return '';
+	const minutos = ((ms / parte) * (100 - parte)) / 60_000;
+	if (minutos < 0.75) return 'falta menos de un minuto';
+	const n = Math.round(minutos);
+	return n === 1 ? 'falta cerca de 1 minuto' : `faltan cerca de ${n} minutos`;
 }
 
 /** Convierte "v1.2.3" o "1.2" en [mayor, menor, parche]. Devuelve null si no es una versión válida. */
@@ -241,6 +309,31 @@ export async function consultarNotas(
 	} catch {
 		return null;
 	}
+}
+
+export type Version = Notas & {
+	version: string;
+	/** Cuándo se publicó, en formato ISO. */
+	fecha: string | null;
+};
+/** Las versiones publicadas, de la más nueva a la más antigua. Los borradores y las de prueba no cuentan. */
+export const leerVersiones = (datos: unknown): Version[] =>
+	(Array.isArray(datos) ? (datos as Partial<ReleaseGitHub>[]) : [])
+		.filter((r) => r && !r.draft && !r.prerelease && normalizarVersion(r.tag_name ?? ''))
+		.map((r) => ({
+			version: r.tag_name!.trim().replace(/^[vV]/, ''),
+			fecha: r.published_at ?? null,
+			...leerNotas(r.body ?? ''),
+		}))
+		.sort((a, b) => (esVersionMayor(a.version, b.version) ? -1 : 1));
+
+export async function consultarVersiones(fetchFn: typeof fetch = fetch): Promise<Version[]> {
+	const resp = await fetchFn(
+		`https://api.github.com/repos/${REPO_ACTUALIZACIONES}/releases?per_page=100`,
+		{ headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'MiUPC-Android' } }
+	);
+	if (!resp.ok) throw new Error(`No se pudo consultar GitHub (código ${resp.status}).`);
+	return leerVersiones(await resp.json());
 }
 
 export function formatearTamano(bytes: number): string {

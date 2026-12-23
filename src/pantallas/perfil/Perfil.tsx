@@ -6,7 +6,7 @@ import { type Actualizaciones } from '../../app/useActualizaciones';
 import { Subpantalla } from '../../diseno/Pantalla';
 import { Boton, Fila, Grupo, Lista } from '../../diseno/piezas';
 import { T } from '../../diseno/Texto';
-import { formatearTamano } from '../../telefono/actualizador';
+import { contar, formatearTamano, leerNotas } from '../../telefono/actualizador';
 import { nombreIcono } from '../../telefono/iconos';
 import { leerIconoGuardado } from '../../telefono/iconosNativo';
 import { type Datos } from '../../upc/datosLocales';
@@ -20,8 +20,9 @@ import { IconoApp } from './IconoApp';
 import { Identidad } from './Identidad';
 import { Informar } from './Informar';
 import { SelectorTema } from './SelectorTema';
+import { Versiones } from './Versiones';
 
-type Vista = 'icono' | 'foto' | 'informar';
+type Vista = 'icono' | 'foto' | 'informar' | 'versiones';
 
 /** Quién eres, cómo se ve la app y a quién pedir ayuda. */
 export function Perfil({
@@ -61,6 +62,7 @@ export function Perfil({
 		informar: (
 			<Informar version={actualizaciones.version} tema={ajustes.tema} onVolver={cerrar} />
 		),
+		versiones: <Versiones actualizaciones={actualizaciones} onVolver={cerrar} />,
 	};
 	return (
 		<View style={s.todo}>
@@ -112,8 +114,9 @@ export function Perfil({
 							/>
 						</Lista>
 					</Grupo>
-					<Versiones
+					<Actualizar
 						actualizaciones={actualizaciones}
+						onVersiones={() => setVista('versiones')}
 						onInformar={() => setVista('informar')}
 					/>
 					<Ayuda version={actualizaciones.version} onPagina={onPagina} />
@@ -138,41 +141,46 @@ export function Perfil({
 	);
 }
 
-function Versiones({
-	actualizaciones: { version, nueva, buscando, progreso, buscar, instalar, verNovedades },
+function Actualizar({
+	actualizaciones: { version, nueva, buscando, progreso, lista, buscar },
+	onVersiones,
 	onInformar,
 }: {
 	actualizaciones: Actualizaciones;
+	onVersiones: () => void;
 	onInformar: () => void;
 }) {
-	const ocupada = buscando || progreso !== null;
-	const tamano = nueva && formatearTamano(nueva.tamano);
 	return (
 		<Grupo titulo="Actualizaciones">
 			<Lista>
 				<Fila
 					icono={nueva ? 'cloud-arrow-down' : 'arrows-clockwise'}
 					tono="verde"
-					titulo={
-						nueva ? `Instalar la versión ${nueva.version}` : 'Buscar actualizaciones'
-					}
+					titulo={nueva ? `Ya salió la ${nueva.version}` : 'Buscar actualizaciones'}
 					sub={
 						progreso !== null
-							? `Descargando y verificando… ${progreso}%`
-							: buscando
-								? 'Buscando…'
-								: nueva
-									? [`Tienes la ${version}`, tamano].filter(Boolean).join('. ')
-									: `Tienes la versión ${version}`
+							? `Descargando… ${progreso}%`
+							: lista
+								? 'Lista para instalar'
+								: buscando
+									? 'Buscando…'
+									: nueva
+										? [
+												contar([leerNotas(nueva.notas)]),
+												formatearTamano(nueva.tamano),
+											]
+												.filter(Boolean)
+												.join('. ')
+										: `Tienes la versión ${version}`
 					}
-					onPress={ocupada ? undefined : nueva ? instalar : buscar}
+					onPress={nueva ? onVersiones : buscando ? undefined : buscar}
 				/>
 				<Fila
 					icono="sparkle"
 					tono="indigo"
-					titulo="Novedades de esta versión"
-					sub={`Qué trajo la ${version}`}
-					onPress={verNovedades}
+					titulo="Versiones"
+					sub="Qué trajo cada una"
+					onPress={onVersiones}
 				/>
 				<Fila
 					icono="chat-text"

@@ -7,6 +7,7 @@ import { Contenido } from '../pantallas/cursos/Contenido';
 import { Horario } from '../pantallas/horario/Horario';
 import { Avisos } from '../pantallas/inicio/Avisos';
 import { Perfil } from '../pantallas/perfil/Perfil';
+import { Versiones } from '../pantallas/perfil/Versiones';
 import { Catalogo } from '../pantallas/servicios/Catalogo';
 import { ComoLlegar } from '../pantallas/servicios/Sede';
 import { type Datos } from '../upc/datosLocales';
@@ -76,6 +77,8 @@ export function Abierto({
 					onVolver={volver}
 				/>
 			);
+		case 'Versiones':
+			return <Versiones actualizaciones={actualizaciones} onVolver={volver} />;
 		case 'Cómo llegar':
 			return <ComoLlegar datos={datos} onPagina={abrir} onVolver={volver} />;
 		case 'Catálogo':

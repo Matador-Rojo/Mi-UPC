@@ -2,8 +2,8 @@ import { useContext, useEffect, useRef, useState, type ComponentRef, type ReactN
 import { Animated, Easing, StyleSheet, useWindowDimensions, View, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConAnimaciones } from './animacion';
-import { Dibujo } from './Dibujo';
-import { useColores } from './tema';
+import { LogoLleno } from './LogoLleno';
+import { colorDelLogo, useColores } from './tema';
 
 const LOGO = 52;
 /** Alto del espacio escondido sobre el contenido, donde vive el logo. */
@@ -140,7 +140,7 @@ export function ConRecarga({
 	);
 }
 
-/** El logo pálido y, encima, el mismo logo lleno hasta donde llegó el dedo. Al soltar, late una vez. */
+/** El logo se llena hasta donde llegó el dedo. Al soltar, late una vez. */
 function LogoQueSeLlena({
 	y,
 	fijo,
@@ -175,16 +175,17 @@ function LogoQueSeLlena({
 		};
 	}, [activo, late]);
 
-	const color = modo === 'rojo' || modo === 'negro' ? '#FFFFFF' : C.rojo;
 	const bajado = (desde: number, hasta: number) =>
 		y.interpolate({
 			inputRange: [HUECO - hasta, HUECO - desde],
 			outputRange: [1, 0],
 			extrapolate: 'clamp',
 		});
-	const lleno = Animated.add(bajado(ENTERO, PIDE), fijo);
-	const sube = (de: number) =>
-		lleno.interpolate({ inputRange: [0, 1], outputRange: [de, 0], extrapolate: 'clamp' });
+	const lleno = Animated.add(bajado(ENTERO, PIDE), fijo).interpolate({
+		inputRange: [0, 1],
+		outputRange: [0, 1],
+		extrapolate: 'clamp',
+	});
 	return (
 		<Animated.View
 			style={{
@@ -208,19 +209,11 @@ function LogoQueSeLlena({
 				],
 			}}
 		>
-			<Dibujo n="logo" tam={LOGO} color={color} style={s.palido} />
-			{/* La ventana sube y el logo baja lo mismo: se queda quieto y solo se descubre. */}
-			<Animated.View style={[s.ventana, { transform: [{ translateY: sube(LOGO) }] }]}>
-				<Animated.View style={{ transform: [{ translateY: sube(-LOGO) }] }}>
-					<Dibujo n="logo" tam={LOGO} color={color} />
-				</Animated.View>
-			</Animated.View>
+			<LogoLleno tam={LOGO} lleno={lleno} color={colorDelLogo(C, modo)} />
 		</Animated.View>
 	);
 }
 
 const s = StyleSheet.create({
 	hueco: { height: HUECO, alignItems: 'center', justifyContent: 'center' },
-	palido: { opacity: 0.3 },
-	ventana: { position: 'absolute', width: LOGO, height: LOGO, overflow: 'hidden' },
 });

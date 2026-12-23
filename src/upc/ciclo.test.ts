@@ -37,6 +37,11 @@ test('entiende las fechas de UPC y rechaza lo demás', () => {
 	assert.equal(aFecha('2026-10-23T00:00:00'), '2026-10-23');
 	assert.equal(aFecha('20261023'), '2026-10-23');
 	assert.equal(aFecha('3/9/2026'), '2026-09-03');
+	assert.equal(aFecha('05-10-2026'), '2026-10-05');
+	assert.equal(aFecha('Lun 5/10/26'), '2026-10-05');
+	assert.equal(aFecha('LUNES 05 DE OCTUBRE DEL 2026'), '2026-10-05');
+	assert.equal(aFecha('5-Oct-2026'), '2026-10-05');
+	assert.equal(aFecha('45/99/2026'), null);
 	assert.equal(aFecha('0000'), null);
 	assert.equal(aFecha(null), null);
 });
@@ -112,6 +117,36 @@ test('faltas: sin registro es null, nunca cero', () => {
 		{ fecha: '2026-10-08', hora: '19:00' },
 		{ fecha: '2026-10-01', hora: '10:00' },
 	]);
+	// Así las manda UPC: con el día y sin el año.
+	const enEnero = aFaltas(
+		{
+			clasesInasistidas: '2',
+			clasesDictadas: '8',
+			registrosInasistidas: [
+				{ fecha: 'Lunes 07/09', hora: '21:00' },
+				{ fecha: 'Sábado 05/12', hora: '11:00' },
+				{ fecha: 'Lunes 04/01', hora: '21:00' },
+			],
+		},
+		new Date(2027, 0, 4)
+	)!;
+	assert.deepEqual(
+		enEnero.registros?.map((r) => r.fecha),
+		['2027-01-04', '2026-12-05', '2026-09-07']
+	);
+	// Una fecha escrita de otra forma se muestra como llega y conserva el orden de UPC.
+	const raras = aFaltas({
+		clasesInasistidas: '2',
+		clasesDictadas: '8',
+		registrosInasistidas: [
+			{ fecha: 'Semana 3', hora: '10:00' },
+			{ fecha: '01/10/2026', hora: '12:00' },
+		],
+	})!;
+	assert.deepEqual(raras.registros, [
+		{ fecha: null, hora: '10:00', escrita: 'Semana 3' },
+		{ fecha: '2026-10-01', hora: '12:00' },
+	]);
 	assert.equal(maximoFaltas(f), 7);
 	const [curso] = aCursos([{ curso: { codCurso: 'X' } }]);
 	assert.equal(enDpi({ ...curso, faltas: f }), false);
@@ -127,6 +162,30 @@ test('faltas: sin registro es null, nunca cero', () => {
 	});
 	assert.equal(notas[1].nota, 'DPI');
 	assert.equal(promedio(notas, 13).va, 14.4);
+});
+
+test('cursos: un profesor con varios horarios sale una sola vez', () => {
+	const profe = (nombresDocente: string, docentePrincipal: string, emailDocente?: string) => ({
+		nombresDocente,
+		apellidosDocente: 'ROJAS',
+		docentePrincipal,
+		emailDocente,
+	});
+	const [c] = aCursos([
+		{
+			curso: { codCurso: 'X1' },
+			profe: [
+				profe('ANA', 'N', 'ana@ejemplo.pe'),
+				profe('ANA', 'S'),
+				profe('ANA MARÍA', 'N', 'Ana@ejemplo.pe'),
+				profe('LUIS', 'N', 'luis@ejemplo.pe'),
+			],
+		},
+	]);
+	assert.deepEqual(c.profesores, [
+		{ nombre: 'Ana Rojas', correo: 'ana@ejemplo.pe' },
+		{ nombre: 'Luis Rojas', correo: 'luis@ejemplo.pe' },
+	]);
 });
 
 test('cursos: primero la carrera, después los electivos y al final inglés', () => {

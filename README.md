@@ -58,7 +58,7 @@ Las capturas usan datos inventados. El TIU no aparece porque la app no deja capt
 - **Simulador de promedio.** Pon las notas que esperas y mira cuánto necesitas en lo que queda.
 - **Faltas claras.** Cuántas llevas, cuántas te quedan y la fecha de cada una.
 - **Avisos en tu teléfono.** Clases, exámenes, entregas, pagos y versiones nuevas. Empiezan apagados y tú eliges cuáles.
-- **Se actualiza sola.** Busca la versión nueva, comprueba que sea auténtica y te pide permiso para instalarla.
+- **Se actualiza desde la app.** Te cuenta qué trae la versión nueva, comprueba que sea auténtica y la instala cuando tú lo pides.
 - **Informar un problema.** Manda un error o una idea con fotos desde la misma app, sin tu nombre ni tu código.
 
 ### Cuatro temas
@@ -112,12 +112,12 @@ Cada versión publica la huella SHA-256 de su APK. Compárala con la de tu desca
 
 ```powershell
 # Windows
-Get-FileHash .\MiUPC-1.2.1.apk -Algorithm SHA256
+Get-FileHash .\MiUPC-1.2.2.apk -Algorithm SHA256
 ```
 
 ```bash
 # Linux
-sha256sum -c MiUPC-1.2.1.apk.sha256
+sha256sum -c MiUPC-1.2.2.apk.sha256
 ```
 
 </details>
@@ -231,7 +231,7 @@ flowchart LR
   VerifyMeta --> Hash["Lee SHA256SUMS / .sha256"]
   Hash --> Download["Descarga APK en cacheDir<br/>(ActualizadorModule.kt)"]
   Download --> Compare{"¿SHA-256 coincide?"}
-  Compare -->|"Sí"| Install["FileProvider + ACTION_VIEW<br/>Instalador de Android"]
+  Compare -->|"Sí"| Install["PackageInstaller desde Android 12<br/>o el instalador de Android"]
   Compare -->|"No"| Abort["Borra archivo y cancela"]
 ```
 
@@ -272,6 +272,7 @@ python scripts/prueba-android.py emulator-5562 android/app/build/outputs/apk/deb
 
 | Versión    | Qué trajo                                                                                                                                                                                                                                     |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **v1.2.2** | Actualización nueva: historial de versiones, avance de la descarga e instalación con un toque. Corrige la fecha de las faltas, los profesores repetidos y la lista de compañeros, con sus correos para copiar                                 |
 | **v1.2.1** | Más detalle en cada curso (créditos, profesores, fórmula, fechas de faltas y compañeros), un ícono por curso y servicio, requisitos con asignaturas, reportes con fotos, aviso de versiones nuevas y arreglos del menú, la nieve y la recarga |
 | **v1.2.0** | Diseño nuevo en toda la app con cuatro temas (Claro, Carmesí, Oscuro y Negro), menú flotante de cristal, un color por curso, 8 íconos, modo navideño, animaciones de entrada nuevas y código reorganizado por carpetas                        |
 | **v1.1.0** | Rediseño de Inicio, Cursos, Académico y Perfil, pestaña nueva de Servicios, horario por día, semana y lista, simulador de promedio, malla, plano de cada sede, avisos del teléfono y datos locales cifrados                                   |

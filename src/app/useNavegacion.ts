@@ -12,6 +12,7 @@ export type Encima =
 	| 'Horario'
 	| 'Semana'
 	| 'Avisos'
+	| 'Versiones'
 	| 'Catálogo'
 	| 'Cómo llegar'
 	| DetalleAcademico

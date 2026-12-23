@@ -9,7 +9,7 @@ import { type Sesion } from './useSesion';
 /** Las cuatro secciones del menú. */
 export function Secciones({
 	datos,
-	sesion: { refresco, foto, falla },
+	sesion: { refresco, foto, falla, companeros },
 	navegacion: { seccion, curso, setCurso, abrir, irA },
 }: {
 	datos: Datos;
@@ -42,6 +42,7 @@ export function Secciones({
 					refresco={refresco}
 					elegido={curso}
 					onElegir={setCurso}
+					leerCompaneros={companeros}
 					onContenido={(c) => abrir({ curso: c })}
 				/>
 			);

@@ -156,6 +156,14 @@ export const esOscuro = (modo: ModoColor) => modo === 'oscuro' || modo === 'negr
 /** Los íconos del teléfono (hora, batería, botones de Android) que se leen sobre cada tema. */
 export const barrasDe = (modo: ModoColor) => (modo === 'claro' ? 'dark' : 'light');
 
+/** El verde de lo que está bien, puesto directo sobre el fondo: en Carmesí no se lee y va en blanco. */
+export const bienSobre = (C: Colores, modo: ModoColor) => (modo === 'rojo' ? C.texto : C.bien);
+/** Lo mismo con el ámbar: en Carmesí es el de las etiquetas, que van sobre blanco. */
+export const ambarSobre = (C: Colores, modo: ModoColor) => (modo === 'rojo' ? '#FFD9A8' : C.ambar);
+/** El logo suelto va en rojo, salvo donde el rojo es el fondo o no hay color. */
+export const colorDelLogo = (C: Colores, modo: ModoColor) =>
+	modo === 'rojo' || modo === 'negro' ? '#FFFFFF' : C.rojo;
+
 export const Modo = createContext<ModoColor>('claro');
 /** Prepara lo mismo para los cuatro temas. */
 export const enModos = <T>(crear: (C: Colores, modo: ModoColor) => T): Record<ModoColor, T> => ({

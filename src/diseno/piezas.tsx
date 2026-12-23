@@ -328,12 +328,13 @@ export function Etiqueta({
 	tono?: TonoEtiqueta;
 	visto?: boolean;
 }) {
-	const { C, s } = useEstilos(estilos);
+	const { modo, C, s } = useEstilos(estilos);
 	const [fondo, letra] = {
 		gris: [C.linea, C.suave],
 		bien: [C.bienSuave, C.bien],
 		ambar: [C.ambarSuave, C.ambar],
-		rojo: ['#E50A17', '#FFFFFF'],
+		// Sobre Carmesí el rojo se pierde.
+		rojo: modo === 'rojo' ? ['#FFFFFF', C.sobreBoton] : ['#E50A17', '#FFFFFF'],
 	}[tono];
 	return (
 		<Pastilla texto={texto} fondo={fondo} letra={letra}>

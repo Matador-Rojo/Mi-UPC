@@ -99,15 +99,21 @@ export const programarAvisos = (datos: Datos | null) =>
 		.then(() => programar(datos))
 		.catch((x) => registrar('Avisos', `No se pudieron programar: ${(x as Error).message}`)));
 
-/** Avisa ahora mismo de una versión nueva. Al tocarlo, la app la descarga. */
-export async function avisarVersion(version: string) {
+export const DESCARGAR = 'descargar';
+/** Avisa ahora mismo de una versión nueva. Al tocarlo se ve qué trae; «Descargar» además la baja. */
+export async function avisarVersion(version: string, detalle: string) {
 	if (!(await tienePermiso())) return false;
 	await crearCanales();
+	await Notifications.setNotificationCategoryAsync(CANAL_VERSION, [
+		{ identifier: 'ver', buttonTitle: 'Ver qué trae' },
+		{ identifier: DESCARGAR, buttonTitle: 'Descargar' },
+	]);
 	await Notifications.scheduleNotificationAsync({
 		identifier: CANAL_VERSION,
 		content: {
-			title: `Mi UPC ${version} ya está disponible`,
-			body: 'Toca para actualizar.',
+			title: `Ya salió la ${version}`,
+			body: detalle,
+			categoryIdentifier: CANAL_VERSION,
 			data: { tipo: CANAL_VERSION },
 		},
 		trigger: { channelId: CANAL_VERSION },

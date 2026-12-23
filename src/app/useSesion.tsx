@@ -7,7 +7,8 @@ import Storage from '../telefono/almacen';
 import { limpiarBandeja, programarAvisos } from '../telefono/avisosTelefono';
 import { registrar } from '../telefono/registro';
 import { comprobarRelojTiu } from '../telefono/relojTiu';
-import { leerCiclo, notasNuevas } from '../upc/ciclo';
+import { leerCiclo, notasNuevas, type CursoCiclo } from '../upc/ciclo';
+import { leerCompaneros } from '../upc/companeros';
 import { borrarDatos, guardarDatos, guardados, type Datos } from '../upc/datosLocales';
 import { tieneFoto, useFotoAlumno } from '../upc/fotoAlumno';
 import { FotosUpc } from '../upc/FotosUpc';
@@ -15,14 +16,17 @@ import {
 	aAlumno,
 	ErrorRed,
 	ErrorSesion,
+	ErrorUpc,
 	leerHistorial,
 	leerHorario,
 	leerPerfil,
 	type Acceso as Permiso,
+	type Fila,
 } from '../upc/miupc';
 
 type Intento = { tipo: 'silencioso' | 'visible' };
 /** Lo que no salió bien al leer. */
+type Vivo = { permiso: Permiso; perfil: Fila };
 export type Falla = { texto: string; entrar?: boolean; sinRed?: boolean };
 
 /** Código de la última cuenta que cerró sesión; existe solo hasta que vuelve a entrar. */
@@ -47,6 +51,13 @@ export function useSesion() {
 		setIntento(nuevo);
 	}, []);
 	const permiso = useRef<Permiso | null>(null);
+	/** Con qué se lee algo suelto. El perfil completo trae datos personales: solo vive en memoria. */
+	const vivo = useRef<Vivo | null>(null);
+	const esperan = useRef<((v: Vivo | null) => void)[]>([]);
+	const cambiarVivo = (v: Vivo | null) => {
+		vivo.current = v;
+		esperan.current.splice(0).forEach((seguir) => seguir(v));
+	};
 	const [cargando, setCargando] = useState(false);
 	const [falla, setFalla] = useState<Falla | null>(null);
 	/** Con qué permiso se está buscando la foto aprobada en Fotos UPC. */
@@ -72,6 +83,7 @@ export function useSesion() {
 			const comprobado = Date.now();
 			const comprobacionTiu = await comprobarRelojTiu(horaServidor);
 			if (permiso.current !== p) return; // Cerró sesión mientras cargaba.
+			cambiarVivo({ permiso: p, perfil });
 			const alumno = aAlumno(perfil);
 			const anterior = guardados();
 			const previo = anterior?.alumno.codUsuario === alumno.codUsuario ? anterior : null;
@@ -115,12 +127,14 @@ export function useSesion() {
 			if (x instanceof ErrorSesion && !recienAbierta) {
 				permiso.current = null;
 				acceder('silencioso');
-			} else
+			} else {
+				cambiarVivo(null);
 				setFalla({
 					texto: (x as Error).message,
 					entrar: x instanceof ErrorSesion,
 					sinRed: x instanceof ErrorRed,
 				});
+			}
 		} finally {
 			if (!permiso.current || permiso.current === p) setCargando(false);
 		}
@@ -131,6 +145,28 @@ export function useSesion() {
 		const p = permiso.current;
 		if (p && p.vence > Date.now() + MINUTO) void actualizar(p, false);
 		else acceder(datos ? 'silencioso' : 'visible');
+	}
+	/** Renueva la sesión si hace falta antes de pedir la lista. */
+	async function companeros(curso: CursoCiclo, repetir = true) {
+		const { current } = vivo;
+		const v =
+			current && current.permiso.vence > Date.now() + MINUTO
+				? current
+				: await new Promise<Vivo | null>((seguir) => {
+						esperan.current.push(seguir);
+						refrescar();
+					});
+		if (!v) throw new ErrorUpc('No se pudo entrar a Mi UPC. Intenta de nuevo.');
+		try {
+			return await leerCompaneros(v.permiso, v.perfil, curso);
+		} catch (x) {
+			registrar('MiUPC', `Error al leer compañeros: ${(x as Error).message}`);
+			if (!(x instanceof ErrorSesion) || !repetir) throw x;
+			vivo.current = null;
+			permiso.current = null;
+			acceder('silencioso');
+			return companeros(curso, false);
+		}
 	}
 	/** Actualiza solo si lo que hay tiene más de 15 minutos. */
 	function ponerAlDia() {
@@ -156,6 +192,7 @@ export function useSesion() {
 
 	const salir = () => {
 		permiso.current = null;
+		cambiarVivo(null);
 		setCargando(false);
 		setBuscandoFoto(null);
 		setAvisoFoto(null);
@@ -197,6 +234,7 @@ export function useSesion() {
 		cancelar: () => acceder(null),
 		cerrarFalla: () => setFalla(null),
 		ponerAlDia,
+		companeros,
 		salir,
 		/** Página de Microsoft: a la vista al entrar, oculta al renovar la sesión. */
 		panelAcceso: intento && (
@@ -221,6 +259,7 @@ export function useSesion() {
 				onError={(motivo, mensaje) => {
 					if (intentoActual.current !== intento) return;
 					registrar('Acceso', `Error (${motivo}): ${mensaje}`);
+					cambiarVivo(null);
 					acceder(null);
 					setFalla({
 						texto: mensaje,

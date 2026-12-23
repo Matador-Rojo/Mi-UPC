@@ -5,19 +5,25 @@ import {
 	consultarActualizacion,
 	consultarNotas,
 	HORAS_ENTRE_REVISIONES,
-	leerNovedades,
+	leerNotas,
+	loQueFalta,
 	URL_RELEASES_WEB,
 	type Actualizacion,
+	type Notas,
 } from '../telefono/actualizador';
 import Storage from '../telefono/almacen';
+import { pedirPermiso } from '../telefono/avisosTelefono';
 import { decir } from '../diseno/AvisoBreve';
 import { avisar } from '../diseno/Dialogos';
+import { registrar } from '../telefono/registro';
 import { guardados } from '../upc/datosLocales';
 import {
 	abrirPermisoInstalar,
-	descargarEInstalarApk,
+	descargarApk,
+	instalarApk,
 	limpiarCacheApk,
 	puedeInstalarApk,
+	seCancelo,
 	soportaInstalacionApk,
 	versionActual,
 } from '../telefono/instalador';
@@ -34,14 +40,11 @@ const revisionPendiente = () =>
 	Date.now() - Number(Storage.getItemSync(CLAVE_ACT_REVISADO) ?? 0) >=
 	HORAS_ENTRE_REVISIONES * 3_600_000;
 
-const mostrarNovedades = (version: string, notas: string, alCerrar?: () => void) => {
-	const { resumen, puntos } = leerNovedades(notas);
-	avisar(
-		`Mi UPC ${version}`,
-		resumen || `Ya tienes la versión ${version}.`,
-		[{ text: 'Aceptar', onPress: alCerrar }],
-		{ fijo: !!alCerrar, puntos }
-	);
+/** Una versión que se abre por primera vez. */
+export type Estreno = { version: string; notas: Notas };
+const marcarVista = (version: string) => {
+	Storage.removeItemSync(CLAVE_NOVEDADES);
+	Storage.setItemSync(CLAVE_VERSION_VISTA, version);
 };
 
 /** Busca versiones nuevas en GitHub, las instala y, al abrir una recién instalada, cuenta qué trae. */
@@ -50,6 +53,13 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 	const [nuevaVersion, setNuevaVersion] = useState<Actualizacion | null>(null);
 	const [buscandoAct, setBuscandoAct] = useState(false);
 	const [progresoAct, setProgresoAct] = useState<number | null>(null);
+	const [falta, setFalta] = useState('');
+	/** En cuánto iba cuando se cortó. */
+	const [cortada, setCortada] = useState<number | null>(null);
+	const [lista, setLista] = useState(false);
+	const [instalando, setInstalando] = useState(false);
+	const [avisara, setAvisara] = useState(false);
+	const [estreno, setEstreno] = useState<Estreno | null>(null);
 	const [actOmitida, setActOmitida] = useState(() => Storage.getItemSync(CLAVE_ACT_OMITIDA));
 	/** Es la primera vez que se abre esta versión: hay novedades que contar. */
 	const [conNovedades] = useState(
@@ -94,11 +104,8 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 			guardadas = JSON.parse(Storage.getItemSync(CLAVE_NOVEDADES) ?? '{}');
 		} catch {}
 		const vista = Storage.getItemSync(CLAVE_VERSION_VISTA);
-		const marcarVista = () => {
-			Storage.removeItemSync(CLAVE_NOVEDADES);
-			Storage.setItemSync(CLAVE_VERSION_VISTA, versionApp);
-		};
-		const mostrar = (notas: string) => mostrarNovedades(versionApp, notas, marcarVista);
+		const mostrar = (notas: string) =>
+			setEstreno({ version: versionApp, notas: leerNotas(notas) });
 		// Si la instalación se canceló, la versión no coincide y se espera a la próxima.
 		if (guardadas.version === versionApp) {
 			mostrar(guardadas.notas ?? '');
@@ -107,7 +114,7 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 		if (vista === versionApp) return;
 		// Instalación nueva (sin versión anterior ni sesión) o Nightly: sin aviso.
 		if ((!vista && !guardados()) || appJson.expo.name !== 'Mi UPC') {
-			marcarVista();
+			marcarVista(versionApp);
 			return;
 		}
 		// Actualizada sin notas guardadas: desde una versión que no las guardaba o con el APK a mano.
@@ -115,7 +122,7 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 		void consultarNotas(versionApp).then((notas) => {
 			if (cancelado || notas === null) return; // Sin internet: se intenta en la próxima apertura.
 			if (notas) mostrar(notas);
-			else marcarVista();
+			else marcarVista(versionApp);
 		});
 		return () => {
 			cancelado = true;
@@ -146,8 +153,26 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 		};
 	}, []);
 
-	const instalarActualizacion = async (nuevaVersion: Actualizacion | null | undefined) => {
-		if (!nuevaVersion || progresoAct !== null) return;
+	const instalar = async () => {
+		if (instalando) return;
+		// Android cierra la app para terminar: un aviso dice cuándo volver.
+		setAvisara(await pedirPermiso().catch(() => false));
+		setInstalando(true);
+		try {
+			await instalarApk();
+		} catch (err) {
+			if (seCancelo(err)) decir('Quedó lista. Puedes instalarla cuando quieras.');
+			else {
+				setLista(false);
+				avisar('No se pudo instalar', (err as Error).message);
+			}
+		} finally {
+			setInstalando(false);
+		}
+	};
+
+	const descargarActualizacion = async (nuevaVersion: Actualizacion | null | undefined) => {
+		if (!nuevaVersion || progresoAct !== null || lista) return;
 		if (!soportaInstalacionApk()) {
 			avisar(
 				`Versión ${nuevaVersion.version} disponible`,
@@ -181,18 +206,32 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 			return;
 		}
 		setProgresoAct(0);
+		setFalta('');
+		setCortada(null);
+		const inicio = Date.now();
+		let parte = 0;
 		Storage.setItemSync(
 			CLAVE_NOVEDADES,
 			JSON.stringify({ version: nuevaVersion.version, notas: nuevaVersion.notas })
 		);
 		try {
-			await descargarEInstalarApk(nuevaVersion.urlApk, nuevaVersion.sha256, setProgresoAct);
+			await descargarApk(nuevaVersion.urlApk, nuevaVersion.sha256, (x) => {
+				parte = x;
+				setProgresoAct(x);
+				setFalta(loQueFalta(Date.now() - inicio, x));
+			});
+			setLista(true);
+			// Sin sesión no se ve la pantalla de la descarga.
+			if (!guardados())
+				avisar(`Mi UPC ${nuevaVersion.version} está lista`, 'Tus ajustes se conservan.', [
+					{ text: 'Instalar', onPress: () => void instalar() },
+					{ text: 'Ahora no', style: 'cancel' },
+				]);
 		} catch (err) {
-			avisar(
-				'No se pudo actualizar',
-				(err as Error).message || 'Inténtalo de nuevo más tarde.',
-				[{ text: 'Aceptar' }]
-			);
+			registrar('Actualización', `Se cortó en ${parte}%: ${(err as Error).message}`);
+			setCortada(parte);
+			if (!guardados())
+				avisar('No se pudo actualizar', 'Revisa tu conexión e inténtalo de nuevo.');
 		} finally {
 			setProgresoAct(null);
 		}
@@ -200,6 +239,7 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 
 	const omitirActualizacion = () => {
 		if (!nuevaVersion) return;
+		setCortada(null);
 		Storage.setItemSync(CLAVE_ACT_OMITIDA, nuevaVersion.etiqueta);
 		setActOmitida(nuevaVersion.etiqueta);
 	};
@@ -210,23 +250,30 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 		buscando: buscandoAct,
 		/** De 0 a 100 mientras descarga. */
 		progreso: progresoAct,
+		/** "falta cerca de 1 minuto". Vacío mientras no se sabe. */
+		falta,
+		cortada,
+		instalando,
+		/** Al terminar de instalar saldrá un aviso del teléfono. */
+		avisara,
+		/** Hay una descarga en curso, cortada o lista. */
+		enMarcha: progresoAct !== null || cortada !== null || lista,
+		/** Ya está en el teléfono y comprobada: falta instalarla. */
+		lista,
 		/** Etiqueta de la versión que se dejó para después. */
 		omitida: actOmitida,
 		conNovedades,
+		/** La versión recién instalada, mientras no se cierre lo que trae. */
+		estreno,
+		cerrarEstreno: () => {
+			marcarVista(versionApp);
+			setEstreno(null);
+		},
 		buscar: () => void buscarActualizacion(),
-		instalar: () => void instalarActualizacion(nuevaVersion),
-		/** Al tocar la notificación: busca la versión y la instala. */
-		ponerseAlDia: () => void buscarActualizacion().then(instalarActualizacion),
-		verNovedades: () =>
-			void consultarNotas(versionApp).then((notas) =>
-				notas
-					? mostrarNovedades(versionApp, notas)
-					: decir(
-							notas === null
-								? 'Conéctate a internet para ver las novedades.'
-								: 'Esta versión todavía no tiene novedades publicadas.'
-						)
-			),
+		descargar: () => void descargarActualizacion(nuevaVersion),
+		instalar: () => void instalar(),
+		/** Desde la notificación, sin nada en memoria: busca la versión y la descarga. */
+		ponerseAlDia: () => void buscarActualizacion().then(descargarActualizacion),
 		omitir: omitirActualizacion,
 	};
 }
