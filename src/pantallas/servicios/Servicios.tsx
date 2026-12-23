@@ -16,7 +16,7 @@ import {
 } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
-import { useTarjetaAula, useTonos } from '../../diseno/tonos';
+import { useTonos } from '../../diseno/tonos';
 import { useAhora } from '../../telefono/useAhora';
 import { fechaCuota, montoCorto, type Pago, type Reserva, type Tramite } from '../../upc/ciclo';
 import { entregasGuardadas, type Datos } from '../../upc/datosLocales';
@@ -98,29 +98,28 @@ export function Servicios({
 
 function AulaVirtual({ tareas, onEntrar }: { tareas: number; onEntrar: () => void }) {
 	const { C, s } = useEstilos(estilos);
-	const fondo = useTarjetaAula();
-	const blanco = C.sobreDestacado;
+	const [boton, letra] = C.botonDestacado;
 	return (
 		<Pressable
 			onPress={onEntrar}
-			style={({ pressed }) => [s.aula, fondo, pressed && s.presionado]}
+			style={({ pressed }) => [s.aula, pressed && s.presionado]}
 			accessibilityRole="button"
 			accessibilityLabel="Entrar al aula virtual"
 		>
 			<View style={s.dibujo}>
-				<Icono n="laptop" tam={150} color={blanco} />
+				<Icono n="laptop" tam={150} color={C.acentoDestacado} />
 			</View>
 			<View>
-				<T l="bloque" color={blanco}>
+				<T l="bloque" c="sobreDestacado">
 					Aula virtual
 				</T>
-				<T color={blanco}>
+				<T c="sobreDestacado">
 					{tareas
 						? `${tareas} ${tareas === 1 ? 'tarea' : 'tareas'} para esta semana`
 						: 'Tus cursos, tareas y foros'}
 				</T>
 			</View>
-			<Pastilla texto="Entrar" fondo={blanco} letra={String(fondo.backgroundColor)} />
+			<Pastilla texto="Entrar" fondo={boton} letra={letra} />
 		</Pressable>
 	);
 }
@@ -300,11 +299,13 @@ function TramitesYReservas({
 	);
 }
 
-const estilos = enModos(() =>
+const estilos = enModos((C, modo) =>
 	StyleSheet.create({
 		todo: { flex: 1 },
 		presionado: { opacity: 0.75 },
 		aula: {
+			// En Negro, el gris con borde de las demás tarjetas; los avisos llevan uno más claro para despegarse de ellas.
+			...(modo === 'negro' ? C.panel : C.destacado),
 			minHeight: 158,
 			borderRadius: 32,
 			padding: 22,
@@ -314,7 +315,12 @@ const estilos = enModos(() =>
 			overflow: 'hidden',
 			marginTop: -8,
 		},
-		dibujo: { position: 'absolute', right: -16, top: 18, opacity: 0.24 },
+		dibujo: {
+			position: 'absolute',
+			right: -16,
+			top: 18,
+			opacity: modo === 'claro' ? 0.36 : 0.24,
+		},
 		pagos: { paddingVertical: 4 },
 		cuota: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 92 },
 		botones: { flexDirection: 'row', gap: 10 },

@@ -328,7 +328,7 @@ const estilos = enModos((C, modo) =>
 			padding: 20,
 			borderRadius: 32,
 			overflow: 'hidden',
-			backgroundColor: C.destacado,
+			...C.destacado,
 		},
 		marca: {
 			position: 'absolute',
@@ -345,7 +345,7 @@ const estilos = enModos((C, modo) =>
 			paddingVertical: 9,
 			paddingHorizontal: 4,
 			borderRadius: 18,
-			backgroundColor: 'rgba(255, 255, 255, 0.12)',
+			backgroundColor: C.casillaDestacado,
 		},
 		cuentaNumero: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 		una: { flexDirection: 'row', gap: 14 },

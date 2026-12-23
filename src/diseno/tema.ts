@@ -33,9 +33,19 @@ const claro = {
 	/** Opción elegida en un selector y botón de segunda importancia. */
 	elegido: TINTA,
 	sobreElegido: '#FFFFFF',
-	/** Los avisos que flotan sobre todo (versión nueva, nota nueva) y la portada de las versiones. Encima va blanco en los cuatro temas. */
-	destacado: '#1B2052',
-	sobreDestacado: '#FFFFFF',
+	/** Un solo color por tema para lo que tiene que resaltar: el aula virtual, los avisos que flotan y la portada de las versiones. */
+	destacado: {
+		backgroundColor: '#E6E4FF',
+		backgroundImage: 'linear-gradient(145deg, #FFFFFF, #E6E4FF 60%, #CFCDFF)',
+	} as ViewStyle,
+	sobreDestacado: TINTA,
+	/** El logo o el dibujo que va encima. */
+	acentoDestacado: '#E50A17',
+	/** Fondo y letra de su botón. */
+	botonDestacado: ['#E50A17', '#FFFFFF'] as readonly [string, string],
+	/** Lo que falta de un círculo y las casillas de encima. */
+	viaDestacado: 'rgba(229, 10, 23, 0.2)',
+	casillaDestacado: 'rgba(20, 24, 58, 0.08)',
 	/** Tarjeta grande con el degradado propio del tema: tu promedio y un día sin clases. Encima va `texto`. */
 	panel: {
 		backgroundColor: '#ECEBFF',
@@ -85,7 +95,15 @@ const rojo: Colores = {
 	sobreBoton: '#A30D29',
 	elegido: '#FFFFFF',
 	sobreElegido: TINTA,
-	destacado: '#5A0518',
+	destacado: {
+		backgroundColor: '#9C0A2E',
+		backgroundImage: 'linear-gradient(125deg, #5A0518, #9C0A2E 60%, #DE2450)',
+	},
+	sobreDestacado: '#FFFFFF',
+	acentoDestacado: '#FFFFFF',
+	botonDestacado: ['#FFFFFF', '#5A0518'],
+	viaDestacado: 'rgba(255, 255, 255, 0.2)',
+	casillaDestacado: 'rgba(255, 255, 255, 0.12)',
 	panel: {
 		backgroundColor: '#940B2C',
 		backgroundImage: 'linear-gradient(145deg, #7C0824, #940B2C 55%, #AE1436)',
@@ -122,7 +140,15 @@ const oscuro: Colores = {
 	velo: 'rgba(0, 0, 0, 0.6)',
 	elegido: '#F0F2FC',
 	sobreElegido: '#0B1020',
-	destacado: '#3A429E',
+	destacado: {
+		backgroundColor: '#4C38AC',
+		backgroundImage: 'linear-gradient(125deg, #2B3BA6, #4C38AC 60%, #7A3BB4)',
+	},
+	sobreDestacado: '#FFFFFF',
+	acentoDestacado: '#FFFFFF',
+	botonDestacado: ['#FFFFFF', '#2B3BA6'],
+	viaDestacado: 'rgba(255, 255, 255, 0.2)',
+	casillaDestacado: 'rgba(255, 255, 255, 0.12)',
 	panel: {
 		backgroundColor: '#35297A',
 		backgroundImage: 'linear-gradient(145deg, #1E2A6B, #35297A 55%, #54297F)',
@@ -166,7 +192,8 @@ const negro: Colores = {
 	sobreBoton: '#000000',
 	elegido: '#F6F6F8',
 	sobreElegido: '#000000',
-	destacado: '#2A2C34',
+	destacado: { backgroundColor: '#2A2C34' },
+	botonDestacado: ['#FFFFFF', '#1C1D22'],
 	panel: {
 		backgroundColor: '#1C1D22',
 		backgroundImage: 'linear-gradient(145deg, #15161A, #1C1D22 55%, #292B33)',

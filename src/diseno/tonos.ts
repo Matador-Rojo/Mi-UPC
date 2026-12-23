@@ -230,14 +230,6 @@ function crearTonoCurso(hex: string, modo: ModoColor): TonoCurso {
 }
 
 const tonos = enModos((C, modo) => ({
-	// En Carmesí, más oscuro que el fondo hasta el borde: con el panel de las otras tarjetas se perdía.
-	aula:
-		modo === 'rojo'
-			? {
-					backgroundColor: '#7C0824',
-					backgroundImage: 'linear-gradient(145deg, #5A0518, #7C0824 60%, #8C0A2A)',
-				}
-			: crearTonoCurso('#E50A17', modo).tarjeta,
 	cursos: CURSOS.map((hex) => crearTonoCurso(hex, modo)),
 	iconos: Object.fromEntries(
 		Object.entries(ICONOS).map(([nombre, base]) => {
@@ -255,9 +247,6 @@ const tonos = enModos((C, modo) => ({
 		icono: { claro: '#E50A17', rojo: '#BE1030', oscuro: '#FFFFFF', negro: '#FF9A92' }[modo],
 	},
 }));
-
-/** Fondo de la tarjeta del aula virtual: el rojo de la UPC, o vino y gris donde no se leería. Encima va blanco. */
-export const useTarjetaAula = () => tonos[useColores().modo].aula;
 
 export function useTonos() {
 	const { iconos, rojo } = tonos[useColores().modo];

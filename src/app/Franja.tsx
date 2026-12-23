@@ -13,7 +13,7 @@ export type Mensaje = {
 	detalle?: string;
 	/** Lo que va delante. Con él, el aviso es más alto y su acción, un botón. */
 	dibujo?: ReactNode;
-	acciones: { texto: string; fuerte?: boolean; onPress: () => void }[];
+	acciones: { texto: string; onPress: () => void }[];
 	/** Muestra la equis. */
 	onCerrar?: () => void;
 };
@@ -62,14 +62,13 @@ export function Franja({ texto, detalle, dibujo, acciones, onCerrar }: Mensaje) 
 					style={({ pressed }) => [
 						s.accion,
 						!!dibujo && s.boton,
-						a.fuerte && s.fuerte,
 						pressed && s.presionado,
 					]}
 					accessibilityRole="button"
 				>
 					<T
 						l="detalleFuerte"
-						color={a.fuerte ? '#FFFFFF' : dibujo ? C.destacado : C.sobreDestacado}
+						color={dibujo ? C.botonDestacado[1] : C.sobreDestacado}
 						maxFontSizeMultiplier={1.2}
 					>
 						{a.texto}
@@ -127,7 +126,8 @@ const estilos = enModos((C) =>
 			paddingRight: 6,
 			paddingVertical: 4,
 			borderRadius: 25,
-			backgroundColor: C.destacado,
+			...C.destacado,
+			boxShadow: C.menu.sombra,
 		},
 		alta: {
 			gap: 11,
@@ -137,8 +137,7 @@ const estilos = enModos((C) =>
 			borderRadius: 34,
 		},
 		accion: { minHeight: 40, paddingHorizontal: 12, justifyContent: 'center' },
-		boton: { paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.sobreDestacado },
-		fuerte: { backgroundColor: C.rojo },
+		boton: { paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.botonDestacado[0] },
 		cerrar: { padding: 5 },
 	})
 );

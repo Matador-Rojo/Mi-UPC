@@ -293,7 +293,7 @@ function mensajeDe(
 			texto: `La ${nueva.version} está lista`,
 			detalle: 'Tarda unos segundos',
 			dibujo: <MiniLogo parte={1} listo />,
-			acciones: [{ texto: 'Instalar', fuerte: true, onPress: onVersiones }],
+			acciones: [{ texto: 'Instalar', onPress: onVersiones }],
 			onCerrar: omitir,
 		};
 	if (cortada !== null)
