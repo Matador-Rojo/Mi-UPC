@@ -4,7 +4,7 @@ import { Icono, type NombreIcono } from '../../diseno/Icono';
 import { L } from '../../diseno/letras';
 import { Subpantalla } from '../../diseno/Pantalla';
 import { Boton, Lista, Vacio } from '../../diseno/piezas';
-import { enModos, useEstilos } from '../../diseno/tema';
+import { enModos, useEstilos, verdeCopiado } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useCopiar } from '../../telefono/useCopiar';
 import { llave, type CursoCiclo } from '../../upc/ciclo';
@@ -38,11 +38,7 @@ export function Companeros({
 		<View style={s.todo}>
 			<Subpantalla
 				titulo="Compañeros"
-				sub={
-					todos.length
-						? `${curso.nombre}, ${todos.length} ${todos.length === 1 ? 'compañero' : 'compañeros'}`
-						: curso.nombre
-				}
+				sub={todos.length ? `${todos.length} en ${curso.nombre}` : curso.nombre}
 				onVolver={onVolver}
 			>
 				{todos.length > 0 && (
@@ -148,7 +144,7 @@ function Uno({
 			<Icono
 				n={copiado === valor ? 'check-circle' : icono}
 				tam={22}
-				color={copiado === valor && modo !== 'rojo' ? C.bien : C.texto}
+				color={copiado === valor ? verdeCopiado(C, modo) : C.texto}
 			/>
 		</Pressable>
 	);

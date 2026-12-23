@@ -1,40 +1,77 @@
-import { useContext, useEffect, useRef, useState, type ComponentProps } from 'react';
-import { ConAnimaciones, suave } from './animacion';
+import { type ComponentProps } from 'react';
+import { StyleSheet } from 'react-native';
+import { Aro } from './Aro';
+import { useColores } from './tema';
 import { T } from './Texto';
-
-const DURA = 820;
+import { useCuenta } from './useCuenta';
 
 /** Una nota que cuenta hasta su valor. Sin `desdeCero` solo cuenta si cambia mientras la ves. */
 export function Cuenta({
 	valor,
 	desdeCero,
-	espera = 0,
+	espera,
+	decimales = 1,
 	...texto
 }: Omit<ComponentProps<typeof T>, 'children'> & {
 	valor: number;
 	desdeCero?: boolean;
 	espera?: number;
+	decimales?: number;
 }) {
-	const anima = useContext(ConAnimaciones);
-	const [visto, setVisto] = useState(desdeCero && anima ? 0 : valor);
-	const ultimo = useRef(visto);
-	useEffect(() => {
-		const de = ultimo.current;
-		if (de === valor) return;
-		const empieza = performance.now() + espera;
-		let cuadro = requestAnimationFrame(function paso() {
-			const parte = anima
-				? Math.min(1, Math.max(0, (performance.now() - empieza) / DURA))
-				: 1;
-			ultimo.current = de + (valor - de) * suave(parte);
-			setVisto(ultimo.current);
-			if (parte < 1) cuadro = requestAnimationFrame(paso);
-		});
-		return () => cancelAnimationFrame(cuadro);
-	}, [valor, anima, espera]);
+	const visto = useCuenta(valor, desdeCero, espera);
 	return (
-		<T {...texto} accessibilityLabel={valor.toFixed(1)}>
-			{visto.toFixed(1)}
+		<T {...texto} accessibilityLabel={valor.toFixed(decimales)}>
+			{visto.toFixed(decimales)}
 		</T>
 	);
 }
+
+/** Cuánto llevas de un total: al aparecer, el aro se llena y el número sube a la vez. */
+export function AroCuenta({
+	valor,
+	total,
+	color,
+	tam = 92,
+	decimales = 0,
+	l = 'bloque',
+	via,
+	texto,
+	suave,
+}: {
+	valor: number;
+	total: number;
+	color: string;
+	/** Para cuando no va directo sobre el fondo: lo que falta del aro y sus letras. */
+	via?: string;
+	texto?: string;
+	suave?: string;
+	tam?: number;
+	decimales?: number;
+	l?: ComponentProps<typeof T>['l'];
+}) {
+	const { C } = useColores();
+	const visto = useCuenta(valor, true, 250);
+	return (
+		<Aro
+			tam={tam}
+			grosor={Math.round(tam * 0.118)}
+			parte={total ? visto / total : 0}
+			color={color}
+			via={via ?? C.linea}
+		>
+			<T
+				l={l}
+				color={texto}
+				maxFontSizeMultiplier={1}
+				accessibilityLabel={valor.toFixed(decimales)}
+			>
+				{visto.toFixed(decimales)}
+			</T>
+			<T l="chico" c="suave" color={suave} style={s.pegado} maxFontSizeMultiplier={1}>
+				de {total || '—'}
+			</T>
+		</Aro>
+	);
+}
+
+const s = StyleSheet.create({ pegado: { marginTop: -4 } });

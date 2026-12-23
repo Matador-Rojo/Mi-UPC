@@ -140,6 +140,32 @@ test('consultarActualizacion devuelve la actualización lista con su SHA-256 o n
 	assert.equal(act?.sha256, HASH_OK);
 });
 
+test('revisar seguido solo mira la página del lanzamiento, sin gastar la API', async () => {
+	const pedidas: string[] = [];
+	const enLa = (etiqueta: string, status = 200) =>
+		(async (url: string) => {
+			pedidas.push(url);
+			if (url === a.URL_RELEASES_WEB)
+				return { url: `https://github.com/x/y/releases/tag/${etiqueta}`, status };
+			if (url === a.URL_RELEASE_LATEST) return new Response(JSON.stringify(releaseBase()));
+			return new Response(`${HASH_OK}  MiUPC-1.1.0.apk\n`);
+		}) as unknown as typeof fetch;
+	const con = (version: string, f: typeof fetch) =>
+		a.consultarActualizacion({ version, versionCode: 1 }, f);
+	const enApi = () => pedidas.filter((x) => x === a.URL_RELEASE_LATEST).length;
+
+	assert.equal(await con('1.1.0', enLa('v1.1.0')), null);
+	assert.equal(enApi(), 0);
+	// Una etiqueta que no conoce sí se lee entera, y una sola vez.
+	const nueva = await con('1.0.0', enLa('v9.9.9'));
+	assert.equal(nueva?.version, '1.1.0');
+	assert.equal(await con('1.0.0', enLa('v1.1.0')), nueva);
+	assert.equal(enApi(), 1);
+	// Si GitHub pide esperar, tampoco se insiste con la API.
+	await assert.rejects(con('1.0.0', enLa('v1.1.0', 429)));
+	assert.equal(enApi(), 1);
+});
+
 test('las novedades salen del resumen y de "## Novedades", sin descargas ni huellas', () => {
 	const notas = [
 		'# Mi UPC 9.9.9',

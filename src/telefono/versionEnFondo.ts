@@ -10,7 +10,7 @@ import { versionActual } from './instalador';
 const TAREA = 'version-nueva';
 const CLAVE = 'avisar-version';
 const CLAVE_AVISADA = 'actualizacion:avisada';
-const MINUTOS = 6 * 60;
+const MINUTOS = 60;
 
 export async function revisarVersion() {
 	await prepararAlmacen();
@@ -32,10 +32,22 @@ TaskManager.defineTask(TAREA, async () => {
 	}
 });
 
+const registrarTarea = () => BackgroundTask.registerTaskAsync(TAREA, { minimumInterval: MINUTOS });
+const quitarTarea = async () => {
+	if (await TaskManager.isTaskRegisteredAsync(TAREA))
+		await BackgroundTask.unregisterTaskAsync(TAREA);
+};
+
 export const avisaVersion = () => Storage.getItemSync(CLAVE) === 'si';
 export async function guardarAvisaVersion(si: boolean) {
 	Storage.setItemSync(CLAVE, si ? 'si' : 'no');
-	if (si) await BackgroundTask.registerTaskAsync(TAREA, { minimumInterval: MINUTOS });
-	else if (await TaskManager.isTaskRegisteredAsync(TAREA))
-		await BackgroundTask.unregisterTaskAsync(TAREA);
+	await (si ? registrarTarea() : quitarTarea());
+}
+/** Hasta la 1.2.2 se buscaba cada 6 horas. Android conserva la espera anterior: hay que quitarla y ponerla de nuevo. */
+export async function alDiaConElIntervalo() {
+	if (!avisaVersion()) return;
+	const puesta = await TaskManager.getTaskOptionsAsync<{ minimumInterval?: number }>(TAREA);
+	if (puesta?.minimumInterval === MINUTOS) return;
+	await quitarTarea();
+	await registrarTarea();
 }

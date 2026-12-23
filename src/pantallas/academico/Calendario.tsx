@@ -6,7 +6,7 @@ import { type Fecha } from '../../upc/ciclo';
 import { aIso, deIso, MESES } from '../../upc/miupc';
 
 /** Las que todavía no pasan, en orden. */
-export function futuras(fechas: Fecha[]) {
+function futuras(fechas: Fecha[]) {
 	const hoy = aIso(new Date());
 	return fechas.filter((f) => f.hasta >= hoy);
 }

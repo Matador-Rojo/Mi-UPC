@@ -22,7 +22,7 @@ import { Cargando } from '../pantallas/inicio/Cargando';
 import { Estrenada } from '../pantallas/perfil/Estrenada';
 import { Tiu } from '../pantallas/tiu/Tiu';
 import { prepararIcono } from '../telefono/iconosNativo';
-import { enBreve } from '../telefono/actualizador';
+import { contar, leerNotas } from '../telefono/actualizador';
 import { conExamenes, cursosConocidos } from '../upc/ciclo';
 import { type Datos } from '../upc/datosLocales';
 import { Abierto } from './Abierto';
@@ -305,7 +305,7 @@ function mensajeDe(
 		};
 	return {
 		texto: `Ya salió la ${nueva.version}`,
-		detalle: enBreve(nueva) || 'Mira qué trae',
+		detalle: contar([leerNotas(nueva.notas)]) || 'Mira qué trae',
 		dibujo: <MiniLogo parte={0} />,
 		acciones: [ver],
 		onCerrar: omitir,

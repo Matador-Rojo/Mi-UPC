@@ -4,7 +4,6 @@
 export const REPO_ACTUALIZACIONES = 'Matador-Rojo/Mi-UPC';
 export const URL_RELEASES_WEB = `https://github.com/${REPO_ACTUALIZACIONES}/releases/latest`;
 export const URL_RELEASE_LATEST = `https://api.github.com/repos/${REPO_ACTUALIZACIONES}/releases/latest`;
-export const HORAS_ENTRE_REVISIONES = 3;
 
 const HOSTS_GITHUB = new Set([
 	'github.com',
@@ -264,11 +263,27 @@ export function leerRelease(
 	};
 }
 
+/** La última que se leyó entera, para no pedirla de nuevo cada minuto. */
+let conocida: Actualizacion | null = null;
+/**
+ * Etiqueta del último lanzamiento, según a dónde lleva su página. No gasta el límite de 60 consultas por hora
+ * de la API, que comparte todo el Wi-Fi del campus.
+ */
+async function ultimaEtiqueta(fetchFn: typeof fetch) {
+	const { url, status } = await fetchFn(URL_RELEASES_WEB, { method: 'HEAD' });
+	if (status === 429 || status >= 500)
+		throw new Error(`No se pudo consultar GitHub (código ${status}).`);
+	return /\/tag\/([^/?#]+)$/.exec(url)?.[1];
+}
+
 /** Consulta GitHub Releases y descarga el archivo .sha256 para dejar lista la actualización verificable. */
 export async function consultarActualizacion(
 	actual: VersionLocal,
 	fetchFn: typeof fetch = fetch
 ): Promise<Actualizacion | null> {
+	const etiqueta = await ultimaEtiqueta(fetchFn);
+	if (etiqueta === `v${actual.version}`) return null;
+	if (etiqueta && etiqueta === conocida?.etiqueta) return conocida;
 	const resp = await fetchFn(URL_RELEASE_LATEST, {
 		headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'MiUPC-Android' },
 	});
@@ -286,7 +301,8 @@ export async function consultarActualizacion(
 	const sha256 = leerSha256(await respSha.text(), candidato.nombreApk);
 	if (!sha256) throw new Error('La firma SHA-256 publicada no coincide con el APK.');
 
-	return { ...candidato, sha256 };
+	conocida = { ...candidato, sha256 };
+	return conocida;
 }
 
 /**

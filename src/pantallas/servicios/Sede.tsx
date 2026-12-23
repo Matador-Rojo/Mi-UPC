@@ -89,14 +89,14 @@ export function Sede({ datos, ahora, onPagina }: Props) {
 			<Lista>
 				<Fila
 					icono="buildings"
-					tono="naranja"
+					tono="oliva"
 					titulo={`Campus ${sede}`}
 					sub="Dirección y cómo llegar"
 					onPress={() => onPagina(paginaSede(sede))}
 				/>
 				<Fila
 					icono="bus"
-					tono="rosa"
+					tono="naranja"
 					titulo="Buses de la UPC"
 					sub="Rutas, paraderos y horarios"
 					onPress={() => onPagina(BUSES)}

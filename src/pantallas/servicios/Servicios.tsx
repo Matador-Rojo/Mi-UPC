@@ -148,7 +148,7 @@ function Pagos({
 	const comprobantes = (
 		<Fila
 			icono="file-text"
-			tono="verde"
+			tono="turquesa"
 			titulo="Comprobantes"
 			sub="Boletas de tus pagos"
 			onPress={() => onPagina(COMPROBANTES)}
@@ -268,7 +268,7 @@ function TramitesYReservas({
 						<Fila
 							key={`tramite ${i}`}
 							icono="file-text"
-							tono="naranja"
+							tono="dorado"
 							titulo={t.nombre}
 							sub={t.pedido && `Pedido el ${fechaCuota(t.pedido)}`}
 							derecha={
@@ -288,7 +288,7 @@ function TramitesYReservas({
 						<Fila
 							key={`reserva ${i}`}
 							icono="users-three"
-							tono="indigo"
+							tono="violeta"
 							titulo={[r.nombre, r.lugar].filter(Boolean).join(', ')}
 							sub={r.cuando}
 							onPress={() => onPagina(RESERVAS)}

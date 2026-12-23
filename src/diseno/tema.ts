@@ -158,6 +158,8 @@ export const barrasDe = (modo: ModoColor) => (modo === 'claro' ? 'dark' : 'light
 
 /** El verde de lo que está bien, puesto directo sobre el fondo: en Carmesí no se lee y va en blanco. */
 export const bienSobre = (C: Colores, modo: ModoColor) => (modo === 'rojo' ? C.texto : C.bien);
+/** El check de lo que se acaba de copiar y lo que sube: verde en los cuatro temas, más claro sobre Carmesí. */
+export const verdeCopiado = (C: Colores, modo: ModoColor) => (modo === 'rojo' ? '#7FEBC3' : C.bien);
 /** Lo mismo con el ámbar: en Carmesí es el de las etiquetas, que van sobre blanco. */
 export const ambarSobre = (C: Colores, modo: ModoColor) => (modo === 'rojo' ? '#FFD9A8' : C.ambar);
 /** El logo suelto va en rojo, salvo donde el rojo es el fondo o no hay color. */

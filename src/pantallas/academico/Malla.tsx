@@ -1,15 +1,23 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Subpantalla } from '../../diseno/Pantalla';
-import { Etiqueta, Fila, Grupo, Lista, Vacio } from '../../diseno/piezas';
+import { CuadroCurso, Etiqueta, Grupo, Lista, Vacio } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
-import { resumenNiveles, type CursoMalla, type Nivel, type Situacion } from '../../upc/ciclo';
+import { ColoresPara } from '../../diseno/tonos';
+import { type CursoMalla, type Situacion } from '../../upc/ciclo';
 import { MALLA } from '../../upc/enlaces';
 import { nota } from '../../upc/miupc';
 import { type Pagina } from '../../web/PaginaWeb';
+import { Cabeza } from './Cabeza';
+import { Tablero } from './Tablero';
 
-/** Los cursos de la carrera, nivel por nivel. */
+const aprobado = (c: CursoMalla) => /^cumplid/i.test(c.estado ?? '');
+const enCurso = (c: CursoMalla) => /^matriculad/i.test(c.estado ?? '');
+
+const ESTADOS = { aprobado: 'Completo', 'en curso': 'En curso', pendiente: 'Por llevar' };
+
+/** Cuánto llevas de la carrera y los cursos de cada nivel. */
 export function Malla({
 	situacion,
 	onPagina,
@@ -23,111 +31,92 @@ export function Malla({
 	const niveles = situacion?.niveles ?? [];
 	const [elegido, setElegido] = useState<string | null>(null);
 	const nivel = elegido ?? (niveles.find((n) => n.estado === 'en curso') ?? niveles[0])?.nivel;
-	return (
-		<Subpantalla titulo="Malla" onVolver={onVolver}>
-			{!situacion || !nivel ? (
+	if (!situacion || !nivel)
+		return (
+			<Subpantalla titulo="Malla curricular" onVolver={onVolver}>
 				<Vacio>Todavía no se pudo leer tu malla.</Vacio>
-			) : (
-				<>
-					<View style={s.arriba}>
-						<Niveles niveles={niveles} elegido={nivel} onElegir={setElegido} />
-						<T l="detalle" c="suave">
-							{resumenNiveles(niveles)}
-						</T>
-					</View>
-					<Grupo
-						titulo={nivel === 'Inicial' ? 'Nivel inicial' : `Nivel ${nivel}`}
-						accion="Ver en el portal"
-						onAccion={() => onPagina(MALLA)}
-					>
-						<Lista>
-							{situacion.malla
-								.filter((c) => c.nivel === nivel)
-								.map((c, i) => (
-									<Fila
-										key={i}
-										titulo={c.nombre}
-										sub={c.creditos === null ? null : `${c.creditos} créditos`}
-										derecha={
-											c.nota ? (
-												<T l="principal">{nota(c.nota)}</T>
-											) : (
-												<Estado curso={c} />
-											)
-										}
-									/>
-								))}
-						</Lista>
-					</Grupo>
-				</>
-			)}
+			</Subpantalla>
+		);
+	const { malla, asignaturas } = situacion;
+	const [listos, total] = asignaturas?.total
+		? [asignaturas.cumplido, asignaturas.total]
+		: [malla.filter(aprobado).length, malla.length];
+	const faltan = Math.max(0, total - listos);
+	const cursos = malla.filter((c) => c.nivel === nivel);
+	const estado = niveles.find((n) => n.nivel === nivel)?.estado;
+	return (
+		<Subpantalla titulo="Malla curricular" onVolver={onVolver}>
+			<Cabeza
+				rotulo="Cursos aprobados"
+				valor={listos}
+				resto={`de ${total}`}
+				derecha={
+					faltan ? `Te ${faltan === 1 ? 'falta' : 'faltan'} ${faltan}` : '¡Completa!'
+				}
+			/>
+			<Tablero
+				niveles={niveles.map((n) => {
+					const suyos = malla.filter((c) => c.nivel === n.nivel);
+					return {
+						...n,
+						aprobados: suyos.filter(aprobado).length,
+						cursos: suyos.length,
+					};
+				})}
+				elegido={nivel}
+				onElegir={setElegido}
+			/>
+			<Grupo
+				titulo={nivel === 'Inicial' ? 'Nivel inicial' : `Nivel ${nivel}`}
+				sub={estado && ESTADOS[estado]}
+				accion="Ver en el portal"
+				onAccion={() => onPagina(MALLA)}
+			>
+				<ColoresPara cursos={cursos.map((c) => c.nombre)}>
+					<Lista>
+						{cursos.map((c, i) => (
+							<View key={i} style={s.curso} accessible>
+								<View style={!aprobado(c) && !enCurso(c) && s.apagado}>
+									<CuadroCurso curso={c.nombre} />
+								</View>
+								<View style={s.todo}>
+									<T l="cuerpoFuerte">{c.nombre}</T>
+									{c.creditos !== null && (
+										<T l="detalle" c="suave">
+											{c.creditos} {c.creditos === 1 ? 'crédito' : 'créditos'}
+										</T>
+									)}
+								</View>
+								{c.nota ? (
+									<T l="bloque" maxFontSizeMultiplier={1.2}>
+										{nota(c.nota)}
+									</T>
+								) : aprobado(c) ? (
+									<Etiqueta texto="Aprobado" tono="bien" />
+								) : enCurso(c) ? (
+									<Etiqueta texto="En curso" tono="ambar" />
+								) : (
+									<Etiqueta texto="Pendiente" />
+								)}
+							</View>
+						))}
+					</Lista>
+				</ColoresPara>
+			</Grupo>
 		</Subpantalla>
 	);
 }
 
-function Estado({ curso: { estado } }: { curso: CursoMalla }) {
-	if (/^cumplid/i.test(estado ?? '')) return <Etiqueta texto="Aprobado" tono="bien" />;
-	if (/^matriculad/i.test(estado ?? '')) return <Etiqueta texto="En curso" tono="ambar" />;
-	return <Etiqueta texto="Pendiente" />;
-}
-
-/** Un botón por nivel: lleno si está aprobado y en rojo si está en curso. */
-function Niveles({
-	niveles,
-	elegido,
-	onElegir,
-}: {
-	niveles: Nivel[];
-	elegido: string;
-	onElegir: (nivel: string) => void;
-}) {
-	const { modo, C, s } = useEstilos(estilos);
-	const colores: Record<Nivel['estado'], [string, string]> = {
-		aprobado: [C.destacado, C.sobreDestacado],
-		'en curso': modo === 'rojo' ? ['#7A0A20', '#FFFFFF'] : ['#E50A17', '#FFFFFF'],
-		pendiente: [C.tarjeta, C.suave],
-	};
-	return (
-		<View style={s.niveles}>
-			{niveles.map(({ nivel, estado }) => {
-				const [fondo, letra] = colores[estado];
-				return (
-					<Pressable
-						key={nivel}
-						onPress={() => onElegir(nivel)}
-						hitSlop={{ top: 4, bottom: 4 }}
-						style={[
-							s.nivel,
-							{ backgroundColor: fondo },
-							nivel === elegido && s.nivelElegido,
-						]}
-						accessibilityRole="button"
-						accessibilityState={{ selected: nivel === elegido }}
-						accessibilityLabel={`Nivel ${nivel}, ${estado}`}
-					>
-						<T l="detalleFuerte" color={letra} maxFontSizeMultiplier={1.1}>
-							{nivel === 'Inicial' ? '0' : nivel}
-						</T>
-					</Pressable>
-				);
-			})}
-		</View>
-	);
-}
-
-const estilos = enModos((C) =>
+const estilos = enModos(() =>
 	StyleSheet.create({
-		arriba: { gap: 12 },
-		niveles: { flexDirection: 'row', gap: 5 },
-		nivel: {
-			flex: 1,
-			height: 42,
-			borderRadius: 12,
-			borderWidth: 2.5,
-			borderColor: 'transparent',
+		todo: { flex: 1 },
+		curso: {
+			flexDirection: 'row',
 			alignItems: 'center',
-			justifyContent: 'center',
+			gap: 13,
+			minHeight: 68,
+			paddingVertical: 11,
 		},
-		nivelElegido: { borderColor: C.texto },
+		apagado: { opacity: 0.45 },
 	})
 );

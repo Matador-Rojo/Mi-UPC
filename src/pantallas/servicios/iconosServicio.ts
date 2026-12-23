@@ -95,7 +95,19 @@ const LIBRES: NombreIcono[] = [
 	'chalkboard',
 	'asterisk',
 ];
-const TONOS: NombreTono[] = ['indigo', 'verde', 'naranja', 'azul', 'rosa'];
+/** En este orden, dos vecinos nunca se parecen: ni en la lista ni en las dos filas de cuatro. */
+const TONOS: NombreTono[] = [
+	'indigo',
+	'naranja',
+	'verde',
+	'rosa',
+	'dorado',
+	'azul',
+	'cereza',
+	'turquesa',
+	'violeta',
+	'oliva',
+];
 
 /** El ícono de cada servicio, sin repetir ninguno en toda la lista. */
 function conIconos(servicios: Servicio[]) {
