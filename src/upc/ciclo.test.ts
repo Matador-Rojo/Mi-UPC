@@ -18,7 +18,10 @@ import {
 	aPagos,
 	aReservas,
 	aServicios,
+	aRequisitos,
 	aSituacion,
+	comoVa,
+	mallaAlDia,
 	aVez,
 	enDpi,
 	enOrden,
@@ -32,6 +35,7 @@ import {
 	mismoCurso,
 	promedio,
 	proximaClase,
+	type CursoCiclo,
 } from './ciclo.ts';
 
 test('entiende las fechas de UPC y rechaza lo demás', () => {
@@ -355,12 +359,180 @@ test('escribe el ciclo como en el diseño', () => {
 	assert.equal(cicloDe('raro'), 'raro');
 });
 
-test('compara el promedio de cada ciclo con el anterior, si los dos lo tienen', () => {
-	const periodos = [15.1, 13.9, null, 14.8, 14.8].map((promedio) => ({ promedio }));
+test('compara el promedio de cada ciclo con el anterior que cuenta, aunque sea 0', () => {
+	const periodos = [15.1, 0, null, 14.8, 14.8].map((promedio, i) => ({
+		promedio,
+		periodo: String(5 - i),
+	}));
 	assert.deepEqual(
 		periodos.map((_, i) => cambioDePromedio(periodos, i)),
-		[1.2, null, null, 0, null]
+		[
+			{ cambio: 15.1, desde: '4' },
+			{ cambio: -14.8, desde: '2' },
+			null,
+			{ cambio: 0, desde: '1' },
+			null,
+		]
 	);
+});
+
+test('la malla se completa con la matrícula y el historial', () => {
+	const enMalla = (nombre: string, estado: string, codigo?: string) => ({
+		codigo,
+		nombre,
+		estado,
+		nivel: '1',
+		creditos: 4,
+		nota: null,
+	});
+	const inscrito = (codigo: string, nombre: string) =>
+		({ codigo, nombre, periodo: '202620' }) as CursoCiclo;
+	const llevado = (codigo: string, nota: string, estado: string) => ({
+		codigo,
+		nombre: codigo,
+		creditos: 4,
+		nota,
+		estado,
+	});
+	const ciclo = (periodo: string, cursos: ReturnType<typeof llevado>[]) => ({
+		periodo,
+		cursos,
+		promedio: null,
+		acumulado: null,
+		merito: null,
+		tercio: null,
+	});
+	const malla = mallaAlDia(
+		[
+			enMalla('Cumplido', 'Cumplido', 'A'),
+			enMalla('Lo lleva', 'Pendiente', 'B'),
+			enMalla('GUARDADO ANTES', 'Pendiente'),
+			enMalla('Recién aprobado', 'Pendiente', 'D'),
+			enMalla('Repite', 'Pendiente', 'E'),
+			enMalla('Recién jalado', 'Pendiente', 'F'),
+			enMalla('Ni idea', 'Pendiente', 'G'),
+			enMalla('Marcado por UPC', 'Matriculado', 'H'),
+		],
+		[
+			inscrito('B', 'Otro nombre'),
+			inscrito('C', 'Guardado antes'),
+			inscrito('D', 'D'),
+			inscrito('E', 'E'),
+			inscrito('F', 'F'),
+		],
+		[
+			{
+				nombre: 'Carrera',
+				promedio: null,
+				periodos: [
+					ciclo('202620', [
+						llevado('D', '16.00', 'Aprobado'),
+						llevado('F', '8.00', 'Desaprobado'),
+					]),
+					ciclo('202610', [
+						llevado('D', '5.00', 'Desaprobado'),
+						llevado('E', '7.00', 'Desaprobado'),
+					]),
+				],
+			},
+		]
+	);
+	assert.deepEqual(
+		malla.map((c) => c.va),
+		[
+			'aprobado',
+			'en curso',
+			'en curso',
+			'aprobado',
+			'en curso',
+			'pendiente',
+			'pendiente',
+			'en curso',
+		]
+	);
+	assert.deepEqual(
+		[malla[3].nota, malla[3].reciente, malla[0].reciente],
+		['16.00', true, undefined]
+	);
+});
+
+test('requisitos: varios, uno u otro, créditos y lo que no está en la malla', () => {
+	const pide = (requisitos: [string, string][], requisitos_format: string) => ({
+		codigo: 'X',
+		requisitos: requisitos.map(([codigo, curso]) => ({ codigo, curso })),
+		requisitos_format,
+	});
+	const leer = (c: ReturnType<typeof pide>) =>
+		aRequisitos({ niveles: [{ asignaturas: [c] }] }).X.map((r) => r.map((o) => o.nombre));
+	assert.deepEqual(leer(pide([], '')), []);
+	assert.deepEqual(
+		leer(
+			pide(
+				[
+					['1AAA0001', 'Redes Y Protocolos'],
+					['1AAA0002', 'Física I'],
+				],
+				'1AAA0001 Redes Y Protocolos Y 1AAA0002 Física I'
+			)
+		),
+		[['Redes Y Protocolos'], ['Física I']]
+	);
+	assert.deepEqual(
+		leer(
+			pide(
+				[['1AAA0003', 'Seminario (Ing)']],
+				'1AAA0003 Seminario (Ing) Y 145 créditos aprobados'
+			)
+		),
+		[['Seminario (Ing)'], ['145 créditos aprobados']]
+	);
+	const ingles = pide(
+		[
+			['1AAA0001', 'Redes'],
+			['1AAA0005', 'Inglés 5'],
+		],
+		'1AAA0001 Redes) Y (6 IDIOMA INGLÉS O 1AAA0005 Inglés 5'
+	);
+	assert.deepEqual(leer(ingles), [['Redes'], ['Inglés 5']]);
+	const opciones = pide(
+		[
+			['1AAA0001', 'Redes'],
+			['1AAA0002', 'Física I'],
+		],
+		'1AAA0001 Redes O 1AAA0002 Física I'
+	);
+	assert.deepEqual(leer(opciones), [['Redes', 'Física I']]);
+	// Si el texto no trae todos los cursos, manda la lista.
+	assert.deepEqual(leer(pide([['1AAA0001', 'Redes']], 'otra cosa')), [['Redes']]);
+
+	const s = aSituacion({
+		resumenCumplimientoAsignaturasObligatorias: {
+			creditos: { aCumplir: 170, cumplido: 140, porcentaje: 82 },
+		},
+		resumenCumplimientoCreditosElectivos: { aCumplir: 30, cumplido: 6, porcentaje: 20 },
+		requisitosEgreso: { nivelIngles: { aCumplir: 5, cumplido: 5, porcentaje: 100 } },
+		asignaturasObligatorias: [
+			{
+				nivel: 'UG07',
+				asignaturas: [{ codigo: '1AAA0001', curso: 'Redes', estado: 'Cumplido' }],
+			},
+		],
+	});
+	const va = (codigo: string | null, nombre: string) =>
+		comoVa([{ codigo, nombre }], mallaAlDia(s.malla), s);
+	assert.deepEqual(va('1AAA0001', 'Redes'), {
+		nombre: 'Redes',
+		va: 'aprobado',
+		detalle: 'Nivel 7',
+	});
+	assert.deepEqual(va(null, '145 créditos aprobados'), {
+		nombre: '145 créditos aprobados',
+		va: 'aprobado',
+		detalle: 'Llevas 146',
+	});
+	assert.equal(va(null, '150 créditos aprobados').va, 'pendiente');
+	assert.equal(va('1AAA0005', 'Inglés 5').va, 'aprobado');
+	assert.equal(va('UAAA0100', 'Práctica preprofesional').va, 'pendiente');
 });
 
 test('pone los exámenes en el horario y quita la clase que reemplazan', () => {

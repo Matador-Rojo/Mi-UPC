@@ -366,6 +366,51 @@ test('una nota ausente no es cero', () => {
 	assert.equal(m.nota('0.00'), '0');
 });
 
+test('distingue un promedio 0 de verdad, unos talleres y un ciclo sin cerrar', () => {
+	const ciclo = (
+		periodo: string,
+		aprobados: number,
+		cursos: [number, string | null, string][]
+	) => ({
+		periodo,
+		ponderado_actual: 0,
+		creditos_aprobados: aprobados,
+		cursos: cursos.map(([total_creditos, nota_final, status], i) => ({
+			codigo_curso: `C${i}`,
+			total_creditos,
+			nota_final,
+			status,
+		})),
+	});
+	const [p] = m.aHistorial([
+		{
+			periodo_academico: [
+				ciclo('5', 0, [
+					[4, '15.00', 'Aprobado'],
+					[2, '18.00', 'Aprobado'],
+				]),
+				ciclo('4', 0, [
+					[4, '15.00', 'Aprobado'],
+					[2, null, 'Matriculado'],
+				]),
+				ciclo('3', 0, [[5, '0.00', 'Desaprobado']]),
+				ciclo('2', 1, [[1, '18.0', 'Aprobado']]),
+				ciclo('1', 0, []),
+			],
+		},
+	]);
+	assert.deepEqual(
+		p.periodos.map((x) => [x.promedio, x.sinPublicar]),
+		[
+			[16, 'sin cerrar'],
+			[null, undefined],
+			[0, undefined],
+			[null, 'no cuenta'],
+			[null, undefined],
+		]
+	);
+});
+
 test('un corte breve no se ve como error, y un 401 pide renovar sin confundirse con falta de internet', async (t) => {
 	const acceso = { token: 't', vence: Date.now() + 600_000, codigo: 'U20991A234' };
 	const portal = () => new Response('apiKey:"clave-inventada"');

@@ -88,7 +88,7 @@ export function Abierto({
 		case 'Historial':
 			return <Historial programas={datos.historial} onVolver={volver} />;
 		case 'Malla':
-			return <Malla situacion={ciclo?.situacion} onPagina={abrir} onVolver={volver} />;
+			return <Malla datos={datos} onPagina={abrir} onVolver={volver} />;
 		case 'Calendario':
 			return <Calendario fechas={ciclo?.calendario} onVolver={volver} />;
 		case 'Requisitos':

@@ -63,7 +63,10 @@ export type Curso = {
 export type Periodo = {
 	periodo: string;
 	cursos: Curso[];
+	/** 0 es un cero de verdad; sin definir todavía, `null`. */
 	promedio: number | null;
+	/** Por qué UPC no publica el promedio: son talleres que no cuentan, o el ciclo aún no cierra y se calculó con las notas. */
+	sinPublicar?: 'no cuenta' | 'sin cerrar';
 	acumulado: number | null;
 	merito: string | null;
 	tercio: string | null;
@@ -385,25 +388,46 @@ export async function leerHistorial(acceso: Acceso, p: Fila): Promise<Programa[]
 	return aHistorial(datos);
 }
 
+/** UPC manda 0 en tres casos distintos: todo jalado con 0, talleres que no cuentan y un ciclo que aún no cierra. */
+function promedioDelCiclo(x: Fila, cursos: Curso[]): Pick<Periodo, 'promedio' | 'sinPublicar'> {
+	const publicado = numero(x.ponderado_actual);
+	if (publicado) return { promedio: publicado };
+	const cuentan = cursos.filter((c) => c.creditos && !/^retir/i.test(c.estado ?? ''));
+	const terminado = cuentan.every(
+		(c) => numero(c.nota) !== null && /^(des)?aprobad/i.test(c.estado ?? '')
+	);
+	if (!cuentan.length || !terminado) return { promedio: null };
+	const creditos = cuentan.reduce((n, c) => n + c.creditos!, 0);
+	const suyo = cuentan.reduce((n, c) => n + numero(c.nota)! * c.creditos!, 0) / creditos;
+	if (!suyo) return { promedio: 0 };
+	// Con los créditos ya sumados, el ciclo cerró: si no hay promedio es porque no cuenta.
+	return numero(x.creditos_aprobados)
+		? { promedio: null, sinPublicar: 'no cuenta' }
+		: { promedio: Math.round(suyo * 100) / 100, sinPublicar: 'sin cerrar' };
+}
+
 export function aHistorial(data: unknown): Programa[] {
 	return filas(data).map((g) => ({
 		nombre: texto(g.descripcion_programa) ?? 'Programa',
 		promedio: numero(g.promedio_global_acumulado),
 		periodos: filas(g.periodo_academico)
-			.map((x) => ({
-				periodo: String(x.periodo),
-				promedio: numero(x.ponderado_actual),
-				acumulado: numero(x.ponderado_acumulado),
-				merito: texto(x.merito_orden),
-				tercio: texto(x.merito_pertenece),
-				cursos: filas(x.cursos).map((c) => ({
+			.map((x) => {
+				const cursos = filas(x.cursos).map((c) => ({
 					codigo: String(c.codigo_curso),
 					nombre: texto(c.nombre_curso) ?? String(c.codigo_curso),
 					creditos: numero(c.total_creditos),
 					nota: texto(c.nota_final),
 					estado: texto(c.status),
-				})),
-			}))
+				}));
+				return {
+					periodo: String(x.periodo),
+					...promedioDelCiclo(x, cursos),
+					acumulado: numero(x.ponderado_acumulado),
+					merito: texto(x.merito_orden),
+					tercio: texto(x.merito_pertenece),
+					cursos,
+				};
+			})
 			.sort((a, b) => b.periodo.localeCompare(a.periodo)),
 	}));
 }

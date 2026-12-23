@@ -18,6 +18,7 @@ import {
 	type Fila,
 	type Horario,
 	type Periodo,
+	type Programa,
 } from './miupc.ts';
 
 export type Evaluacion = {
@@ -68,12 +69,16 @@ export type CursoCiclo = {
 export type Avance = { nombre: string; cumplido: number; total: number; porcentaje: number };
 export type Nivel = { nivel: string; estado: 'aprobado' | 'en curso' | 'pendiente' };
 export type CursoMalla = {
+	/** Falta en lo guardado antes de la 1.2.4. */
+	codigo?: string;
 	nombre: string;
 	nivel: string;
 	creditos: number | null;
 	nota: string | null;
 	estado: string | null;
 };
+/** Lo que hay que tener antes de llevar un curso. Basta con una de las opciones. */
+export type Requisito = { codigo: string | null; nombre: string }[];
 export type Situacion = {
 	/** Falta en lo guardado antes de la 1.2.1. */
 	asignaturas?: Avance;
@@ -93,6 +98,8 @@ export type Servicio = { nombre: string; url: string };
 export type Ciclo = {
 	cursos?: CursoCiclo[];
 	situacion?: Situacion;
+	/** Por código de curso. */
+	requisitos?: Record<string, Requisito[]>;
 	calendario?: Fecha[];
 	pagos?: Pago[];
 	tramites?: Tramite[];
@@ -328,6 +335,7 @@ export function aSituacion(d: unknown): Situacion {
 			})),
 		malla: niveles.flatMap(({ nivel, cursos }) =>
 			cursos.map((c) => ({
+				codigo: String(c.codigo),
 				nombre: enFrase(texto(c.curso) ?? String(c.codigo)),
 				nivel,
 				creditos: numero(c.creditos),
@@ -336,6 +344,44 @@ export function aSituacion(d: unknown): Situacion {
 			}))
 		),
 	};
+}
+
+/** Une con «Y» u «O» solo delante de un código o de un número: hay cursos que llevan una «Y» en el nombre. */
+const union = (letra: 'Y' | 'O') =>
+	new RegExp(`\\s+${letra}\\s+(?=\\(*(?:[0-9A-Z]{4}\\d{4}|\\d+)\\s)`);
+function aRequisito(c: Fila): Requisito[] {
+	const cursos = filas(c.requisitos ?? []).map((r) => ({
+		codigo: String(r.codigo),
+		nombre: enFrase(texto(r.curso) ?? String(r.codigo)),
+	}));
+	// La lista trae los cursos; el texto, además, los créditos que se piden y si uno vale en lugar de otro.
+	const escritos = (texto(c.requisitos_format) ?? '').split(union('Y')).map((grupo) =>
+		grupo.split(union('O')).flatMap((opcion) => {
+			const limpio = opcion.replace(/^[(\s]+/, '');
+			const codigo = /^[0-9A-Z]{4}\d{4}(?=\s)/.exec(limpio)?.[0] ?? null;
+			const nombre = limpio.slice(codigo?.length ?? 0).trim();
+			// «6 IDIOMA INGLÉS» es el puntaje de un examen que vale igual que el curso de al lado.
+			if (!nombre || /^\d+\s+idioma/i.test(nombre)) return [];
+			return (
+				cursos.find((x) => x.codigo === codigo) ?? {
+					codigo,
+					nombre: codigo ? nombre : nombre.replace(/\)+$/, ''),
+				}
+			);
+		})
+	);
+	const leidos = new Set(escritos.flat().map((x) => x.codigo));
+	return cursos.every((x) => leidos.has(x.codigo))
+		? escritos.filter((x) => x.length)
+		: cursos.map((x) => [x]);
+}
+export function aRequisitos(d: unknown): Record<string, Requisito[]> {
+	if (!objeto(d)) throw new ErrorUpc('Mi UPC devolvió una respuesta que no reconozco.');
+	return Object.fromEntries(
+		filas(d.niveles)
+			.flatMap((n) => filas(n.asignaturas ?? []))
+			.map((c) => [String(c.codigo), aRequisito(c)])
+	);
 }
 
 /** PR: académico, FE: feriado, CE: ceremonia. Los demás son notas al pie del calendario. */
@@ -566,6 +612,14 @@ export async function leerCiclo(a: Acceso, p: Fila): Promise<{ ciclo: Ciclo; fal
 					PIDM: p.pidm,
 				})
 			),
+		requisitos: async () =>
+			aRequisitos(
+				await dato('/Cursos/v1/Malla_Curricular_Alumno', {
+					codNivel: p.codNivel,
+					codPrograma: p.codPrograma,
+					codPeriodo: p.codPeriodoBannerCatalogo,
+				})
+			),
 		calendario: async () =>
 			aCalendario(
 				await dato('/Informativos/v1/CalendarioAcademico', {
@@ -720,12 +774,79 @@ export const fechaCuota = (iso: string) => {
 	return `${d.getDate()} de ${MES[d.getMonth()]}`;
 };
 
-/** Cuánto cambió el promedio de un ciclo desde el anterior; `null` si a alguno le falta. Los ciclos llegan del más nuevo al más antiguo. */
-export function cambioDePromedio(periodos: Pick<Periodo, 'promedio'>[], i: number) {
+/** Cuánto cambió el promedio de un ciclo desde el anterior que tiene uno: los talleres se saltan. Los ciclos llegan del más nuevo al más antiguo. */
+export function cambioDePromedio(periodos: Pick<Periodo, 'periodo' | 'promedio'>[], i: number) {
 	const ahora = periodos[i].promedio,
-		antes = periodos[i + 1]?.promedio;
-	return ahora && antes ? Math.round((ahora - antes) * 100) / 100 : null;
+		antes = periodos.slice(i + 1).find((p) => p.promedio !== null);
+	return ahora === null || !antes
+		? null
+		: { cambio: Math.round((ahora - antes.promedio!) * 100) / 100, desde: antes.periodo };
 }
+
+export type EstadoCurso = 'aprobado' | 'en curso' | 'pendiente';
+/** `reciente`: ya tiene nota aprobatoria, pero UPC todavía no lo suma a la malla. */
+export type CursoDeMalla = CursoMalla & { va: EstadoCurso; reciente?: boolean };
+/** La malla de UPC deja en «Pendiente» lo que se lleva en el ciclo hasta que lo cierra: se completa con la matrícula y el historial. */
+export function mallaAlDia(
+	malla: CursoMalla[],
+	inscritos: CursoCiclo[] = [],
+	historial: Programa[] = []
+): CursoDeMalla[] {
+	const llevados = historial.flatMap(({ periodos }) =>
+		periodos.flatMap(({ periodo, cursos }) => cursos.map((c) => ({ ...c, periodo })))
+	);
+	return malla.map((c) => {
+		if (/^cumplid/i.test(c.estado ?? '')) return { ...c, va: 'aprobado' };
+		const es = (x: { codigo: string; nombre: string }) =>
+			x.codigo === c.codigo || mismoCurso(x.nombre, c.nombre);
+		// Los ciclos van del más nuevo al más antiguo: el primero es la última vez que se llevó.
+		const ultimo = llevados.find(es);
+		if (/^aprobad/i.test(ultimo?.estado ?? ''))
+			return { ...c, nota: c.nota ?? ultimo!.nota, va: 'aprobado', reciente: true };
+		const ahora = inscritos.find(es);
+		const jalado =
+			ultimo?.periodo === ahora?.periodo && /^desaprobad/i.test(ultimo?.estado ?? '');
+		return {
+			...c,
+			va:
+				(ahora || /^matriculad/i.test(c.estado ?? '')) && !jalado
+					? 'en curso'
+					: 'pendiente',
+		};
+	});
+}
+
+/** Cómo va un requisito: la opción más avanzada de las que valen. */
+export function comoVa(requisito: Requisito, malla: CursoDeMalla[], s: Situacion) {
+	const listo = (a?: Avance) => !!a?.total && a.cumplido >= a.total;
+	const opciones = requisito.map(({ codigo, nombre }) => {
+		const curso = malla.find((c) => c.codigo === codigo);
+		if (curso) return { va: curso.va, detalle: nivelEscrito(curso.nivel) };
+		const pide = /^(\d+)\s+cr[eé]ditos/i.exec(nombre);
+		const tienes = s.creditos.cumplido + s.electivos.cumplido;
+		const va: EstadoCurso = (
+			pide
+				? tienes >= Number(pide[1])
+				: listo(
+						/ingl[eé]s/i.test(nombre)
+							? s.ingles
+							: /pr[aá]ctica/i.test(nombre)
+								? s.egreso.find((e) => /pr[aá]ctica/i.test(e.nombre))
+								: undefined
+					)
+		)
+			? 'aprobado'
+			: 'pendiente';
+		return { va, detalle: pide ? `Llevas ${tienes}` : null };
+	});
+	const mejor =
+		opciones.find((o) => o.va === 'aprobado') ??
+		opciones.find((o) => o.va === 'en curso') ??
+		opciones[0];
+	return { nombre: requisito.map((r) => r.nombre).join(' o '), ...mejor };
+}
+export const nivelEscrito = (nivel: string) =>
+	nivel === 'Inicial' ? 'Nivel inicial' : `Nivel ${nivel}`;
 
 /** Notas que salieron desde la última lectura, para avisarlas en Inicio. */
 export function notasNuevas(antes: CursoCiclo[] | undefined, ahora: CursoCiclo[] | undefined) {

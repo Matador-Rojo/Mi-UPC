@@ -85,7 +85,7 @@ function Accesos({ onDetalle }: { onDetalle: (d: DetalleAcademico) => void }) {
 function Promedio({ programa }: { programa: Programa }) {
 	const { C, s } = useEstilos(estilos);
 	const ciclos = programa.periodos
-		.filter((p) => p.promedio)
+		.filter((p) => p.promedio !== null)
 		.sort((a, b) => a.periodo.localeCompare(b.periodo))
 		.slice(-CICLOS_EN_CURVA)
 		.map((p) => ({ nombre: cicloDe(p.periodo), valor: p.promedio! }));
