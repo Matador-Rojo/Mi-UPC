@@ -96,7 +96,11 @@ export function Asistencia({ curso }: { curso: CursoCiclo }) {
 								key={i}
 								icono="calendar-x"
 								tono="rojo"
-								titulo={r.fecha ? fechaEscrita(deIso(r.fecha)) : 'Sin fecha'}
+								titulo={
+									r.fecha
+										? fechaEscrita(deIso(r.fecha))
+										: (r.escrita ?? 'UPC no publicó la fecha')
+								}
 								derecha={r.hora ? <T l="cuerpoFuerte">{r.hora}</T> : undefined}
 							/>
 						))}

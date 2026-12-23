@@ -26,7 +26,12 @@ export type Evaluacion = {
 	peso: number;
 	nota: string | null;
 };
-export type Falta = { fecha: string | null; hora: string | null };
+export type Falta = {
+	fecha: string | null;
+	hora: string | null;
+	/** La fecha tal como la escribe UPC, solo si no se reconoce. */
+	escrita?: string;
+};
 export type Faltas = {
 	faltas: number;
 	dictadas: number;
@@ -39,6 +44,8 @@ export type Profesor = { nombre: string; correo: string | null };
 export type CursoCiclo = {
 	codigo: string;
 	seccion: string;
+	/** UPC lo pide para dar la lista de compañeros. */
+	grupo?: string | null;
 	nombre: string;
 	modalidad: string | null;
 	creditos: number | null;
@@ -95,13 +102,28 @@ export type Ciclo = {
 };
 
 const dos = (n: string) => n.padStart(2, '0');
+const MESES = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 /** UPC escribe las fechas de varias formas según el servicio. */
 export function aFecha(v: unknown): string | null {
 	const s = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
-	const a = /^(\d{4})-?(\d{2})-?(\d{2})(?!\d)/.exec(s);
-	if (a) return `${a[1]}-${a[2]}-${a[3]}`;
-	const b = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);
-	return b ? `${b[3]}-${dos(b[2])}-${dos(b[1])}` : null;
+	const fecha = (ano: string, mes: string | number, dia: string) => {
+		const m = Number(mes),
+			d = Number(dia);
+		return m >= 1 && m <= 12 && d >= 1 && d <= 31
+			? `${ano.length === 2 ? '20' : ''}${ano}-${dos(String(m))}-${dos(dia)}`
+			: null;
+	};
+	const a = /^(\d{4})[-/.]?(\d{2})[-/.]?(\d{2})(?!\d)/.exec(s);
+	if (a) return fecha(a[1], a[2], a[3]);
+	// Con el día de la semana delante o sin él: «Lun 05-10-2026», «5/10/26».
+	const b = /(?<!\d)(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?!\d)/.exec(s);
+	if (b) return fecha(b[3], b[2], b[1]);
+	// «05 de octubre del 2026», «5-Oct-26».
+	const c =
+		/(?<!\d)(\d{1,2})[-/.\s]+(?:de\s+)?([a-z]{3,})[-/.,\s]+(?:del?\s+)?(\d{4}|\d{2})(?!\d)/i.exec(
+			s
+		);
+	return c ? fecha(c[3], MESES.indexOf(c[2].slice(0, 3).toLowerCase()) + 1, c[1]) : null;
 }
 
 const ENTIDADES: Record<string, string> = { amp: '&', nbsp: ' ', quot: '"', lt: '<', gt: '>' };
@@ -138,6 +160,21 @@ export function aVez(v: unknown) {
 		numero(s) ?? VECES.findIndex((x) => llave(s).startsWith(x.slice(0, 5).toLowerCase())) + 1;
 	return VECES[n - 1] ? `${VECES[n - 1]} vez` : numero(s) === null ? enFrase(s) : null;
 }
+/** UPC repite al profesor por cada horario que dicta. Queda en su primer lugar, con su correo. */
+function sinRepetir(profesores: Profesor[]) {
+	const unicos: Profesor[] = [];
+	for (const p of profesores) {
+		const correo = p.correo?.toLowerCase();
+		const ya = unicos.find(
+			(x) =>
+				llave(x.nombre) === llave(p.nombre) ||
+				(correo && x.correo?.toLowerCase() === correo)
+		);
+		if (!ya) unicos.push(p);
+		else ya.correo ??= p.correo;
+	}
+	return unicos;
+}
 const esSi = (v: unknown) => /^(s|si|sí|y|true|1)$/i.test(String(v));
 
 export const aCursos = (data: unknown): CursoCiclo[] =>
@@ -159,11 +196,12 @@ export const aCursos = (data: unknown): CursoCiclo[] =>
 			return {
 				codigo: String(c.codCurso),
 				seccion: String(c.seccion ?? ''),
+				grupo: texto(String(c.grupo ?? '')),
 				nombre: enFrase(texto(c.descEspecialCurso) ?? String(c.codCurso)),
 				modalidad: texto(c.modalidad),
 				creditos: numero(c.creditos),
 				profesor: profesores[0]?.nombre ?? null,
-				profesores,
+				profesores: sinRepetir(profesores),
 				vez: aVez(c.cursado_por),
 				periodo: texto(String(c.periodo ?? '')),
 			};
@@ -199,7 +237,15 @@ export const aEvaluaciones = (data: unknown): Evaluacion[] =>
 			})
 		: [];
 
-export function aFaltas(data: unknown): Faltas | null {
+/** Las faltas llegan sin año, «Lunes 07/09»: es la última vez que pasó ese día. */
+function sinAno(v: unknown, hoy: Date) {
+	const x = /(?<!\d)(\d{1,2})[-/.](\d{1,2})(?![\d/.-])/.exec(texto(v) ?? '');
+	if (!x) return null;
+	const en = (ano: number) => aFecha(`${x[1]}/${x[2]}/${ano}`);
+	const este = en(hoy.getFullYear());
+	return este && este > aIso(hoy) ? en(hoy.getFullYear() - 1) : este;
+}
+export function aFaltas(data: unknown, hoy = new Date()): Faltas | null {
 	if (!objeto(data)) return null;
 	const faltas = numero(data.clasesInasistidas),
 		programadas = numero(data.clasesProgramadas),
@@ -208,8 +254,14 @@ export function aFaltas(data: unknown): Faltas | null {
 	const porcentaje = numero(String(data.porcentajeInasistidas ?? '').replace('%', ''));
 	const registros = filas(data.registrosInasistidas ?? [])
 		.filter((r) => !/^asisti/i.test(String(r.estado)))
-		.map((r) => ({ fecha: aFecha(r.fecha), hora: aHora(r.hora) }))
-		.sort((a, b) => ((b.fecha ?? '') + b.hora).localeCompare((a.fecha ?? '') + a.hora));
+		.map((r): Falta => {
+			const fecha = aFecha(r.fecha) ?? sinAno(r.fecha, hoy),
+				escrita = texto(r.fecha);
+			return { fecha, hora: aHora(r.hora), ...(!fecha && escrita && { escrita }) };
+		});
+	// Si alguna fecha no se reconoce, manda el orden de UPC.
+	if (registros.every((r) => r.fecha))
+		registros.sort((a, b) => (b.fecha! + b.hora).localeCompare(a.fecha! + a.hora));
 	return { faltas, dictadas, porcentaje, programadas, registros };
 }
 /** Con más de la cuarta parte de las clases perdidas, hay DPI: no se puede dar la última evaluación, pero el curso aún se puede aprobar. */
@@ -658,6 +710,9 @@ const MES =
 export const diaEscrito = (d: Date) => `${DIAS[d.getDay()]} ${d.getDate()}`;
 /** "Jueves 15 de octubre" */
 export const fechaEscrita = (d: Date) => `${diaEscrito(d)} de ${MES[d.getMonth()]}`;
+/** "22 de diciembre de 2026" */
+export const fechaConAno = (d: Date) =>
+	`${d.getDate()} de ${MES[d.getMonth()]} de ${d.getFullYear()}`;
 /** "23 de octubre" */
 export const fechaCuota = (iso: string) => {
 	const d = deIso(iso);

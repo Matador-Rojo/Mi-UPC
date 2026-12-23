@@ -19,6 +19,13 @@ export function Aro({
 }) {
 	const giro = Math.min(1, Math.max(0, parte)) * 360;
 	const medio = tam / 2;
+	const anillo = (borderColor: string) => ({
+		width: tam,
+		height: tam,
+		borderRadius: medio,
+		borderWidth: grosor,
+		borderColor,
+	});
 	const mitad = (lado: 'derecha' | 'izquierda') => {
 		const derecha = lado === 'derecha';
 		const grados = derecha ? Math.min(giro, 180) : Math.max(giro - 180, 0);
@@ -34,26 +41,10 @@ export function Aro({
 				>
 					{/* Empieza escondido en la otra mitad y aparece al girar. */}
 					<View
-						style={{
-							position: 'absolute',
-							left: derecha ? 0 : medio,
-							width: medio,
-							height: tam,
-							borderWidth: grosor,
-							borderColor: color,
-							...(derecha
-								? {
-										borderRightWidth: 0,
-										borderTopLeftRadius: medio,
-										borderBottomLeftRadius: medio,
-									}
-								: {
-										borderLeftWidth: 0,
-										borderTopRightRadius: medio,
-										borderBottomRightRadius: medio,
-									}),
-						}}
-					/>
+						style={[s.mitad, { width: medio, height: tam, left: derecha ? 0 : medio }]}
+					>
+						<View style={[anillo(color), { marginLeft: derecha ? 0 : -medio }]} />
+					</View>
 				</View>
 			</View>
 		);
@@ -74,13 +65,8 @@ export function Aro({
 	);
 	return (
 		<View style={{ width: tam, height: tam }}>
-			<View
-				style={[
-					StyleSheet.absoluteFill,
-					{ borderWidth: grosor, borderColor: via, borderRadius: medio },
-				]}
-			/>
-			{giro > 0 && (
+			<View style={[StyleSheet.absoluteFill, anillo(giro === 360 ? color : via)]} />
+			{giro > 0 && giro < 360 && (
 				<>
 					{mitad('derecha')}
 					{giro > 180 && mitad('izquierda')}

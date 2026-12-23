@@ -6,7 +6,8 @@ type ModuloNativo = {
 	puedeInstalar(): Promise<boolean>;
 	abrirPermisoInstalar(): Promise<boolean>;
 	limpiarCache(): Promise<boolean>;
-	descargarEInstalar(urlApk: string, sha256: string): Promise<boolean>;
+	descargar(urlApk: string, sha256: string): Promise<boolean>;
+	instalar(): Promise<boolean>;
 };
 
 const nativo: ModuloNativo | undefined =
@@ -51,8 +52,8 @@ export async function abrirPermisoInstalar(): Promise<void> {
 	await nativo.abrirPermisoInstalar();
 }
 
-/** Descarga el APK, verifica su SHA-256 en nativo y abre el instalador de Android. */
-export async function descargarEInstalarApk(
+/** Descarga el APK y verifica su SHA-256 y su firma en nativo. */
+export async function descargarApk(
 	urlApk: string,
 	sha256: string,
 	onProgreso?: (porcentaje: number) => void
@@ -67,8 +68,15 @@ export async function descargarEInstalarApk(
 			})
 		: null;
 	try {
-		await nativo.descargarEInstalar(urlApk, sha256);
+		await nativo.descargar(urlApk, sha256);
 	} finally {
 		sub?.remove();
 	}
 }
+
+/** Instala el APK que dejó `descargarApk`. Si sale bien, Android cierra la app antes de que esto termine. */
+export async function instalarApk(): Promise<void> {
+	await nativo?.instalar();
+}
+/** El alumno dijo que no en la ventana de Android. */
+export const seCancelo = (x: unknown) => (x as { code?: string }).code === 'CANCELADA';

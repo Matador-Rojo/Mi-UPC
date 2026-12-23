@@ -235,7 +235,7 @@ export async function leer(
 	sinCache = false,
 	/** `sinDatos` reconoce la respuesta con que UPC dice "no tienes nada", que llega marcada como falla. */
 	{ origen = API, sinDatos }: { origen?: string; sinDatos?: (b: Fila) => boolean } = {}
-): Promise<{ datos: unknown; horaServidor: number | null }> {
+): Promise<{ datos: unknown; horaServidor: number | null; total?: number | null }> {
 	if (acceso.vence <= Date.now()) throw new ErrorSesion('La sesión venció.');
 	const r = await pedir(`${origen}${ruta}?${new URLSearchParams(params)}`, {
 		headers: {
@@ -255,7 +255,12 @@ export async function leer(
 	if (b.flag !== true && sinDatos?.(b)) return { datos: null, horaServidor: null };
 	if (b.flag !== true) throw new ErrorUpc('Mi UPC no pudo entregar estos datos.');
 	const hora = Date.parse(r.headers.get('date') ?? '');
-	return { datos: b.data, horaServidor: Number.isFinite(hora) ? hora : null };
+	return {
+		datos: b.data,
+		horaServidor: Number.isFinite(hora) ? hora : null,
+		// Solo lo traen las listas por páginas.
+		total: numero(b.count),
+	};
 }
 
 /** El perfil completo trae DNI, teléfonos y dirección; se usa solo en memoria. En el teléfono se guarda `Alumno`. */

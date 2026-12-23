@@ -2,7 +2,7 @@
 	"expo": {
 		"name": "Mi UPC",
 		"slug": "tu-upc",
-		"version": "1.2.1",
+		"version": "1.2.2",
 		"orientation": "portrait",
 		"icon": "./assets/iconos/claro.png",
 		"userInterfaceStyle": "automatic",
@@ -45,7 +45,7 @@
 				"me.everything.badger.permission.BADGE_COUNT_READ",
 				"me.everything.badger.permission.BADGE_COUNT_WRITE"
 			],
-			"versionCode": 13
+			"versionCode": 14
 		},
 		"plugins": [
 			[

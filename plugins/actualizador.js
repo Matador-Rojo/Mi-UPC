@@ -1,6 +1,8 @@
 // Configura la actualización propia de Mi UPC desde GitHub Releases (solo Android).
 // Agrega el permiso REQUEST_INSTALL_PACKAGES, un FileProvider privado en cacheDir/actualizaciones/
-// y un módulo nativo en Kotlin que descarga el APK, comprueba su SHA-256 y abre el instalador de Android.
+// y un módulo nativo en Kotlin que descarga el APK, comprueba su SHA-256 y su firma y, cuando el alumno lo pide, lo instala.
+// Desde Android 12 una app puede actualizarse a sí misma sin la ventana de Android; si Android igual la pide, se muestra.
+// Al terminar, el teléfono avisa: Android no deja que una app se abra sola.
 const fs = require('fs');
 const path = require('path');
 const {
@@ -9,7 +11,10 @@ const {
 	withMainApplication,
 } = require('expo/config-plugins');
 
-const PERMISO_INSTALAR = 'android.permission.REQUEST_INSTALL_PACKAGES';
+const PERMISOS = [
+	'android.permission.REQUEST_INSTALL_PACKAGES',
+	'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
+];
 const AUTORIDAD_SUFIJO = '.actualizador.fileprovider';
 const RECURSO_RUTAS = '@xml/actualizador_rutas';
 
@@ -21,7 +26,10 @@ const XML_RUTAS = `<?xml version="1.0" encoding="utf-8"?>
 
 const codigoModulo = (paquete) => `package ${paquete}
 
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -124,6 +132,7 @@ class ActualizadorModule(private val ctx: ReactApplicationContext) : ReactContex
       if (dir.exists()) {
         dir.listFiles()?.forEach { it.delete() }
       }
+      AvisoInstalada.quitar(ctx)
       promise.resolve(true)
     } catch (e: Exception) {
       promise.reject("LIMPIEZA_ERROR", e.message, e)
@@ -131,7 +140,7 @@ class ActualizadorModule(private val ctx: ReactApplicationContext) : ReactContex
   }
 
   @ReactMethod
-  fun descargarEInstalar(urlApk: String, sha256Esperado: String, promise: Promise) {
+  fun descargar(urlApk: String, sha256Esperado: String, promise: Promise) {
     val esperado = sha256Esperado.trim().lowercase()
     if (!esperado.matches(Regex("^[0-9a-f]{64}$"))) {
       promise.reject("SHA256_INVALIDO", "La huella SHA-256 esperada no es válida.")
@@ -153,7 +162,7 @@ class ActualizadorModule(private val ctx: ReactApplicationContext) : ReactContex
     Thread {
       val dir = File(ctx.cacheDir, "actualizaciones").apply { mkdirs() }
       val temporal = File(dir, "actualizacion.tmp")
-      val destino = File(dir, "actualizacion.apk")
+      val destino = File(dir, APK_LISTO)
       try {
         dir.listFiles()?.forEach { it.delete() }
         val calculado = descargarConHash(urlApk, temporal)
@@ -178,13 +187,6 @@ class ActualizadorModule(private val ctx: ReactApplicationContext) : ReactContex
           return@Thread
         }
 
-        val uri = FileProvider.getUriForFile(ctx, "\${ctx.packageName}${AUTORIDAD_SUFIJO}", destino)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-          setDataAndType(uri, "application/vnd.android.package-archive")
-          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-          addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        ctx.startActivity(intent)
         emitirProgreso(100)
         promise.resolve(true)
       } catch (e: Exception) {
@@ -195,6 +197,83 @@ class ActualizadorModule(private val ctx: ReactApplicationContext) : ReactContex
         descargando.set(false)
       }
     }.start()
+  }
+
+  // Solo existe si la descarga ya comprobó su huella y su firma. Nadie más escribe en esa carpeta.
+  @ReactMethod
+  fun instalar(promise: Promise) {
+    val apk = apkListo(ctx)
+    if (!apk.exists()) {
+      promise.reject("SIN_ARCHIVO", "La descarga ya no está en el teléfono. Vuelve a descargarla.")
+      return
+    }
+    AvisoInstalada.esperar(ctx, true)
+    pendiente?.reject("CANCELADA", "Se pidió instalar de nuevo.")
+    pendiente = null
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+      try {
+        abrirInstalador(ctx)
+        promise.resolve(true)
+      } catch (e: Exception) {
+        promise.reject("INSTALAR_ERROR", e.message ?: "No se pudo abrir el instalador.", e)
+      }
+      return
+    }
+    pendiente = promise
+    // Copiar el APK toma unos segundos: fuera del hilo de la app.
+    Thread {
+      try {
+        val instalador = ctx.packageManager.packageInstaller
+        instalador.mySessions.forEach { s ->
+          try { instalador.abandonSession(s.sessionId) } catch (_: Exception) {}
+        }
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+          setAppPackageName(ctx.packageName)
+          setSize(apk.length())
+          setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        }
+        val id = instalador.createSession(params)
+        instalador.openSession(id).use { sesion ->
+          sesion.openWrite("miupc.apk", 0, apk.length()).use { salida ->
+            apk.inputStream().use { it.copyTo(salida, 256 * 1024) }
+            sesion.fsync(salida)
+          }
+          // Android escribe el resultado en este intent: por eso puede cambiar. Va dirigido solo a nuestro receptor.
+          val respuesta = PendingIntent.getBroadcast(
+            ctx,
+            id,
+            Intent(ctx, ResultadoInstalacion::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+          )
+          sesion.commit(respuesta.intentSender)
+        }
+      } catch (e: Exception) {
+        terminar { it.reject("INSTALAR_ERROR", e.message ?: "No se pudo instalar la actualización.", e) }
+      }
+    }.start()
+  }
+
+  companion object {
+    private const val APK_LISTO = "actualizacion.apk"
+    // El teléfono responde por el receptor, que Android crea aparte de este módulo.
+    @Volatile private var pendiente: Promise? = null
+
+    fun apkListo(c: Context) = File(File(c.cacheDir, "actualizaciones"), APK_LISTO)
+
+    @Synchronized
+    fun terminar(como: (Promise) -> Unit) {
+      pendiente?.let(como)
+      pendiente = null
+    }
+
+    fun abrirInstalador(c: Context) {
+      val uri = FileProvider.getUriForFile(c, "\${c.packageName}${AUTORIDAD_SUFIJO}", apkListo(c))
+      c.startActivity(Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, "application/vnd.android.package-archive")
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      })
+    }
   }
 
   // Huellas SHA-256 de los certificados que firman el APK descargado, sin instalarlo.
@@ -276,7 +355,7 @@ class ActualizadorModule(private val ctx: ReactApplicationContext) : ReactContex
             leidos += n
             if (total > 0) {
               val pct = ((leidos * 100L) / total).toInt().coerceIn(0, 99)
-              if (pct >= ultimoPct + 2) {
+              if (pct > ultimoPct) {
                 ultimoPct = pct
                 emitirProgreso(pct)
               }
@@ -298,6 +377,101 @@ class ActualizadorModule(private val ctx: ReactApplicationContext) : ReactContex
         .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
         .emit("actualizacionProgreso", porcentaje)
     } catch (_: Exception) {
+    }
+  }
+}
+`;
+
+const codigoReceptores = (paquete) => `package ${paquete}
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.content.IntentCompat
+
+// Lo que responde Android mientras instala. Si sale bien no llega nada: la app ya se cerró.
+class ResultadoInstalacion : BroadcastReceiver() {
+  override fun onReceive(c: Context, i: Intent) {
+    when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+      PackageInstaller.STATUS_PENDING_USER_ACTION -> try {
+        val pregunta = IntentCompat.getParcelableExtra(i, Intent.EXTRA_INTENT, Intent::class.java)
+        c.startActivity(pregunta!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      } catch (e: Exception) {
+        conInstalador(c)
+      }
+      PackageInstaller.STATUS_SUCCESS -> ActualizadorModule.terminar { it.resolve(true) }
+      PackageInstaller.STATUS_FAILURE_ABORTED -> {
+        AvisoInstalada.esperar(c, false)
+        ActualizadorModule.terminar { it.reject("CANCELADA", "Se canceló la instalación.") }
+      }
+      PackageInstaller.STATUS_FAILURE_STORAGE -> ActualizadorModule.terminar {
+        it.reject("SIN_ESPACIO", "No hay espacio suficiente en el teléfono.")
+      }
+      else -> conInstalador(c)
+    }
+  }
+
+  // Algunas marcas cambian el instalador: queda el camino de siempre.
+  private fun conInstalador(c: Context) = ActualizadorModule.terminar {
+    try {
+      ActualizadorModule.abrirInstalador(c)
+      it.resolve(true)
+    } catch (e: Exception) {
+      it.reject("INSTALAR_ERROR", e.message ?: "No se pudo instalar la actualización.", e)
+    }
+  }
+}
+
+// Corre en la versión nueva, apenas queda instalada.
+class VersionInstalada : BroadcastReceiver() {
+  override fun onReceive(c: Context, i: Intent) {
+    if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED) AvisoInstalada.mostrar(c)
+  }
+}
+
+object AvisoInstalada {
+  private const val CANAL = "version"
+  private const val ID = 122
+  private fun datos(c: Context) = c.getSharedPreferences("actualizador", Context.MODE_PRIVATE)
+  private fun avisos(c: Context) = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+  // Solo se avisa de lo que se instaló desde la app, no de un APK puesto a mano.
+  fun esperar(c: Context, si: Boolean) {
+    datos(c).edit().putBoolean("pedida", si).commit()
+  }
+
+  fun quitar(c: Context) = avisos(c).cancel(ID)
+
+  fun mostrar(c: Context) {
+    if (!datos(c).getBoolean("pedida", false)) return
+    esperar(c, false)
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) avisos(c).createNotificationChannel(
+        NotificationChannel(CANAL, "Versiones nuevas", NotificationManager.IMPORTANCE_DEFAULT)
+      )
+      val version = c.packageManager.getPackageInfo(c.packageName, 0).versionName
+      val abrir = PendingIntent.getActivity(
+        c,
+        ID,
+        c.packageManager.getLaunchIntentForPackage(c.packageName),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+      )
+      avisos(c).notify(ID, NotificationCompat.Builder(c, CANAL)
+        .setSmallIcon(R.drawable.notification_icon)
+        .setColor(0xFFE50A17.toInt())
+        .setContentTitle("La $version ya está instalada")
+        .setContentText("Toca para abrirla y ver lo nuevo.")
+        .setContentIntent(abrir)
+        .setAutoCancel(true)
+        .build())
+    } catch (_: Exception) {
+      // Sin permiso para avisar: la app igual quedó actualizada.
     }
   }
 }
@@ -326,18 +500,31 @@ module.exports = (config) => {
 	config = withAndroidManifest(config, (c) => {
 		const manifest = c.modResults.manifest;
 		manifest['uses-permission'] = manifest['uses-permission'] || [];
-		const yaPermiso = manifest['uses-permission'].some(
-			(p) => p.$?.['android:name'] === PERMISO_INSTALAR
-		);
-		if (!yaPermiso) {
-			manifest['uses-permission'].push({ $: { 'android:name': PERMISO_INSTALAR } });
-		}
+		for (const permiso of PERMISOS)
+			if (!manifest['uses-permission'].some((p) => p.$?.['android:name'] === permiso))
+				manifest['uses-permission'].push({ $: { 'android:name': permiso } });
 
 		const app = manifest.application?.[0];
 		if (!app)
 			throw new Error(
 				'plugins/actualizador.js: no se encontró <application> en AndroidManifest.xml.'
 			);
+		app.receiver = (app.receiver || []).filter(
+			(r) => !['.ResultadoInstalacion', '.VersionInstalada'].includes(r.$?.['android:name'])
+		);
+		app.receiver.push(
+			{ $: { 'android:name': '.ResultadoInstalacion', 'android:exported': 'false' } },
+			{
+				$: { 'android:name': '.VersionInstalada', 'android:exported': 'false' },
+				'intent-filter': [
+					{
+						action: [
+							{ $: { 'android:name': 'android.intent.action.MY_PACKAGE_REPLACED' } },
+						],
+					},
+				],
+			}
+		);
 		app.provider = app.provider || [];
 		const autoridad = `\${applicationId}${AUTORIDAD_SUFIJO}`;
 		const yaProvider = app.provider.some((p) => p.$?.['android:authorities'] === autoridad);
@@ -375,6 +562,11 @@ module.exports = (config) => {
 			fs.writeFileSync(
 				path.join(dirJava, 'ActualizadorModule.kt'),
 				codigoModulo(paquete),
+				'utf8'
+			);
+			fs.writeFileSync(
+				path.join(dirJava, 'ActualizadorReceptores.kt'),
+				codigoReceptores(paquete),
 				'utf8'
 			);
 			fs.writeFileSync(

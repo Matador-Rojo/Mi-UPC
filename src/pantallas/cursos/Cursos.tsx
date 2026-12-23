@@ -21,6 +21,7 @@ import {
 	proximaClase,
 	type CursoCiclo,
 } from '../../upc/ciclo';
+import { type Companero } from '../../upc/companeros';
 import { type Datos } from '../../upc/datosLocales';
 import { aIso, deIso, sumarDias, type Clase } from '../../upc/miupc';
 import { CursoAbierto, type Origen } from './CursoAbierto';
@@ -30,6 +31,7 @@ export function Cursos({
 	datos,
 	refresco,
 	elegido,
+	leerCompaneros,
 	onElegir,
 	onContenido,
 }: {
@@ -37,6 +39,7 @@ export function Cursos({
 	refresco: Refresco;
 	/** Nombre del curso abierto; sin él se ve la lista. */
 	elegido: string | null;
+	leerCompaneros: (c: CursoCiclo) => Promise<Companero[]>;
 	onElegir: (nombre: string | null) => void;
 	onContenido: (c: CursoAula) => void;
 }) {
@@ -66,7 +69,7 @@ export function Cursos({
 			{abierto ? (
 				<CursoAbierto
 					key={abierto.codigo}
-					alumno={datos.alumno}
+					leerCompaneros={leerCompaneros}
 					curso={abierto}
 					origen={origen}
 					clases={clasesDe(abierto)}
