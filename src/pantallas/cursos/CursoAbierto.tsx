@@ -133,7 +133,7 @@ function Nota({ curso: c, origen }: { curso: CursoCiclo; origen: Origen | null }
 	const entero = SIN_CORTAR.includes(iconoDeCurso(c.nombre));
 	return (
 		<View ref={caja} style={s.nota}>
-			<Animated.View style={[s.fondoNota, { backgroundColor: tono.solido }, crece]} />
+			<Animated.View style={[s.fondoNota, tono.tarjeta, crece]} />
 			<Animated.View style={[s.dentroNota, { opacity: aparece }]}>
 				<View style={[s.dibujo, entero && s.dibujoEntero]}>
 					<SignoCurso curso={c.nombre} color={tono.cifra} tam={entero ? 176 : 224} />

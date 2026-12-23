@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { ViewStyle } from 'react-native';
 
 /** Los cuatro temas. `rojo` es el que el alumno ve como «Carmesí»: conserva su nombre para no perder lo guardado. */
 export type ModoColor = 'claro' | 'rojo' | 'oscuro' | 'negro';
@@ -36,6 +37,18 @@ const claro = {
 	destacado: '#1B2052',
 	sobreDestacado: '#FFFFFF',
 	destacadoSuave: '#FFFFFF',
+	/** Tarjeta grande con el degradado propio del tema: tu promedio y un día sin clases. Encima va `texto`. */
+	panel: {
+		backgroundColor: '#ECEBFF',
+		backgroundImage: 'linear-gradient(145deg, #FFFFFF 15%, #ECEBFF 60%, #DAD9FF)',
+	} as ViewStyle,
+	panelSuave: '#4A5072',
+	/** Etiqueta sobre el panel, y la curva del promedio con lo que queda debajo. */
+	panelEtiqueta: '#E3E2FC',
+	curva: '#4B4FE2',
+	/** Color y cuánto se nota, de 0 a 100. */
+	bajoCurva: ['#4B4FE2', 17] as readonly [string, number],
+	sol: '#E0701A',
 	bien: '#08704F',
 	bienSuave: '#D9F2E6',
 	ambar: '#8A4B00',
@@ -74,6 +87,15 @@ const rojo: Colores = {
 	destacado: '#FFFFFF',
 	sobreDestacado: TINTA,
 	destacadoSuave: '#5A6080',
+	panel: {
+		backgroundColor: '#940B2C',
+		backgroundImage: 'linear-gradient(145deg, #7C0824, #940B2C 55%, #AE1436)',
+	},
+	panelSuave: '#FFFFFF',
+	panelEtiqueta: '#FFFFFF',
+	curva: '#FFFFFF',
+	bajoCurva: ['#3C0012', 32],
+	sol: '#FFC58A',
 	marca: 'rgba(80, 0, 20, 0.50)',
 	menu: {
 		fondo: 'rgba(140, 9, 34, 0.88)',
@@ -101,6 +123,15 @@ const oscuro: Colores = {
 	elegido: '#F0F2FC',
 	sobreElegido: '#0B1020',
 	destacado: '#1D2760',
+	panel: {
+		backgroundColor: '#35297A',
+		backgroundImage: 'linear-gradient(145deg, #1E2A6B, #35297A 55%, #54297F)',
+	},
+	panelSuave: '#FFFFFF',
+	panelEtiqueta: '#FFFFFF',
+	curva: '#FFFFFF',
+	bajoCurva: ['#0C082C', 38],
+	sol: '#FFC58A',
 	bien: '#6FE0B5',
 	bienSuave: 'rgba(70, 200, 150, 0.18)',
 	ambar: '#FFC58A',
@@ -137,6 +168,14 @@ const negro: Colores = {
 	destacado: '#FFFFFF',
 	sobreDestacado: '#101114',
 	destacadoSuave: '#5B5D66',
+	panel: {
+		backgroundColor: '#1C1D22',
+		backgroundImage: 'linear-gradient(145deg, #15161A, #1C1D22 55%, #292B33)',
+		borderWidth: 1,
+		borderColor: '#30323A',
+	},
+	panelSuave: '#C9CBD3',
+	bajoCurva: ['#000000', 40],
 	marca: '#2B2D35',
 	menu: {
 		fondo: '#1C1D22',

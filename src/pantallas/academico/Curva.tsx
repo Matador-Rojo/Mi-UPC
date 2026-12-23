@@ -1,18 +1,90 @@
+import LottieView from 'lottie-react-native';
 import { useContext, useEffect, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { ConAnimaciones, suave as arranca } from '../../diseno/animacion';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 
-const ALTO = 150;
-const BASE = 118;
-/** Trozos por tramo: tan cortos que se ven como una sola línea. */
-const TROZOS = 24;
+const ALTO = 158;
+const BASE = 121;
 /** Con menos de punto y medio de diferencia no se estira más: exageraría el cambio entre ciclos. */
 const RANGO_MINIMO = 1.5;
-const suave = (u: number) => u * u * (3 - 2 * u);
 
-/** Línea que une los promedios. Va con piezas de React Native: no hace falta una librería de gráficos. */
+type Punto = { x: number; y: number };
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+/** La línea y su relleno como dibujo de Lottie, que ya viene en la app: sale lisa, sin uniones entre trozos. */
+function dibujar(
+	puntos: Punto[],
+	ancho: number,
+	linea: string,
+	[bajo, fuerza]: readonly [string, number]
+) {
+	const ultimo = puntos[puntos.length - 1];
+	// Sale de un borde de la tarjeta y termina en el otro.
+	const camino = [{ x: -8, y: puntos[0].y }, ...puntos, { x: ancho + 8, y: ultimo.y }];
+	const esquinas = [
+		{ x: ancho + 8, y: ALTO },
+		{ x: -8, y: ALTO },
+	];
+	const trazo = (cierra: boolean) => {
+		const todos = cierra ? [...camino, ...esquinas] : camino;
+		/** Cuánto tira cada punto hacia su vecino: la mitad del camino, siempre horizontal. */
+		const tira = (de: number, a: number) =>
+			de >= camino.length || !camino[a] ? [0, 0] : [(camino[a].x - camino[de].x) / 2, 0];
+		return {
+			ty: 'sh',
+			ks: {
+				a: 0,
+				k: {
+					c: cierra,
+					v: todos.map((p) => [p.x, p.y]),
+					i: todos.map((_, n) => tira(n, n - 1)),
+					o: todos.map((_, n) => tira(n, n + 1)),
+				},
+			},
+		};
+	};
+	const fijo = (k: number | number[]) => ({ a: 0, k });
+	const sitio = {
+		a: fijo([0, 0]),
+		p: fijo([0, 0]),
+		s: fijo([100, 100]),
+		r: fijo(0),
+		o: fijo(100),
+	};
+	const grupo = (...it: object[]) => ({ ty: 'gr', it: [...it, { ty: 'tr', ...sitio }] });
+	return {
+		v: '5.7.0',
+		fr: 30,
+		ip: 0,
+		op: 1,
+		w: ancho,
+		h: ALTO,
+		assets: [],
+		layers: [
+			{
+				ty: 4,
+				ip: 0,
+				op: 1,
+				st: 0,
+				ks: sitio,
+				shapes: [
+					grupo(trazo(false), {
+						ty: 'st',
+						c: fijo(rgb(linea)),
+						o: fijo(100),
+						w: fijo(5),
+						lc: 2,
+						lj: 2,
+					}),
+					grupo(trazo(true), { ty: 'fl', c: fijo(rgb(bajo)), o: fijo(fuerza), r: 1 }),
+				],
+			},
+		],
+	};
+}
+
+/** Los promedios unidos por una línea de borde a borde. */
 export function Curva({ puntos }: { puntos: { nombre: string; valor: number }[] }) {
 	const { C, s } = useEstilos(estilos);
 	const [ancho, setAncho] = useState(0);
@@ -35,16 +107,7 @@ export function Curva({ puntos }: { puntos: { nombre: string; valor: number }[] 
 	const margen = 46;
 	const x = (i: number) =>
 		puntos.length === 1 ? ancho / 2 : margen + (i * (ancho - 2 * margen)) / (puntos.length - 1);
-	const y = (v: number) => 94 - ((v - minimo) / rango) * 60;
-	const camino = puntos.slice(1).flatMap((p, i) =>
-		Array.from({ length: TROZOS }, (_, k) => {
-			const en = (u: number) => ({
-				x: x(i) + (x(i + 1) - x(i)) * u,
-				y: y(valores[i]) + (y(p.valor) - y(valores[i])) * suave(u),
-			});
-			return { de: en(k / TROZOS), a: en((k + 1) / TROZOS) };
-		})
-	);
+	const y = (v: number) => 84 - ((v - minimo) / rango) * 44;
 	return (
 		<View
 			style={{ height: ALTO }}
@@ -85,46 +148,19 @@ export function Curva({ puntos }: { puntos: { nombre: string; valor: number }[] 
 								},
 							]}
 						>
-							{camino.map(({ de, a }, i) => {
-								const medio = (de.y + a.y) / 2,
-									largo = Math.hypot(a.x - de.x, a.y - de.y) + 1.5;
-								return (
-									<View key={i} style={s.trozo}>
-										<View
-											style={[
-												s.area,
-												{
-													left: de.x,
-													width: a.x - de.x + 0.3,
-													top: medio,
-													height: BASE - medio,
-												},
-											]}
-										/>
-										<View
-											style={[
-												s.linea,
-												{
-													left: (de.x + a.x) / 2 - largo / 2,
-													top: medio - 2,
-													width: largo,
-													transform: [
-														{
-															rotate: `${Math.atan2(a.y - de.y, a.x - de.x)}rad`,
-														},
-													],
-												},
-											]}
-										/>
-									</View>
-								);
-							})}
+							<LottieView
+								source={dibujar(
+									puntos.map((p, i) => ({ x: x(i), y: y(p.valor) })),
+									ancho,
+									C.curva,
+									C.bajoCurva
+								)}
+								style={{ width: ancho, height: ALTO }}
+							/>
 						</Animated.View>
 					</Animated.View>
 					{puntos.map((p, i) => {
-						const ultimo = i === puntos.length - 1,
-							radio = ultimo ? 11 : 6,
-							llega = Math.min(0.86, x(i) / ancho);
+						const llega = Math.min(0.86, x(i) / ancho);
 						return (
 							<Animated.View
 								key={p.nombre}
@@ -139,34 +175,24 @@ export function Curva({ puntos }: { puntos: { nombre: string; valor: number }[] 
 									},
 								]}
 							>
-								<View
-									style={[
-										s.punto,
-										{
-											left: x(i) - radio,
-											top: y(p.valor) - radio,
-											width: 2 * radio,
-											height: 2 * radio,
-											borderRadius: radio,
-										},
-										ultimo && s.ultimo,
-									]}
-								/>
+								{i === puntos.length - 1 && (
+									<View
+										style={[
+											s.ultimo,
+											{ left: x(i) - 11, top: y(p.valor) - 11 },
+										]}
+									/>
+								)}
 								<T
 									l="detalleFuerte"
-									c="sobreDestacado"
-									style={[
-										s.rotulo,
-										{ left: x(i) - 40, top: y(p.valor) - radio - 23 },
-									]}
+									style={[s.rotulo, { left: x(i) - 40, top: y(p.valor) - 34 }]}
 									maxFontSizeMultiplier={1.15}
 								>
 									{p.valor.toFixed(2)}
 								</T>
 								<T
 									l="chico"
-									color={C.destacadoSuave}
-									style={[s.rotulo, { left: x(i) - 40, top: BASE + 10 }]}
+									style={[s.rotulo, { left: x(i) - 40, top: BASE }]}
 									maxFontSizeMultiplier={1.15}
 								>
 									{p.nombre}
@@ -180,26 +206,19 @@ export function Curva({ puntos }: { puntos: { nombre: string; valor: number }[] 
 	);
 }
 
-const estilos = enModos((C, modo) =>
+const estilos = enModos((C) =>
 	StyleSheet.create({
 		ventana: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
 		trozo: { ...StyleSheet.absoluteFill },
-		area: {
+		ultimo: {
 			position: 'absolute',
-			backgroundColor: modo === 'rojo' ? C.rojo : C.sobreDestacado,
-			opacity: 0.1,
+			width: 22,
+			height: 22,
+			borderRadius: 11,
+			backgroundColor: C.rojo,
+			borderWidth: 4,
+			borderColor: '#FFFFFF',
 		},
-		linea: {
-			position: 'absolute',
-			height: 4,
-			borderRadius: 2,
-			backgroundColor: modo === 'rojo' ? C.rojo : C.sobreDestacado,
-		},
-		punto: {
-			position: 'absolute',
-			backgroundColor: modo === 'rojo' ? C.rojo : C.sobreDestacado,
-		},
-		ultimo: { backgroundColor: C.rojo, borderWidth: 4, borderColor: '#FFFFFF' },
 		rotulo: { position: 'absolute', width: 80, textAlign: 'center' },
 	})
 );

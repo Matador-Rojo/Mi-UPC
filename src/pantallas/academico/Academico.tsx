@@ -83,7 +83,7 @@ function Accesos({ onDetalle }: { onDetalle: (d: DetalleAcademico) => void }) {
 
 /** Promedio acumulado y cómo fueron los últimos ciclos. */
 function Promedio({ programa }: { programa: Programa }) {
-	const { modo, s } = useEstilos(estilos);
+	const { C, s } = useEstilos(estilos);
 	const ciclos = programa.periodos
 		.filter((p) => p.promedio)
 		.sort((a, b) => a.periodo.localeCompare(b.periodo))
@@ -94,21 +94,15 @@ function Promedio({ programa }: { programa: Programa }) {
 		<View style={s.promedio}>
 			<View style={s.resumen}>
 				<View style={s.todo}>
-					<T l="detalle" c="destacadoSuave">
+					<T l="detalle" color={C.panelSuave}>
 						Promedio
 					</T>
-					<T
-						l="aula"
-						c="sobreDestacado"
-						maxFontSizeMultiplier={1}
-						numberOfLines={1}
-						adjustsFontSizeToFit
-					>
+					<T l="aula" maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit>
 						{programa.promedio?.toFixed(2) ?? 'Sin dato'}
 					</T>
 				</View>
 				{!!tercio && (
-					<View style={[s.tercio, (modo === 'rojo' || modo === 'negro') && s.tercioGris]}>
+					<View style={s.tercio}>
 						<Icono n="graduation-cap" tam={20} relleno color="#14183A" />
 						<T l="chicoFuerte" color="#14183A" maxFontSizeMultiplier={1.2}>
 							{tercio}
@@ -225,9 +219,8 @@ const estilos = enModos((C, modo) =>
 		promedio: {
 			borderRadius: 32,
 			paddingTop: 20,
-			paddingBottom: 16,
-			gap: 10,
-			backgroundColor: C.destacado,
+			overflow: 'hidden',
+			...C.panel,
 			marginTop: -8,
 		},
 		resumen: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 22 },
@@ -239,10 +232,9 @@ const estilos = enModos((C, modo) =>
 			borderRadius: 17,
 			paddingLeft: 9,
 			paddingRight: 12,
-			backgroundColor: '#FFFFFF',
+			backgroundColor: C.panelEtiqueta,
 			marginTop: 8,
 		},
-		tercioGris: { backgroundColor: '#ECEEF7' },
 		avances: { flexDirection: 'row', gap: 12, marginVertical: -12 },
 		caja: {
 			borderRadius: 28,
