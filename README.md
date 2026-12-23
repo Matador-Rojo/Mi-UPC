@@ -193,7 +193,6 @@ npm test
 │   ├── fonts/                # Solano (autorizada) y los íconos de Phosphor
 │   ├── iconos/               # 8 íconos de la app con sus capas para Android (-fg y -bg)
 │   ├── navidad/              # Nieve y luces del modo navideño
-│   ├── planos/               # Planos de cada sede
 │   ├── pdfjs/ y revisor/     # Lector de PDF y revisor de fotos, sin internet
 │   └── fondo-tiu-claro.json  # Animación vectorial del TIU
 ├── docs/                     # Imágenes de este README

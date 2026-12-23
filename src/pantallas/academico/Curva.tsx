@@ -4,6 +4,7 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { ConAnimaciones, suave as arranca } from '../../diseno/animacion';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
+import { dibujoQuieto, figura, grupo, linea as pincel, relleno } from '../../diseno/vector';
 
 const ALTO = 158;
 const BASE = 121;
@@ -11,7 +12,6 @@ const BASE = 121;
 const RANGO_MINIMO = 1.5;
 
 type Punto = { x: number; y: number };
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 /** La línea y su relleno como dibujo de Lottie, que ya viene en la app: sale lisa, sin uniones entre trozos. */
 function dibujar(
 	puntos: Punto[],
@@ -31,57 +31,17 @@ function dibujar(
 		/** Cuánto tira cada punto hacia su vecino: la mitad del camino, siempre horizontal. */
 		const tira = (de: number, a: number) =>
 			de >= camino.length || !camino[a] ? [0, 0] : [(camino[a].x - camino[de].x) / 2, 0];
-		return {
-			ty: 'sh',
-			ks: {
-				a: 0,
-				k: {
-					c: cierra,
-					v: todos.map((p) => [p.x, p.y]),
-					i: todos.map((_, n) => tira(n, n - 1)),
-					o: todos.map((_, n) => tira(n, n + 1)),
-				},
-			},
-		};
+		return figura({
+			c: cierra,
+			v: todos.map((p) => [p.x, p.y]),
+			i: todos.map((_, n) => tira(n, n - 1)),
+			o: todos.map((_, n) => tira(n, n + 1)),
+		});
 	};
-	const fijo = (k: number | number[]) => ({ a: 0, k });
-	const sitio = {
-		a: fijo([0, 0]),
-		p: fijo([0, 0]),
-		s: fijo([100, 100]),
-		r: fijo(0),
-		o: fijo(100),
-	};
-	const grupo = (...it: object[]) => ({ ty: 'gr', it: [...it, { ty: 'tr', ...sitio }] });
-	return {
-		v: '5.7.0',
-		fr: 30,
-		ip: 0,
-		op: 1,
-		w: ancho,
-		h: ALTO,
-		assets: [],
-		layers: [
-			{
-				ty: 4,
-				ip: 0,
-				op: 1,
-				st: 0,
-				ks: sitio,
-				shapes: [
-					grupo(trazo(false), {
-						ty: 'st',
-						c: fijo(rgb(linea)),
-						o: fijo(100),
-						w: fijo(5),
-						lc: 2,
-						lj: 2,
-					}),
-					grupo(trazo(true), { ty: 'fl', c: fijo(rgb(bajo)), o: fijo(fuerza), r: 1 }),
-				],
-			},
-		],
-	};
+	return dibujoQuieto(ancho, ALTO, [
+		grupo(trazo(false), pincel(linea, 5)),
+		grupo(trazo(true), relleno(bajo, fuerza)),
+	]);
 }
 
 /** Los promedios unidos por una línea de borde a borde. */

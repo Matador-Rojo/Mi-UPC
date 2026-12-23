@@ -28,7 +28,7 @@ Public Sans se usa bajo la [SIL Open Font License 1.1](https://openfontlicense.o
 
 Los íconos de `assets/fonts/Phosphor.ttf` y `assets/fonts/Phosphor-Fill.ttf` son una parte de [Phosphor Icons](https://github.com/phosphor-icons/web) 2.1.2, Copyright (c) 2020 Phosphor Icons, bajo [licencia MIT](https://github.com/phosphor-icons/web/blob/master/LICENSE).
 
-Los planos de `assets/planos/` y `src/pantallas/servicios/planos.ts` se dibujan con datos de [OpenStreetMap](https://www.openstreetmap.org/copyright), © colaboradores de OpenStreetMap, bajo la [Open Database License](https://opendatacommons.org/licenses/odbl/). La app muestra ese crédito debajo del plano. Se generan con `scripts/planos.py`.
+Los planos de `src/pantallas/servicios/planos.json` se dibujan con datos de [OpenStreetMap](https://www.openstreetmap.org/copyright), © colaboradores de OpenStreetMap, bajo la [Open Database License](https://opendatacommons.org/licenses/odbl/). La app muestra ese crédito debajo del plano. Se generan con `scripts/planos.py`.
 
 Las variantes comerciales de Solano Gothic MVB se usan con la licencia confirmada para Mi UPC.
 

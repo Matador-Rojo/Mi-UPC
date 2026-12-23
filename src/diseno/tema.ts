@@ -64,8 +64,10 @@ const claro = {
 	ambarSuave: '#FBE7CF',
 	/** El logo grande detrás del inicio de sesión. */
 	marca: 'rgba(229, 10, 23, 0.20)',
-	/** Plano de la sede: fondo, jardines, caminos, edificios y letras. */
-	mapa: ['#ECEAF9', '#CFEBDD', '#FFFFFF', '#C3C4EE', TINTA] as readonly string[],
+	/** Fondo del plano de la sede, si el del panel se confunde con el del tema. */
+	fondoMapa: undefined as ViewStyle | undefined,
+	/** Plano de la sede: jardines, caminos, edificios, letras, y el pabellón marcado con su letra. */
+	mapa: ['#CDEBDD', '#FFFFFF', '#B7B6F0', TINTA, '#E50A17', '#FFFFFF'] as readonly string[],
 	menu: {
 		/** El color en que se pierde lo que pasa por detrás. */
 		niebla: '255, 250, 252',
@@ -114,6 +116,11 @@ const rojo: Colores = {
 	bajoCurva: ['#3C0012', 32],
 	sol: '#FFC58A',
 	marca: 'rgba(80, 0, 20, 0.50)',
+	fondoMapa: {
+		backgroundColor: '#4A0517',
+		backgroundImage: 'linear-gradient(145deg, #57071C, #42040F)',
+	},
+	mapa: ['#75102D', '#A33A54', '#C24C67', '#FFFFFF', '#FFFFFF', '#A30D29'],
 	menu: {
 		niebla: '150, 10, 36',
 		fondo: 'rgba(140, 9, 34, 0.66)',
@@ -163,7 +170,11 @@ const oscuro: Colores = {
 	ambar: '#FFC58A',
 	ambarSuave: 'rgba(255, 170, 80, 0.18)',
 	marca: 'rgba(150, 165, 255, 0.30)',
-	mapa: ['#1A2146', '#1F4A45', '#2B3463', '#4C57A0', '#FFFFFF'],
+	fondoMapa: {
+		backgroundColor: '#1A1A52',
+		backgroundImage: 'linear-gradient(145deg, #18215C, #1D1548)',
+	},
+	mapa: ['#244F68', '#4B7F99', '#6D62C6', '#FFFFFF', '#E50A17', '#FFFFFF'],
 	menu: {
 		niebla: '14, 16, 46',
 		fondo: 'rgba(43, 51, 118, 0.48)',
@@ -203,6 +214,8 @@ const negro: Colores = {
 	panelSuave: '#C9CBD3',
 	bajoCurva: ['#000000', 40],
 	marca: '#2B2D35',
+	fondoMapa: undefined,
+	mapa: ['#1F2C27', '#46524C', '#5A5D68', '#FFFFFF', '#FFFFFF', '#101114'],
 	menu: {
 		niebla: '0, 0, 0',
 		fondo: 'rgba(34, 35, 41, 0.54)',

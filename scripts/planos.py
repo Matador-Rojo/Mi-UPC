@@ -1,13 +1,13 @@
 # Dibuja los planos de las sedes con los datos abiertos de OpenStreetMap (ODbL).
-# Uso: python scripts/planos.py   (necesita Pillow e internet)
-# Deja siluetas en assets/planos/, que la app pinta con sus colores, y las letras en src/pantallas/servicios/planos.ts.
+# Uso: python scripts/planos.py [datos.json]   (necesita Pillow e internet)
+# Deja los contornos en src/pantallas/servicios/planos.json: la app los dibuja con sus colores, nítidos en cualquier pantalla.
 import json, math, os, re, sys, urllib.parse, urllib.request
 from PIL import Image, ImageDraw, ImageFilter
 
 SEDES = {'Monterrico': 293085744, 'Villa': 437330219, 'San Miguel': 418674556, 'San Isidro': 421696055}
 CONSULTA = '''[out:json][timeout:90];way(id:%s)->.c;.c out geom tags;
 foreach.c->.x(.x map_to_area->.a;(way(area.a)["building"];way(area.a)["highway"];way(area.a)["leisure"="pitch"];);out geom tags;);'''
-ANCHO, MARGEN, ESCALA, SOBRE = 330, 12, 3, 2
+ANCHO, MARGEN = 330, 12
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 
 
@@ -42,10 +42,29 @@ def mejor_giro(via, lat0, lon0):
     return math.radians(min(range(-89, 91), key=medida))
 
 
+def trazo(q, cerrado):
+    # Las esquinas quedan firmes y lo que en la vida real es curvo se une con curvas.
+    if q[0] == q[-1]: q, cerrado = q[:-1], True
+    v, i, o = [], [], []
+    for n, p in enumerate(q):
+        t = (0, 0)
+        if cerrado or 0 < n < len(q) - 1:
+            a, b = q[n - 1], q[(n + 1) % len(q)]
+            ida, vuelta = (p[0] - a[0], p[1] - a[1]), (b[0] - p[0], b[1] - p[1])
+            la, lb = math.hypot(*ida), math.hypot(*vuelta)
+            if la and lb and (ida[0] * vuelta[0] + ida[1] * vuelta[1]) / la / lb > math.cos(math.radians(50)):
+                x, y = ida[0] / la + vuelta[0] / lb, ida[1] / la + vuelta[1] / lb
+                f = 0.36 * min(la, lb) / math.hypot(x, y)
+                t = (x * f, y * f)
+        v.append([round(p[0], 2), round(p[1], 2)])
+        i.append([round(-t[0], 2), round(-t[1], 2)])
+        o.append([round(t[0], 2), round(t[1], 2)])
+    return {'c': cerrado, 'v': v, 'i': i, 'o': o}
+
+
 def main():
     vias = {e['id']: e for e in leer() if e['type'] == 'way'}
-    os.makedirs(os.path.join(RAIZ, 'assets', 'planos'), exist_ok=True)
-    salida = []
+    salida = {}
     for sede, id_sede in SEDES.items():
         g = vias[id_sede]['geometry']
         lat0, lon0 = g[0]['lat'], g[0]['lon']
@@ -58,63 +77,37 @@ def main():
         k = min((ANCHO - 2 * MARGEN) / (max(xs) - min(xs)), 230 / (max(ys) - min(ys)))
         alto = round((max(ys) - min(ys)) * k + 2 * MARGEN)
         dx = (ANCHO - (max(xs) - min(xs)) * k) / 2
-        z = ESCALA * SOBRE
-        px = lambda q: [(((x - min(xs)) * k + dx) * z, ((y - min(ys)) * k + MARGEN) * z) for x, y in q]
-        base = re.sub(' ', '-', sede.lower())
-
-        def guardar(nombre, dibujar):
-            m = Image.new('L', (ANCHO * z, alto * z))
-            dibujar(ImageDraw.Draw(m))
-            m = m.resize((ANCHO * ESCALA, alto * ESCALA), Image.LANCZOS)
-            Image.merge('LA', (Image.new('L', m.size, 255), m)).save(
-                os.path.join(RAIZ, 'assets', 'planos', f'{nombre}.png'), optimize=True)
-            return f"require('../../../assets/planos/{nombre}.png')"
-
-        def linea(d, q, grosor):
-            d.line(px(q), fill=255, width=round(grosor * z), joint='curve')
-
-        def zona(d):
-            # El trazo redondea las esquinas.
-            d.polygon(px(contorno), fill=255)
-            linea(d, contorno + contorno[:2], 2)
-
-        def edificio(d, q):
-            # El borde vacío separa los pabellones que se tocan.
-            d.polygon(px(q), fill=255)
-            d.line(px(q + q[:2]), fill=0, width=round(1.4 * z), joint='curve')
+        px = lambda q: [((x - min(xs)) * k + dx, (y - min(ys)) * k + MARGEN) for x, y in q]
 
         def centro(qs):
             # El punto más adentro del edificio: en uno en forma de L, el medio cae afuera.
-            m = Image.new('L', (ANCHO, alto))
-            for q in qs: ImageDraw.Draw(m).polygon([(x / z, y / z) for x, y in px(q)], fill=255)
+            z = 4
+            m = Image.new('L', (ANCHO * z, alto * z))
+            for q in qs: ImageDraw.Draw(m).polygon([(x * z, y * z) for x, y in px(q)], fill=255)
             while (menor := m.filter(ImageFilter.MinFilter(3))).getbbox(): m = menor
-            a, b, c, e = m.getbbox()
-            return (a + c) / 2, (b + e) / 2
+            # Puede quedar más de un sitio igual de adentro: se toma uno solo, el del medio.
+            quedan = [(n % m.width, n // m.width) for n, v in enumerate(m.tobytes()) if v]
+            x, y = quedan[len(quedan) // 2]
+            return round(x / z, 1), round(y / z, 1)
 
-        caminos = [q for e, q in cosas if 'highway' in e['tags']]
-        edificios = [(e, q) for e, q in cosas if e['tags'].get('building', 'roof') != 'roof']
-        letras = {}
-        for e, q in edificios:
+        edificios, letras = [], {}
+        for e, q in cosas:
+            if e['tags'].get('building', 'roof') == 'roof': continue
             n = re.match(r'Pabel+[oó]n ([A-Z])\b', e['tags'].get('name', ''))
             if n: letras.setdefault(n[1], []).append(q)
-        capas = [
-            ('zona', guardar(f'{base}-zona', zona)),
-            ('caminos', guardar(f'{base}-caminos', lambda d: [linea(d, q, 3) for q in caminos])),
-            ('edificios', guardar(f'{base}-edificios', lambda d: [edificio(d, q) for _, q in edificios])),
-        ]
-        filas = []
-        for letra, qs in sorted(letras.items()):
-            x, y = centro(qs)
-            silueta = guardar(f'{base}-{letra.lower()}', lambda d: [edificio(d, q) for q in qs])
-            filas.append(f"\t\t\t{{ letra: '{letra}', x: {x:.1f}, y: {y:.1f}, silueta: {silueta} }},")
-        salida.append('\n'.join([f"\t'{sede}': {{", f'\t\talto: {alto},', f'\t\tnorte: {round(math.degrees(giro))},', *[f'\t\t{n}: {r},' for n, r in capas],
-                                 '\t\tpabellones: [', *filas, '\t\t],', '\t},']))
-    with open(os.path.join(RAIZ, 'src', 'pantallas', 'servicios', 'planos.ts'), 'w', encoding='utf-8', newline='\n') as f:
-        f.write("// Lo genera scripts/planos.py con datos de OpenStreetMap: no lo edites a mano.\n"
-                "import { type ImageSourcePropType } from 'react-native';\n\n"
-                "export type Plano = {\n\talto: number;\n\t/** Grados que gira la flecha del norte. */\n\tnorte: number;\n\tzona: ImageSourcePropType;\n\tcaminos: ImageSourcePropType;\n\tedificios: ImageSourcePropType;\n"
-                "\tpabellones: { letra: string; x: number; y: number; silueta: ImageSourcePropType }[];\n};\n"
-                f"export const ANCHO_PLANO = {ANCHO};\nexport const PLANOS: Record<string, Plano> = {{\n" + '\n'.join(salida) + '\n};\n')
+            edificios.append({'letra': n[1] if n else None, 'trazo': trazo(px(q), True)})
+        salida[sede] = {
+            'alto': alto,
+            # Grados que gira la flecha del norte.
+            'norte': round(math.degrees(giro)),
+            'zona': trazo(px(contorno), True),
+            'caminos': [trazo(px(q), False) for e, q in cosas if 'highway' in e['tags']],
+            'edificios': edificios,
+            'pabellones': [dict(zip(('letra', 'x', 'y'), (n, *centro(qs)))) for n, qs in sorted(letras.items())],
+        }
+    destino = os.path.join(RAIZ, 'src', 'pantallas', 'servicios', 'planos.json')
+    with open(destino, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(salida, f, ensure_ascii=False, indent='\t')
 
 
 main()
