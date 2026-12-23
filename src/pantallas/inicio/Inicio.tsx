@@ -123,7 +123,7 @@ export function Inicio({
 					{
 						icono: 'clock',
 						nombre: 'Horario',
-						tono: 'indigo',
+						tono: 'violeta',
 						onPress: onHorario,
 					},
 					{

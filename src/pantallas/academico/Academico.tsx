@@ -40,7 +40,7 @@ export function Academico({
 			<Lista>
 				<Fila
 					icono="exam"
-					tono="indigo"
+					tono="verde"
 					titulo="Historial de notas"
 					sub="Tus cursos de cada ciclo"
 					onPress={() => onDetalle('Historial')}
@@ -63,7 +63,7 @@ export function Academico({
 				/>
 				<Fila
 					icono="check-circle"
-					tono="verde"
+					tono="cereza"
 					titulo="Requisitos de egreso"
 					sub={
 						requisitos
@@ -151,7 +151,7 @@ function Avances({ situacion: { creditos, electivos, ingles } }: { situacion: Si
 			</View>
 			<View style={s.lado}>
 				<View
-					style={caja('naranja')}
+					style={caja('rosa')}
 					accessible
 					accessibilityLabel={`Electivos: ${de(electivos)}`}
 				>
@@ -164,7 +164,7 @@ function Avances({ situacion: { creditos, electivos, ingles } }: { situacion: Si
 					</View>
 				</View>
 				<View
-					style={caja('verde')}
+					style={caja('turquesa')}
 					accessible
 					accessibilityLabel={`Inglés: nivel ${de(ingles)}`}
 				>
@@ -179,7 +179,7 @@ function Avances({ situacion: { creditos, electivos, ingles } }: { situacion: Si
 									style={[
 										s.nivel,
 										i < ingles.cumplido && {
-											backgroundColor: tonos('verde').acento,
+											backgroundColor: tonos('turquesa').acento,
 										},
 									]}
 								/>
@@ -189,7 +189,7 @@ function Avances({ situacion: { creditos, electivos, ingles } }: { situacion: Si
 						<Barra
 							parte={ingles.porcentaje / 100}
 							alto={12}
-							color={tonos('verde').acento}
+							color={tonos('turquesa').acento}
 							via={C.linea}
 							style={s.niveles}
 						/>

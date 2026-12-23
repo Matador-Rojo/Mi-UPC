@@ -15,9 +15,25 @@ const CURSOS = [
 	'#8A5526',
 	'#4A5578',
 ];
-/** Los mismos colores para los íconos que no son de un curso. */
-export const TONO = { indigo: 0, azul: 1, verde: 2, naranja: 3, rosa: 4 } as const;
-export type NombreTono = keyof typeof TONO | 'rojo';
+/** Los de los íconos que no son de un curso: diez que se distinguen entre sí. */
+const ICONOS = {
+	indigo: '#4B4FE2',
+	azul: '#0B76C9',
+	turquesa: '#0A7787',
+	verde: '#08805F',
+	oliva: '#587010',
+	dorado: '#946C00',
+	naranja: '#C24E0A',
+	cereza: '#C4286A',
+	rosa: '#A92A8E',
+	violeta: '#7440CC',
+} as const;
+/** En Oscuro, los cálidos salen marrones si no parten de un tono más vivo. */
+const VIVOS: Partial<Record<keyof typeof ICONOS, string>> = {
+	dorado: '#D6A300',
+	naranja: '#FF7A1A',
+};
+export type NombreTono = keyof typeof ICONOS | 'rojo';
 
 const canales = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 /** `parte` de 0 a 1 del primer color y el resto del segundo. */
@@ -136,6 +152,16 @@ function crearTono(hex: string, modo: ModoColor): Tono {
 
 const tonos = enModos((C, modo) => ({
 	cursos: CURSOS.map((hex) => crearTono(hex, modo)),
+	iconos: Object.fromEntries(
+		Object.entries(ICONOS).map(([nombre, base]) => {
+			const hex = (modo === 'oscuro' && VIVOS[nombre as keyof typeof ICONOS]) || base;
+			const tono = crearTono(hex, modo);
+			return [
+				nombre,
+				modo === 'oscuro' ? { ...tono, cuadro: mezcla(hex, '#0B1020', 0.6) } : tono,
+			];
+		})
+	) as Record<keyof typeof ICONOS, Tono>,
 	rojo: {
 		...crearTono('#E50A17', modo),
 		cuadro: { claro: '#FCDEE0', rojo: '#FFFFFF', oscuro: '#550E1D', negro: '#26272D' }[modo],
@@ -144,8 +170,8 @@ const tonos = enModos((C, modo) => ({
 }));
 
 export function useTonos() {
-	const { cursos, rojo } = tonos[useColores().modo];
-	return (nombre: NombreTono) => (nombre === 'rojo' ? rojo : cursos[TONO[nombre]]);
+	const { iconos, rojo } = tonos[useColores().modo];
+	return (nombre: NombreTono) => (nombre === 'rojo' ? rojo : iconos[nombre]);
 }
 
 /** Cursos del alumno, en el orden que reparte los colores. */

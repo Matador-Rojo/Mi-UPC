@@ -34,6 +34,7 @@ test('ocho a la vista y en «los demás» nada de lo que ya se ve', () => {
 		['Biblioteca', 'Explora UPC', 'Portal del Estudiante', 'Reserva de laboratorios']
 	);
 	assert.equal(vistos.length, 8);
+	assert.equal(new Set(vistos.map((x) => x.tono)).size, 8);
 	assert.equal(otros.length, 4);
 	assert.equal(new Set(nombres).size, 12);
 	assert.ok(!nombres.some((n) => /aula|cub|pagos/i.test(n)));

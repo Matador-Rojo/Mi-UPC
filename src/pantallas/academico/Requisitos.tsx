@@ -12,10 +12,10 @@ type Requisito = Avance & { icono: NombreIcono; tono: NombreTono };
 export const cumplido = (a: Avance) => a.porcentaje >= 100;
 const iconoDe = (nombre: string): Pick<Requisito, 'icono' | 'tono'> =>
 	/ingl[eé]s/i.test(nombre)
-		? { icono: 'translate', tono: 'verde' }
+		? { icono: 'translate', tono: 'turquesa' }
 		: /pr[aá]ctica/i.test(nombre)
-			? { icono: 'briefcase', tono: 'azul' }
-			: { icono: 'confetti', tono: 'rosa' };
+			? { icono: 'briefcase', tono: 'naranja' }
+			: { icono: 'confetti', tono: 'violeta' };
 export const requisitosDe = ({
 	asignaturas,
 	creditos,
@@ -33,7 +33,7 @@ export const requisitosDe = ({
 			]
 		: []),
 	{ ...creditos, nombre: 'Créditos obligatorios', icono: 'graduation-cap', tono: 'indigo' },
-	{ ...electivos, nombre: 'Créditos electivos', icono: 'puzzle-piece', tono: 'naranja' },
+	{ ...electivos, nombre: 'Créditos electivos', icono: 'puzzle-piece', tono: 'rosa' },
 	...egreso.map((a) => ({ ...a, ...iconoDe(a.nombre) })),
 ];
 
