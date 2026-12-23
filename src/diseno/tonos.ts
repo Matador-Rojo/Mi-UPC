@@ -1,4 +1,5 @@
 import { createContext, createElement, useContext, type ReactNode } from 'react';
+import type { ViewStyle } from 'react-native';
 import { conOtrosCursos, lugarDeColor } from '../upc/ciclo';
 import { enModos, useColores, type ModoColor } from './tema';
 
@@ -53,8 +54,6 @@ export type Tono = {
 	sobreSuave: string;
 	cifra: string;
 	via: string;
-	circulo: string;
-	pastilla: string;
 	/** Cuadro suave con su ícono. */
 	cuadro: string;
 	icono: string;
@@ -70,6 +69,15 @@ export type Tono = {
 	/** Barras, aros y puntos sueltos sobre el fondo. */
 	acento: string;
 };
+/** El de un curso lleva, además, fondos propios de cada tema. */
+export type TonoCurso = Tono & {
+	/** Tarjeta grande: la de Tus cursos, la próxima clase, la nota y el horario del día. */
+	tarjeta: ViewStyle;
+	/** Redondel del ícono dentro de esa tarjeta. */
+	circulo: string;
+	/** Fila de una clase en Tu día. */
+	renglon: ViewStyle;
+};
 
 function crearTono(hex: string, modo: ModoColor): Tono {
 	const claro = mezcla(hex, '#FFFFFF', 0.45);
@@ -78,8 +86,6 @@ function crearTono(hex: string, modo: ModoColor): Tono {
 		solido: '#FFFFFF',
 		cifra: hex,
 		via: '#E4E6F2',
-		circulo: hex,
-		pastilla: '#ECEEF7',
 		acento: '#FFFFFF',
 	};
 	const llena = {
@@ -87,8 +93,6 @@ function crearTono(hex: string, modo: ModoColor): Tono {
 		sobreSuave: '#FFFFFF',
 		cifra: '#FFFFFF',
 		via: 'rgba(255, 255, 255, 0.28)',
-		circulo: 'rgba(255, 255, 255, 0.20)',
-		pastilla: '#FFFFFF',
 		sobreFuerte: '#FFFFFF',
 		borde: 'transparent',
 	};
@@ -150,8 +154,83 @@ function crearTono(hex: string, modo: ModoColor): Tono {
 	}
 }
 
+/** Degradado de su color en Claro, pastel en Carmesí, hacia el morado en Oscuro y gris con toques de color en Negro. */
+function crearTonoCurso(hex: string, modo: ModoColor): TonoCurso {
+	const base = crearTono(hex, modo);
+	switch (modo) {
+		case 'claro':
+			return {
+				...base,
+				tarjeta: {
+					backgroundColor: hex,
+					backgroundImage: `linear-gradient(125deg, ${mezcla(hex, '#0B0B3A', 0.7)}, ${hex} 62%, ${mezcla(hex, '#FFFFFF', 0.9)})`,
+				},
+				circulo: 'rgba(255, 255, 255, 0.20)',
+				renglon: { backgroundColor: base.fila },
+			};
+		case 'oscuro': {
+			const solido = mezcla(hex, '#120C34', 0.68);
+			return {
+				...base,
+				solido,
+				sobreSuave: '#E4DDF7',
+				tarjeta: {
+					backgroundColor: solido,
+					backgroundImage: `linear-gradient(120deg, ${solido}, ${mezcla(hex, '#35297A', 0.24)} 64%, #4A2A7C)`,
+				},
+				circulo: 'rgba(255, 255, 255, 0.20)',
+				renglon: {
+					backgroundColor: mezcla(hex, '#120C34', 0.5),
+					backgroundImage: `linear-gradient(120deg, ${mezcla(hex, '#120C34', 0.5)}, ${mezcla(hex, '#35297A', 0.2)} 70%, #3D2670)`,
+				},
+				filaTexto: '#FFFFFF',
+				filaSuave: '#D9D3F0',
+			};
+		}
+		case 'rojo': {
+			const pastel = mezcla(hex, '#FFFFFF', 0.2);
+			return {
+				...base,
+				solido: pastel,
+				sobreSuave: '#3F4566',
+				cifra: mezcla(hex, '#000000', 0.86),
+				via: mezcla(hex, '#FFFFFF', 0.36),
+				tarjeta: { backgroundColor: pastel },
+				circulo: hex,
+				fuerte: hex,
+				sobreFuerte: '#FFFFFF',
+				renglon: { backgroundColor: pastel },
+				filaSuave: '#3F4566',
+			};
+		}
+		case 'negro': {
+			const fuerte = mezcla(hex, '#15161A', 0.42);
+			const gris: ViewStyle = {
+				backgroundColor: '#1C1D22',
+				backgroundImage: 'linear-gradient(145deg, #15161A, #1C1D22 55%, #292B33)',
+				borderWidth: 1,
+				borderColor: '#30323A',
+			};
+			return {
+				...base,
+				// En la semana los bloques son chicos: en gris se perdían sobre el negro.
+				solido: fuerte,
+				sobre: '#FFFFFF',
+				sobreSuave: '#AEB0BA',
+				cifra: base.icono,
+				via: '#3A3D47',
+				tarjeta: gris,
+				circulo: fuerte,
+				fuerte,
+				borde: 'transparent',
+				renglon: gris,
+			};
+		}
+	}
+}
+
 const tonos = enModos((C, modo) => ({
-	cursos: CURSOS.map((hex) => crearTono(hex, modo)),
+	cursos: CURSOS.map((hex) => crearTonoCurso(hex, modo)),
 	iconos: Object.fromEntries(
 		Object.entries(ICONOS).map(([nombre, base]) => {
 			const hex = (modo === 'oscuro' && VIVOS[nombre as keyof typeof ICONOS]) || base;

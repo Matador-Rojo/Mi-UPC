@@ -1,6 +1,6 @@
 {
 	"name": "tu-upc",
-	"version": "1.2.3",
+	"version": "1.2.4",
 	"main": "index.tsx",
 	"dependencies": {
 		"@expo-google-fonts/public-sans": "^0.4.2",

@@ -141,6 +141,10 @@ function Horas({ cursos, ahora, dia, clases, onCurso }: PropsDia & { clases: Cla
 					{desde + i}:00
 				</T>
 			))}
+			{/* Detrás de las clases: encima tacharía el nombre de la que está en curso. */}
+			{dia === aIso(ahora) && ahoraH >= desde && ahoraH <= hasta && (
+				<LineaAhora arriba={y(ahoraH)} izquierda={38} />
+			)}
 			{clases.map((c, i) => {
 				const libre = i ? minutosDe(c.inicio) - minutosDe(clases[i - 1].fin) : 0;
 				return (
@@ -174,9 +178,6 @@ function Horas({ cursos, ahora, dia, clases, onCurso }: PropsDia & { clases: Cla
 					</View>
 				);
 			})}
-			{dia === aIso(ahora) && ahoraH >= desde && ahoraH <= hasta && (
-				<LineaAhora arriba={y(ahoraH)} izquierda={38} />
-			)}
 		</View>
 	);
 }
@@ -204,8 +205,8 @@ function Bloque({
 	const momento = momentoDe(c, ahora);
 	const pasada = momento === 'pasada';
 	const [fondo, texto, suave] = pasada
-		? [C.tarjeta, C.texto, C.suave]
-		: [tono.solido, tono.sobre, tono.sobreSuave];
+		? [{ backgroundColor: C.tarjeta }, C.texto, C.suave]
+		: [tono.tarjeta, tono.sobre, tono.sobreSuave];
 	const faltan =
 		c.fecha === aIso(ahora)
 			? minutosDe(c.inicio) - ahora.getHours() * 60 - ahora.getMinutes()
@@ -216,7 +217,6 @@ function Bloque({
 			: faltan !== null && faltan <= 60
 				? `En ${enTiempo(faltan)}`
 				: null;
-	const blanca = modo === 'rojo' || modo === 'negro';
 	const dato = (nombre: string, valor?: string | null) => (
 		<View style={s.todo}>
 			<T l="chico" color={suave}>
@@ -232,7 +232,8 @@ function Bloque({
 			onPress={onPress}
 			style={({ pressed }) => [
 				s.bloque,
-				{ top: arriba, height: alto, backgroundColor: fondo },
+				{ top: arriba, height: alto },
+				fondo,
 				alto < 90 * escala && s.bloqueBajo,
 				pressed && s.presionado,
 			]}
@@ -254,11 +255,11 @@ function Bloque({
 				) : cuando ? (
 					<Pastilla
 						texto={cuando}
-						fondo={blanca ? '#ECEEF7' : 'rgba(255, 255, 255, 0.24)'}
-						letra={blanca ? '#14183A' : '#FFFFFF'}
+						fondo={modo === 'rojo' ? '#FFFFFF' : 'rgba(255, 255, 255, 0.24)'}
+						letra={tono.sobre}
 					/>
 				) : (
-					<SignoCurso curso={c.curso} color={blanca ? tono.cifra : tono.sobre} tam={30} />
+					<SignoCurso curso={c.curso} color={tono.cifra} tam={30} />
 				)}
 			</View>
 			{alto >= 150 * escala && (

@@ -97,13 +97,8 @@ export function Servicios({
 }
 
 function AulaVirtual({ tareas, onEntrar }: { tareas: number; onEntrar: () => void }) {
-	const { modo, C, s } = useEstilos(estilos);
-	const [titulo, texto, boton, letra] = {
-		claro: ['#FFFFFF', '#FFFFFF', '#FFFFFF', '#C70812'],
-		rojo: ['#14183A', '#4A5072', '#BE1030', '#FFFFFF'],
-		oscuro: ['#FFFFFF', '#FFFFFF', '#FFFFFF', '#C70812'],
-		negro: ['#000000', '#4A4C55', '#000000', '#FFFFFF'],
-	}[modo];
+	const { C, s } = useEstilos(estilos);
+	const [boton, letra] = C.botonDestacado;
 	return (
 		<Pressable
 			onPress={onEntrar}
@@ -112,13 +107,13 @@ function AulaVirtual({ tareas, onEntrar }: { tareas: number; onEntrar: () => voi
 			accessibilityLabel="Entrar al aula virtual"
 		>
 			<View style={s.dibujo}>
-				<Icono n="laptop" tam={150} color={C.sobreBoton} />
+				<Icono n="laptop" tam={150} color={C.acentoDestacado} />
 			</View>
 			<View>
-				<T l="bloque" color={titulo}>
+				<T l="bloque" c="sobreDestacado">
 					Aula virtual
 				</T>
-				<T color={texto}>
+				<T c="sobreDestacado">
 					{tareas
 						? `${tareas} ${tareas === 1 ? 'tarea' : 'tareas'} para esta semana`
 						: 'Tus cursos, tareas y foros'}
@@ -304,11 +299,13 @@ function TramitesYReservas({
 	);
 }
 
-const estilos = enModos((C) =>
+const estilos = enModos((C, modo) =>
 	StyleSheet.create({
 		todo: { flex: 1 },
 		presionado: { opacity: 0.75 },
 		aula: {
+			// En Negro, el gris con borde de las demás tarjetas; los avisos llevan uno más claro para despegarse de ellas.
+			...(modo === 'negro' ? C.panel : C.destacado),
 			minHeight: 158,
 			borderRadius: 32,
 			padding: 22,
@@ -316,10 +313,14 @@ const estilos = enModos((C) =>
 			alignItems: 'flex-start',
 			justifyContent: 'space-between',
 			overflow: 'hidden',
-			backgroundColor: C.boton,
 			marginTop: -8,
 		},
-		dibujo: { position: 'absolute', right: -16, top: 18, opacity: 0.24 },
+		dibujo: {
+			position: 'absolute',
+			right: -16,
+			top: 18,
+			opacity: modo === 'claro' ? 0.36 : 0.24,
+		},
 		pagos: { paddingVertical: 4 },
 		cuota: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 92 },
 		botones: { flexDirection: 'row', gap: 10 },

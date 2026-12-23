@@ -1,9 +1,9 @@
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Aro } from '../../diseno/Aro';
 import { Dibujo } from '../../diseno/Dibujo';
 import { Icono, type NombreIcono } from '../../diseno/Icono';
 import { L } from '../../diseno/letras';
-import { SignoCurso } from '../../diseno/piezas';
+import { SignoCurso, useAparece } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useTonoCurso } from '../../diseno/tonos';
@@ -70,12 +70,23 @@ function DeHoy({
 	onComoLlegar,
 	onAula,
 }: Props & { clase: Clase; faltan: number }) {
-	const { modo, s } = useEstilos(estilos);
+	const { s } = useEstilos(estilos);
 	const { width } = useWindowDimensions();
 	const tono = useTonoCurso()(clase.curso);
-	const blanca = modo === 'rojo' || modo === 'negro';
 	const lugar = clase.aula ?? 'Virtual';
 	const { cifra, unidad, parte } = reloj(clase, faltan);
+	const aparece = useAparece(500, 900);
+	/** El ícono del curso se balancea una vez al abrir la app. */
+	const gesto = {
+		transform: [
+			{
+				rotate: aparece.interpolate({
+					inputRange: [0, 0.35, 0.7, 1],
+					outputRange: ['0deg', '-16deg', '10deg', '0deg'],
+				}),
+			},
+		],
+	};
 	const pabellon = pabellonDe(clase);
 	const donde = clase.aula
 		? pabellon
@@ -90,11 +101,7 @@ function DeHoy({
 	return (
 		<Pressable
 			onPress={onHorario}
-			style={({ pressed }) => [
-				s.tarjeta,
-				{ backgroundColor: tono.solido },
-				pressed && s.presionado,
-			]}
+			style={({ pressed }) => [s.tarjeta, tono.tarjeta, pressed && s.presionado]}
 			accessibilityRole="button"
 			accessibilityLabel={`${tituloDe(clase)}, ${lugar}, de ${clase.inicio} a ${clase.fin}. ${
 				faltan > 0 ? `Empieza en ${cifra} ${unidad}` : `Quedan ${cifra} minutos`
@@ -104,11 +111,9 @@ function DeHoy({
 			<View style={s.arriba}>
 				<View style={s.todo}>
 					<View style={s.curso}>
-						<SignoCurso
-							curso={clase.curso}
-							tam={24}
-							color={blanca ? tono.cifra : tono.sobre}
-						/>
+						<Animated.View style={gesto}>
+							<SignoCurso curso={clase.curso} tam={24} color={tono.cifra} />
+						</Animated.View>
 						<T l="tarjeta" color={tono.sobre} style={s.todo} numberOfLines={2}>
 							{tituloDe(clase)}
 						</T>
@@ -125,13 +130,7 @@ function DeHoy({
 						{clase.inicio} a {clase.fin}
 					</T>
 				</View>
-				<Aro
-					tam={112}
-					grosor={11}
-					parte={parte}
-					color={blanca ? tono.cifra : '#FFFFFF'}
-					via={blanca ? '#ECEEF7' : 'rgba(255, 255, 255, 0.26)'}
-				>
+				<Aro tam={112} grosor={11} parte={parte} color={tono.cifra} via={tono.via}>
 					<T
 						l="pantalla"
 						color={tono.sobre}
@@ -153,11 +152,7 @@ function DeHoy({
 			<View style={s.abajo}>
 				<Pressable
 					onPress={accion}
-					style={({ pressed }) => [
-						s.boton,
-						{ backgroundColor: tono.pastilla },
-						pressed && s.presionado,
-					]}
+					style={({ pressed }) => [s.boton, pressed && s.presionado]}
 					hitSlop={4}
 					accessibilityRole="button"
 				>
@@ -182,7 +177,7 @@ function Libre({
 	ahora,
 	onHorario,
 }: Props & { titulo: string; siguiente?: Clase }) {
-	const { modo, C, s } = useEstilos(estilos);
+	const { C, s } = useEstilos(estilos);
 	const cuando =
 		siguiente &&
 		(siguiente.fecha === sumarDias(aIso(ahora), 1)
@@ -191,32 +186,24 @@ function Libre({
 	return (
 		<Pressable
 			onPress={onHorario}
-			style={({ pressed }) => [
-				s.tarjeta,
-				{ backgroundColor: C.destacado },
-				pressed && s.presionado,
-			]}
+			style={({ pressed }) => [s.tarjeta, C.panel, pressed && s.presionado]}
 			accessibilityRole="button"
 			accessibilityHint="Abre el horario completo"
 		>
 			<View style={s.arriba}>
-				<T l="pantalla" c="sobreDestacado" style={[s.todo, s.libre]}>
+				<T l="pantalla" style={[s.todo, s.libre]}>
 					{titulo}
 				</T>
-				<Dibujo
-					n="sol"
-					tam={96}
-					color={modo === 'rojo' || modo === 'negro' ? '#C24E0A' : '#FFC58A'}
-				/>
+				<Dibujo n="sol" tam={96} color={C.sol} />
 			</View>
 			<View>
-				<T c="destacadoSuave">
+				<T color={C.panelSuave}>
 					{siguiente
 						? `La próxima es ${cuando} a las ${siguiente.inicio}.`
 						: 'No hay más clases en tu horario.'}
 				</T>
 				{siguiente && (
-					<T l="cuerpoFuerte" c="sobreDestacado">
+					<T l="cuerpoFuerte">
 						{tituloDe(siguiente)}, {siguiente.aula ?? 'Virtual'}
 					</T>
 				)}
@@ -249,6 +236,7 @@ const estilos = enModos(() =>
 			borderRadius: 21,
 			paddingLeft: 13,
 			paddingRight: 17,
+			backgroundColor: '#FFFFFF',
 		},
 		libre: { fontSize: 46, lineHeight: 47 },
 	})

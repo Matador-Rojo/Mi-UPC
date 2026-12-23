@@ -112,12 +112,12 @@ Cada versión publica la huella SHA-256 de su APK. Compárala con la de tu desca
 
 ```powershell
 # Windows
-Get-FileHash .\MiUPC-1.2.3.apk -Algorithm SHA256
+Get-FileHash .\MiUPC-1.2.4.apk -Algorithm SHA256
 ```
 
 ```bash
 # Linux
-sha256sum -c MiUPC-1.2.3.apk.sha256
+sha256sum -c MiUPC-1.2.4.apk.sha256
 ```
 
 </details>
@@ -193,7 +193,6 @@ npm test
 │   ├── fonts/                # Solano (autorizada) y los íconos de Phosphor
 │   ├── iconos/               # 8 íconos de la app con sus capas para Android (-fg y -bg)
 │   ├── navidad/              # Nieve y luces del modo navideño
-│   ├── planos/               # Planos de cada sede
 │   ├── pdfjs/ y revisor/     # Lector de PDF y revisor de fotos, sin internet
 │   └── fondo-tiu-claro.json  # Animación vectorial del TIU
 ├── docs/                     # Imágenes de este README
@@ -272,6 +271,7 @@ python scripts/prueba-android.py emulator-5562 android/app/build/outputs/apk/deb
 
 | Versión    | Qué trajo                                                                                                                                                                                                                                     |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **v1.2.4** | Un estilo propio por tema en cursos, promedio, avisos y sede; barra de abajo con íconos que se mueven; planos nítidos; cursos en curso y requisitos en la malla, y promedio de cada ciclo corregido                                           |
 | **v1.2.3** | Historial de notas, malla y requisitos con diseño nuevo, accesos en cuadros en Académico, más colores en los íconos, compañeros a un toque y avisos de versión más rápidos                                                                    |
 | **v1.2.2** | Actualización nueva: historial de versiones, avance de la descarga e instalación con un toque. Corrige la fecha de las faltas, los profesores repetidos y la lista de compañeros, con sus correos para copiar                                 |
 | **v1.2.1** | Más detalle en cada curso (créditos, profesores, fórmula, fechas de faltas y compañeros), un ícono por curso y servicio, requisitos con asignaturas, reportes con fotos, aviso de versiones nuevas y arreglos del menú, la nieve y la recarga |

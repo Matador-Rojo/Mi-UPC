@@ -178,16 +178,12 @@ function TarjetaCurso({
 				onPress={() =>
 					tarjeta.current?.measureInWindow((_x, y, _ancho, alto) => onAbrir({ y, alto }))
 				}
-				style={({ pressed }) => [
-					s.curso,
-					{ backgroundColor: tono.solido },
-					pressed && s.presionado,
-				]}
+				style={({ pressed }) => [s.curso, tono.tarjeta, pressed && s.presionado]}
 				accessibilityRole="button"
 				accessibilityLabel={`${c.nombre}. ${cuando}. ${va === null ? 'Sin notas todavía' : `Va en ${va.toFixed(1)}`}`}
 			>
 				<View style={[s.circulo, { backgroundColor: tono.circulo }]}>
-					<SignoCurso curso={c.nombre} color="#FFFFFF" tam={29} />
+					<SignoCurso curso={c.nombre} color={tono.sobreFuerte} tam={29} />
 				</View>
 				<View style={s.todo}>
 					<T l="tarjeta" color={tono.sobre} numberOfLines={2}>
@@ -198,6 +194,7 @@ function TarjetaCurso({
 					</T>
 					<Barra
 						parte={evaluadoDe(notas)}
+						desdeCero
 						color={tono.cifra}
 						via={tono.via}
 						style={s.barra}

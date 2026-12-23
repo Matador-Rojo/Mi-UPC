@@ -87,7 +87,7 @@ function Aviso({
 					<T l="tarjeta" c="sobreDestacado">
 						{nota.titulo}
 					</T>
-					<T l="detalle" c="destacadoSuave" numberOfLines={2}>
+					<T l="detalle" c="sobreDestacado" numberOfLines={2}>
 						{nota.texto}
 					</T>
 				</View>
@@ -108,7 +108,7 @@ const estilos = enModos((C) =>
 			paddingVertical: 12,
 			paddingHorizontal: 18,
 			borderRadius: 26,
-			backgroundColor: C.destacado,
+			...C.destacado,
 			boxShadow: '0px 10px 28px rgba(8, 10, 30, 0.28)',
 		},
 	})

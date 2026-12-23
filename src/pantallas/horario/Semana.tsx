@@ -128,10 +128,8 @@ export function Semana({ datos, cursos, ahora, dia, onDia, onCurso }: PropsDia) 
 											<T
 												l="chicoFuerte"
 												color={
-													c.examen &&
-													modo !== 'claro' &&
-													modo !== 'oscuro'
-														? '#E50A17'
+													c.examen && modo === 'rojo'
+														? C.rojo
 														: tono.sobre
 												}
 												style={s.aula}

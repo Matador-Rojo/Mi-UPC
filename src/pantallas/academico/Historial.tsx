@@ -79,8 +79,7 @@ function Ciclo({
 	onTocar,
 }: {
 	ciclo: Periodo;
-	/** Cuánto cambió el promedio desde el ciclo anterior. */
-	cambio: number | null;
+	cambio: ReturnType<typeof cambioDePromedio>;
 	ultimo: boolean;
 	abierto: boolean;
 	onTocar: () => void;
@@ -112,7 +111,7 @@ function Ciclo({
 									.join(', ')}
 							</T>
 						</View>
-						{!!p.promedio && (
+						{p.promedio !== null && (
 							<Cuenta
 								l="pantalla"
 								valor={p.promedio}
@@ -123,7 +122,14 @@ function Ciclo({
 							/>
 						)}
 					</View>
-					{cambio !== null && <Cambio cambio={cambio} />}
+					{cambio && <Cambio {...cambio} />}
+					{p.sinPublicar && (
+						<T l="detalle" c="suave" style={s.cambio}>
+							{p.sinPublicar === 'no cuenta'
+								? 'No cuenta para tu promedio.'
+								: 'Calculado con tus notas: la UPC todavía no lo publica.'}
+						</T>
+					)}
 				</Pressable>
 				{abierto && (
 					<View style={s.cursos}>
@@ -167,12 +173,12 @@ function Ciclo({
 	);
 }
 
-function Cambio({ cambio }: { cambio: number }) {
+function Cambio({ cambio, desde }: { cambio: number; desde: string }) {
 	const { modo, C, s } = useEstilos(estilos);
 	if (!cambio)
 		return (
 			<T l="detalleFuerte" c="suave" style={s.cambio}>
-				Igual que el ciclo anterior
+				Igual que en el {cicloDe(desde)}
 			</T>
 		);
 	const color = cambio > 0 ? verdeCopiado(C, modo) : ambarSobre(C, modo);
@@ -182,8 +188,8 @@ function Cambio({ cambio }: { cambio: number }) {
 				<Icono n="trend-up" tam={18} color={color} />
 			</View>
 			<T l="detalleFuerte" color={color} style={s.todo}>
-				{cambio > 0 ? 'Subió' : 'Bajó'} {Math.abs(cambio).toFixed(2)} desde el ciclo
-				anterior
+				{cambio > 0 ? 'Subió' : 'Bajó'} {Math.abs(cambio).toFixed(2)} desde el{' '}
+				{cicloDe(desde)}
 			</T>
 		</View>
 	);

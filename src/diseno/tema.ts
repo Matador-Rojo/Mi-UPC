@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { ViewStyle } from 'react-native';
 
 /** Los cuatro temas. `rojo` es el que el alumno ve como «Carmesí»: conserva su nombre para no perder lo guardado. */
 export type ModoColor = 'claro' | 'rojo' | 'oscuro' | 'negro';
@@ -32,20 +33,45 @@ const claro = {
 	/** Opción elegida en un selector y botón de segunda importancia. */
 	elegido: TINTA,
 	sobreElegido: '#FFFFFF',
-	/** Tarjeta principal que no es de un curso: tu promedio, un día sin clases. */
-	destacado: '#1B2052',
-	sobreDestacado: '#FFFFFF',
-	destacadoSuave: '#FFFFFF',
+	/** Un solo color por tema para lo que tiene que resaltar: el aula virtual, los avisos que flotan y la portada de las versiones. */
+	destacado: {
+		backgroundColor: '#E6E4FF',
+		backgroundImage: 'linear-gradient(145deg, #FFFFFF, #E6E4FF 60%, #CFCDFF)',
+	} as ViewStyle,
+	sobreDestacado: TINTA,
+	/** El logo o el dibujo que va encima. */
+	acentoDestacado: '#E50A17',
+	/** Fondo y letra de su botón. */
+	botonDestacado: ['#E50A17', '#FFFFFF'] as readonly [string, string],
+	/** Lo que falta de un círculo y las casillas de encima. */
+	viaDestacado: 'rgba(229, 10, 23, 0.2)',
+	casillaDestacado: 'rgba(20, 24, 58, 0.08)',
+	/** Tarjeta grande con el degradado propio del tema: tu promedio y un día sin clases. Encima va `texto`. */
+	panel: {
+		backgroundColor: '#ECEBFF',
+		backgroundImage: 'linear-gradient(145deg, #FFFFFF 15%, #ECEBFF 60%, #DAD9FF)',
+	} as ViewStyle,
+	panelSuave: '#4A5072',
+	/** Etiqueta sobre el panel, y la curva del promedio con lo que queda debajo. */
+	panelEtiqueta: '#E3E2FC',
+	curva: '#4B4FE2',
+	/** Color y cuánto se nota, de 0 a 100. */
+	bajoCurva: ['#4B4FE2', 17] as readonly [string, number],
+	sol: '#E0701A',
 	bien: '#08704F',
 	bienSuave: '#D9F2E6',
 	ambar: '#8A4B00',
 	ambarSuave: '#FBE7CF',
 	/** El logo grande detrás del inicio de sesión. */
 	marca: 'rgba(229, 10, 23, 0.20)',
-	/** Plano de la sede: fondo, jardines, caminos, edificios y letras. */
-	mapa: ['#ECEAF9', '#CFEBDD', '#FFFFFF', '#C3C4EE', TINTA] as readonly string[],
+	/** Fondo del plano de la sede: un solo color, porque con degradado el campus se pierde. */
+	fondoMapa: { backgroundColor: '#C9C7F5' } as ViewStyle,
+	/** Plano de la sede: jardines, caminos, edificios, letras, y el pabellón marcado con su letra. */
+	mapa: ['#CDEBDD', '#FFFFFF', '#B7B6F0', TINTA, '#E50A17', '#FFFFFF'] as readonly string[],
 	menu: {
-		fondo: 'rgba(255, 255, 255, 0.58)',
+		/** El color en que se pierde lo que pasa por detrás. */
+		niebla: '255, 250, 252',
+		fondo: 'rgba(255, 255, 255, 0.46)',
 		borde: 'rgba(255, 255, 255, 0.85)',
 		sombra: '0px 8px 24px rgba(70, 60, 150, 0.18)',
 		icono: '#4A5072',
@@ -71,12 +97,30 @@ const rojo: Colores = {
 	sobreBoton: '#A30D29',
 	elegido: '#FFFFFF',
 	sobreElegido: TINTA,
-	destacado: '#FFFFFF',
-	sobreDestacado: TINTA,
-	destacadoSuave: '#5A6080',
+	destacado: {
+		backgroundColor: '#9C0A2E',
+		backgroundImage: 'linear-gradient(125deg, #5A0518, #9C0A2E 60%, #DE2450)',
+	},
+	sobreDestacado: '#FFFFFF',
+	acentoDestacado: '#FFFFFF',
+	botonDestacado: ['#FFFFFF', '#5A0518'],
+	viaDestacado: 'rgba(255, 255, 255, 0.2)',
+	casillaDestacado: 'rgba(255, 255, 255, 0.12)',
+	panel: {
+		backgroundColor: '#940B2C',
+		backgroundImage: 'linear-gradient(145deg, #7C0824, #940B2C 55%, #AE1436)',
+	},
+	panelSuave: '#FFFFFF',
+	panelEtiqueta: '#FFFFFF',
+	curva: '#FFFFFF',
+	bajoCurva: ['#3C0012', 32],
+	sol: '#FFC58A',
 	marca: 'rgba(80, 0, 20, 0.50)',
+	fondoMapa: { backgroundColor: '#4A0517' },
+	mapa: ['#75102D', '#A33A54', '#C24C67', '#FFFFFF', '#FFFFFF', '#A30D29'],
 	menu: {
-		fondo: 'rgba(140, 9, 34, 0.88)',
+		niebla: '150, 10, 36',
+		fondo: 'rgba(140, 9, 34, 0.66)',
 		borde: 'rgba(255, 255, 255, 0.07)',
 		sombra: '0px 8px 22px rgba(60, 0, 14, 0.26)',
 		icono: '#FFFFFF',
@@ -100,15 +144,34 @@ const oscuro: Colores = {
 	velo: 'rgba(0, 0, 0, 0.6)',
 	elegido: '#F0F2FC',
 	sobreElegido: '#0B1020',
-	destacado: '#1D2760',
+	destacado: {
+		backgroundColor: '#4C38AC',
+		backgroundImage: 'linear-gradient(125deg, #2B3BA6, #4C38AC 60%, #7A3BB4)',
+	},
+	sobreDestacado: '#FFFFFF',
+	acentoDestacado: '#FFFFFF',
+	botonDestacado: ['#FFFFFF', '#2B3BA6'],
+	viaDestacado: 'rgba(255, 255, 255, 0.2)',
+	casillaDestacado: 'rgba(255, 255, 255, 0.12)',
+	panel: {
+		backgroundColor: '#35297A',
+		backgroundImage: 'linear-gradient(145deg, #1E2A6B, #35297A 55%, #54297F)',
+	},
+	panelSuave: '#FFFFFF',
+	panelEtiqueta: '#FFFFFF',
+	curva: '#FFFFFF',
+	bajoCurva: ['#0C082C', 38],
+	sol: '#FFC58A',
 	bien: '#6FE0B5',
 	bienSuave: 'rgba(70, 200, 150, 0.18)',
 	ambar: '#FFC58A',
 	ambarSuave: 'rgba(255, 170, 80, 0.18)',
 	marca: 'rgba(150, 165, 255, 0.30)',
-	mapa: ['#1A2146', '#1F4A45', '#2B3463', '#4C57A0', '#FFFFFF'],
+	fondoMapa: { backgroundColor: '#322F88' },
+	mapa: ['#244F68', '#4B7F99', '#6D62C6', '#FFFFFF', '#E50A17', '#FFFFFF'],
 	menu: {
-		fondo: 'rgba(43, 51, 110, 0.86)',
+		niebla: '14, 16, 46',
+		fondo: 'rgba(43, 51, 118, 0.48)',
 		borde: 'rgba(180, 192, 255, 0.10)',
 		sombra: '0px 8px 22px rgba(0, 0, 0, 0.26)',
 		icono: '#C9CFEC',
@@ -134,18 +197,29 @@ const negro: Colores = {
 	sobreBoton: '#000000',
 	elegido: '#F6F6F8',
 	sobreElegido: '#000000',
-	destacado: '#FFFFFF',
-	sobreDestacado: '#101114',
-	destacadoSuave: '#5B5D66',
+	destacado: { backgroundColor: '#2A2C34' },
+	botonDestacado: ['#FFFFFF', '#1C1D22'],
+	panel: {
+		backgroundColor: '#1C1D22',
+		backgroundImage: 'linear-gradient(145deg, #15161A, #1C1D22 55%, #292B33)',
+		borderWidth: 1,
+		borderColor: '#30323A',
+	},
+	panelSuave: '#C9CBD3',
+	bajoCurva: ['#000000', 40],
 	marca: '#2B2D35',
+	fondoMapa: { backgroundColor: '#1C1D22', borderWidth: 1, borderColor: '#30323A' },
+	mapa: ['#1F2C27', '#46524C', '#5A5D68', '#FFFFFF', '#FFFFFF', '#101114'],
 	menu: {
-		fondo: '#1C1D22',
+		niebla: '0, 0, 0',
+		fondo: 'rgba(34, 35, 41, 0.54)',
 		borde: '#30323A',
 		sombra: '0px 0px 0px rgba(0, 0, 0, 0)',
 		icono: '#AEB0BA',
-		abierta: '#FFFFFF',
-		iconoAbierta: '#000000',
-		textoAbierta: '#000000',
+		// Gris y no blanco: en una pantalla AMOLED el blanco encandila al lado del negro.
+		abierta: '#3A3C45',
+		iconoAbierta: '#FFFFFF',
+		textoAbierta: '#FFFFFF',
 		tiu: '#1C1D22',
 		sobreTiu: '#FFFFFF',
 	},

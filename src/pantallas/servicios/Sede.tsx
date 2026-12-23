@@ -1,18 +1,33 @@
+import LottieView from 'lottie-react-native';
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { avisar } from '../../diseno/Dialogos';
 import { Icono } from '../../diseno/Icono';
 import { Subpantalla } from '../../diseno/Pantalla';
 import { Fila, Grupo, Lista } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
+import { dibujoQuieto, figura, grupo, linea, relleno, type Trazo } from '../../diseno/vector';
 import { useAhora } from '../../telefono/useAhora';
 import { diaEscrito, lugarDe, pabellonDe, proximaClase } from '../../upc/ciclo';
 import { type Datos } from '../../upc/datosLocales';
 import { BUSES, MAPA_LICENCIA, paginaSede, SEDES } from '../../upc/enlaces';
 import { aIso, deIso } from '../../upc/miupc';
 import { type Pagina } from '../../web/PaginaWeb';
-import { ANCHO_PLANO, PLANOS, type Plano } from './planos';
+import planos from './planos.json';
+
+type Plano = {
+	alto: number;
+	/** Grados que gira la flecha del norte. */
+	norte: number;
+	zona: Trazo;
+	caminos: Trazo[];
+	edificios: { letra: string | null; trazo: Trazo }[];
+	pabellones: { letra: string; x: number; y: number }[];
+};
+/** Los genera `scripts/planos.py`, dibujados con este ancho. */
+const PLANOS: Record<string, Plano> = planos;
+const ANCHO_PLANO = 330;
 
 type Props = { datos: Datos; ahora: Date; onPagina: (p: Pagina) => void };
 
@@ -31,7 +46,7 @@ export function ComoLlegar({
 
 /** Plano de la sede, dónde es la próxima clase y los buses. */
 export function Sede({ datos, ahora, onPagina }: Props) {
-	const { modo, C, s } = useEstilos(estilos);
+	const { C, s } = useEstilos(estilos);
 	const { horario } = datos;
 	const proxima =
 		horario &&
@@ -53,7 +68,7 @@ export function Sede({ datos, ahora, onPagina }: Props) {
 		avisar(
 			'Elige tu sede',
 			'Verás su plano y cómo llegar.',
-			SEDES.map((x) => ({ text: x, onPress: () => setElegida(x) }))
+			SEDES.map((x) => ({ text: x, elegida: x === sede, onPress: () => setElegida(x) }))
 		);
 	return (
 		<Grupo
@@ -74,11 +89,7 @@ export function Sede({ datos, ahora, onPagina }: Props) {
 			<Mapa plano={PLANOS[sede]} pabellon={pabellon} />
 			{proxima && (
 				<View style={s.clase}>
-					<Icono
-						n="map-pin"
-						tam={24}
-						color={modo === 'claro' || modo === 'oscuro' ? C.rojo : C.texto}
-					/>
+					<Icono n="map-pin" tam={24} color={C.mapa[4]} />
 					<T l="cuerpoFuerte" style={s.todo}>
 						{pabellon
 							? `Tu próxima clase es en el pabellón ${pabellon}, aula ${proxima.aula}. ${cuando}.`
@@ -124,26 +135,33 @@ export function Sede({ datos, ahora, onPagina }: Props) {
 	);
 }
 
-/** El pabellón de la próxima clase va en rojo. */
+/** El pabellón de la próxima clase va en rojo; en Carmesí y Negro, en blanco. */
 function Mapa({ plano, pabellon }: { plano: Plano; pabellon: string | null }) {
 	const { C, s } = useEstilos(estilos);
-	const [fondo, zona, caminos, edificios, letra] = C.mapa;
+	const [zona, caminos, edificios, letra, marca, sobreMarca] = C.mapa;
 	const marcado = plano.pabellones.find((p) => p.letra === pabellon);
-	const capa = (source: ImageSourcePropType, color: string) => (
-		<Image source={source} tintColor={color} style={s.capa} />
-	);
+	const edificio = ({ letra: suya, trazo }: Plano['edificios'][number]) => {
+		const color = marcado && suya === pabellon ? marca : edificios;
+		return [
+			grupo(figura(trazo), relleno(color), linea(color, 1)),
+			// Un borde del color del jardín separa los pabellones que se tocan.
+			grupo(figura(trazo), linea(zona, 3)),
+		];
+	};
+	const dibujo = dibujoQuieto(ANCHO_PLANO, plano.alto, [
+		...plano.edificios.flatMap(edificio),
+		grupo(...plano.caminos.map(figura), linea(caminos, 3.2)),
+		grupo(figura(plano.zona), relleno(zona), linea(zona, 6)),
+	]);
 	const letras = plano.pabellones.map((p) => p.letra).join(', ');
 	return (
 		<View
-			style={[s.mapa, { aspectRatio: ANCHO_PLANO / plano.alto, backgroundColor: fondo }]}
+			style={[s.mapa, { aspectRatio: ANCHO_PLANO / plano.alto }]}
 			accessible
 			accessibilityRole="image"
 			accessibilityLabel={`Plano de la sede${letras && `. Pabellones ${letras}`}`}
 		>
-			{capa(plano.zona, zona)}
-			{capa(plano.caminos, caminos)}
-			{capa(plano.edificios, edificios)}
-			{marcado && capa(marcado.silueta, C.rojo)}
+			<LottieView source={dibujo} style={s.dibujo} />
 			{plano.pabellones.map((p) => (
 				<View
 					key={p.letra}
@@ -157,7 +175,7 @@ function Mapa({ plano, pabellon }: { plano: Plano; pabellon: string | null }) {
 				>
 					<T
 						l="detalleFuerte"
-						color={p === marcado ? '#FFFFFF' : letra}
+						color={p === marcado ? sobreMarca : letra}
 						maxFontSizeMultiplier={1.15}
 					>
 						{p.letra}
@@ -172,8 +190,8 @@ const estilos = enModos((C) =>
 	StyleSheet.create({
 		todo: { flex: 1 },
 		presionado: { opacity: 0.65 },
-		mapa: { borderRadius: 24, overflow: 'hidden' },
-		capa: { position: 'absolute', width: '100%', height: '100%' },
+		mapa: { ...C.fondoMapa, borderRadius: 24, overflow: 'hidden' },
+		dibujo: { width: '100%', height: '100%' },
 		letra: {
 			position: 'absolute',
 			width: 30,

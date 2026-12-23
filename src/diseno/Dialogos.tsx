@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Icono } from './Icono';
 import { enModos, useEstilos } from './tema';
 import { T } from './Texto';
 
@@ -7,6 +8,8 @@ type Accion = {
 	text: string;
 	/** `cancel` va como texto; las demás, como botón. */
 	style?: 'cancel' | 'destructive';
+	/** Para elegir una entre varias: si es la de ahora. */
+	elegida?: boolean;
 	onPress?: () => void;
 };
 type Opciones = {
@@ -48,7 +51,12 @@ export function Dialogos() {
 	if (!aviso) return null;
 	const cerrarFuera = aviso.fijo ? () => {} : cerrar;
 	// En Carmesí la ventana es blanca, así que el botón y las letras son los de fondo claro.
-	const [texto, suave] = modo === 'rojo' ? ['#14183A', '#4A5072'] : [C.texto, C.suave];
+	const deElegir = aviso.botones.some((b) => b.elegida !== undefined);
+	const [texto, suave] = deElegir
+		? [C.sobreDestacado, C.sobreDestacado]
+		: modo === 'rojo'
+			? ['#14183A', '#4A5072']
+			: [C.texto, C.suave];
 	const [boton, sobreBoton] = modo === 'rojo' ? [C.rojo, '#FFFFFF'] : [C.boton, C.sobreBoton];
 	const centro = aviso.arriba ? s.centro : null;
 	// Lo que se cancela va siempre al final.
@@ -70,7 +78,10 @@ export function Dialogos() {
 					onPress={cerrarFuera}
 					accessible={false}
 				/>
-				<View style={s.caja} accessibilityViewIsModal>
+				<View
+					style={[s.caja, deElegir && modo !== 'negro' && C.destacado]}
+					accessibilityViewIsModal
+				>
 					{aviso.arriba && <View style={s.arriba}>{aviso.arriba}</View>}
 					<T l="seccion" color={texto} style={centro} accessibilityRole="header">
 						{aviso.titulo}
@@ -80,8 +91,42 @@ export function Dialogos() {
 							{aviso.texto}
 						</T>
 					</ScrollView>
-					<View style={s.botones}>
+					<View style={[s.botones, deElegir && s.opciones]}>
 						{botones.map((b) => {
+							if (deElegir)
+								return (
+									<Pressable
+										key={b.text}
+										onPress={() => {
+											cerrar();
+											b.onPress?.();
+										}}
+										style={({ pressed }) => [
+											s.boton,
+											s.opcion,
+											b.elegida && s.elegida,
+											pressed && s.presionado,
+										]}
+										accessibilityRole="radio"
+										accessibilityState={{ checked: b.elegida }}
+									>
+										<T
+											l="cuerpoFuerte"
+											color={b.elegida ? C.menu.textoAbierta : texto}
+											style={s.nombre}
+										>
+											{b.text}
+										</T>
+										{b.elegida && (
+											<Icono
+												n="check-circle"
+												tam={26}
+												relleno
+												color={C.menu.iconoAbierta}
+											/>
+										)}
+									</Pressable>
+								);
 							const lleno = b.style !== 'cancel';
 							return (
 								<Pressable
@@ -145,6 +190,14 @@ const estilos = enModos((C) =>
 			alignItems: 'center',
 			justifyContent: 'center',
 		},
+		opciones: { gap: 4, marginHorizontal: -8 },
+		// Como la barra de abajo: solo la elegida lleva fondo.
+		opcion: {
+			flexDirection: 'row',
+			justifyContent: 'space-between',
+		},
+		elegida: { backgroundColor: C.menu.abierta },
+		nombre: { flex: 1 },
 		presionado: { opacity: 0.6 },
 	})
 );

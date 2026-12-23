@@ -24,11 +24,7 @@ function Ahora({ tono }: { tono: Tono }) {
 	return esOscuro(modo) ? (
 		<Pastilla texto="Ahora" fondo="#FFFFFF" letra="#101114" />
 	) : (
-		<Pastilla
-			texto="Ahora"
-			fondo={modo === 'rojo' ? tono.circulo : tono.solido}
-			letra="#FFFFFF"
-		/>
+		<Pastilla texto="Ahora" fondo={tono.fuerte} letra="#FFFFFF" />
 	);
 }
 
@@ -54,14 +50,11 @@ export function FilaClase({
 			onPress={onPress}
 			style={({ pressed }) => [
 				s.fila,
-				{
-					backgroundColor: pasada
-						? modo === 'negro'
-							? 'transparent'
-							: C.tarjeta
-						: tono.fila,
-				},
-				modo === 'negro' && { borderColor: C.linea },
+				!pasada
+					? tono.renglon
+					: modo === 'negro'
+						? { borderColor: C.linea }
+						: { backgroundColor: C.tarjeta },
 				ahora && modo !== 'rojo' && { borderWidth: 2, borderColor: tono.acento },
 				pressed && s.presionado,
 			]}
