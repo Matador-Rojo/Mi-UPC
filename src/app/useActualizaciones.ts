@@ -4,7 +4,6 @@ import appJson from '../../app.json';
 import {
 	consultarActualizacion,
 	consultarNotas,
-	HORAS_ENTRE_REVISIONES,
 	leerNotas,
 	loQueFalta,
 	URL_RELEASES_WEB,
@@ -16,6 +15,7 @@ import { pedirPermiso } from '../telefono/avisosTelefono';
 import { decir } from '../diseno/AvisoBreve';
 import { avisar } from '../diseno/Dialogos';
 import { registrar } from '../telefono/registro';
+import { alDiaConElIntervalo } from '../telefono/versionEnFondo';
 import { guardados } from '../upc/datosLocales';
 import {
 	abrirPermisoInstalar,
@@ -29,16 +29,13 @@ import {
 } from '../telefono/instalador';
 import { type Pagina } from '../web/PaginaWeb';
 
-const CLAVE_ACT_REVISADO = 'actualizacion:revisado';
+/** Al abrir la app se busca siempre; mientras se usa y al volver a ella, cada minuto. */
+const ENTRE_REVISIONES = 60_000;
 const CLAVE_ACT_OMITIDA = 'actualizacion:omitida';
 // Notas de la versión que se está instalando: se muestran una vez al abrirla.
 const CLAVE_NOVEDADES = 'actualizacion:novedades';
 // Última versión que ya mostró sus novedades (o que se instaló de cero).
 export const CLAVE_VERSION_VISTA = 'actualizacion:vista';
-
-const revisionPendiente = () =>
-	Date.now() - Number(Storage.getItemSync(CLAVE_ACT_REVISADO) ?? 0) >=
-	HORAS_ENTRE_REVISIONES * 3_600_000;
 
 /** Una versión que se abre por primera vez. */
 export type Estreno = { version: string; notas: Notas };
@@ -73,9 +70,6 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 
 	const aplicarResultado = (actual: { version: string }, encontrada: Actualizacion | null) => {
 		setVersionApp(actual.version);
-		// Con una pendiente se vuelve a mirar en cada apertura: solo se guarda en memoria.
-		if (encontrada) Storage.removeItemSync(CLAVE_ACT_REVISADO);
-		else Storage.setItemSync(CLAVE_ACT_REVISADO, String(Date.now()));
 		setNuevaVersion(encontrada);
 	};
 
@@ -131,13 +125,19 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 
 	useEffect(() => {
 		void limpiarCacheApk();
+		alDiaConElIntervalo().catch(() => {});
 		void versionActual().then((v) => setVersionApp(v.version));
 		let ocupada = false;
+		let ultima = 0;
 		const revisar = () => {
-			if (ocupada || AppState.currentState !== 'active' || !revisionPendiente()) return;
+			if (ocupada || AppState.currentState !== 'active') return;
+			if (Date.now() - ultima < ENTRE_REVISIONES) return;
 			ocupada = true;
 			comprobar()
-				.then(({ actual, encontrada }) => aplicarResultado(actual, encontrada))
+				.then(({ actual, encontrada }) => {
+					ultima = Date.now();
+					aplicarResultado(actual, encontrada);
+				})
 				.catch(() => {})
 				.finally(() => {
 					ocupada = false;
@@ -145,7 +145,7 @@ export function useActualizaciones(entrando: boolean, abrirPagina: (pagina: Pagi
 		};
 		revisar();
 		// También mientras se usa la app y al volver a ella.
-		const reloj = setInterval(revisar, 30 * 60_000);
+		const reloj = setInterval(revisar, ENTRE_REVISIONES / 4);
 		const sub = AppState.addEventListener('change', revisar);
 		return () => {
 			clearInterval(reloj);
