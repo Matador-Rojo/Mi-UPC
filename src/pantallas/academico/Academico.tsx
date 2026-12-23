@@ -1,21 +1,26 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AroCuenta, Cuenta } from '../../diseno/Cuenta';
-import { Icono } from '../../diseno/Icono';
+import { Icono, type NombreIcono } from '../../diseno/Icono';
 import { Pantalla, type Refresco } from '../../diseno/Pantalla';
-import { Barra, Fila, Lista, Vacio } from '../../diseno/piezas';
+import { Barra, CuadroIcono, Vacio } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useTonos, type NombreTono } from '../../diseno/tonos';
 import { useCuenta } from '../../diseno/useCuenta';
-import { cicloDe, fechaCuota, type Avance, type Situacion } from '../../upc/ciclo';
+import { cicloDe, type Avance, type Situacion } from '../../upc/ciclo';
 import { type Datos } from '../../upc/datosLocales';
 import { type Programa } from '../../upc/miupc';
-import { futuras } from './Calendario';
 import { Curva } from './Curva';
-import { cumplido, requisitosDe } from './Requisitos';
 
 export type DetalleAcademico = 'Historial' | 'Malla' | 'Calendario' | 'Requisitos';
 const CICLOS_EN_CURVA = 4;
+/** El espacio fijo evita que el renglón termine en «de». */
+const ACCESOS: { a: DetalleAcademico; nombre: string; icono: NombreIcono; tono: NombreTono }[] = [
+	{ a: 'Historial', nombre: 'Historial de\u00a0notas', icono: 'exam', tono: 'verde' },
+	{ a: 'Malla', nombre: 'Malla curricular', icono: 'list-checks', tono: 'azul' },
+	{ a: 'Calendario', nombre: 'Calendario académico', icono: 'calendar-blank', tono: 'naranja' },
+	{ a: 'Requisitos', nombre: 'Requisitos de\u00a0egreso', icono: 'check-circle', tono: 'cereza' },
+];
 
 /** Cómo va la carrera. El detalle de cada cosa se abre aparte. */
 export function Academico({
@@ -27,54 +32,52 @@ export function Academico({
 	refresco: Refresco;
 	onDetalle: (d: DetalleAcademico) => void;
 }) {
-	const { situacion, calendario } = datos.ciclo ?? {};
+	const situacion = datos.ciclo?.situacion;
 	const falta = (que: string) =>
 		refresco.cargando ? `Buscando ${que}…` : `Todavía no se pudo leer ${que}.`;
 	const programa = datos.historial?.[0];
-	const nivel = situacion?.niveles.find((n) => n.estado === 'en curso')?.nivel;
-	const fecha = calendario && futuras(calendario)[0];
-	const requisitos = situacion && requisitosDe(situacion);
 	return (
 		<Pantalla titulo="Tu avance" refresco={refresco}>
 			{programa ? <Promedio programa={programa} /> : <Vacio>{falta('tu historial')}</Vacio>}
 			{situacion ? <Avances situacion={situacion} /> : <Vacio>{falta('tu avance')}</Vacio>}
-			<Lista>
-				<Fila
-					icono="exam"
-					tono="verde"
-					titulo="Historial de notas"
-					sub="Tus cursos de cada ciclo"
-					onPress={() => onDetalle('Historial')}
-				/>
-				<Fila
-					icono="list-checks"
-					tono="azul"
-					titulo="Malla curricular"
-					sub={
-						nivel ? `Nivel ${nivel.toLowerCase()} en curso` : 'Los cursos de tu carrera'
-					}
-					onPress={() => onDetalle('Malla')}
-				/>
-				<Fila
-					icono="calendar-blank"
-					tono="naranja"
-					titulo="Calendario académico"
-					sub={fecha ? `Próxima fecha: ${fechaCuota(fecha.desde)}` : 'Fechas del ciclo'}
-					onPress={() => onDetalle('Calendario')}
-				/>
-				<Fila
-					icono="check-circle"
-					tono="cereza"
-					titulo="Requisitos de egreso"
-					sub={
-						requisitos
-							? `${requisitos.filter(cumplido).length} de ${requisitos.length} cumplidos`
-							: 'Lo que falta para terminar'
-					}
-					onPress={() => onDetalle('Requisitos')}
-				/>
-			</Lista>
+			<Accesos onDetalle={onDetalle} />
 		</Pantalla>
+	);
+}
+
+/** Cuatro cuadros, dos por fila: así se ven todos sin deslizar. */
+function Accesos({ onDetalle }: { onDetalle: (d: DetalleAcademico) => void }) {
+	const { s } = useEstilos(estilos);
+	const angosto = useWindowDimensions().width < 390;
+	return (
+		<View style={s.accesos}>
+			{[0, 2].map((i) => (
+				<View key={i} style={s.par}>
+					{ACCESOS.slice(i, i + 2).map(({ a, nombre, icono, tono }) => (
+						<Pressable
+							key={a}
+							onPress={() => onDetalle(a)}
+							style={({ pressed }) => [
+								s.acceso,
+								angosto && s.accesoAngosto,
+								pressed && s.presionado,
+							]}
+							accessibilityRole="button"
+						>
+							<CuadroIcono icono={icono} tono={tono} tam={angosto ? 38 : 46} />
+							<T
+								l={angosto ? 'detalleFuerte' : 'cuerpoFuerte'}
+								style={s.todo}
+								// Más grande partiría «Calendario» en dos.
+								maxFontSizeMultiplier={1.15}
+							>
+								{nombre}
+							</T>
+						</Pressable>
+					))}
+				</View>
+			))}
+		</View>
 	);
 }
 
@@ -216,7 +219,7 @@ function Tramos({ valor, total, color }: { valor: number; total: number; color: 
 	);
 }
 
-const estilos = enModos((C) =>
+const estilos = enModos((C, modo) =>
 	StyleSheet.create({
 		todo: { flex: 1 },
 		promedio: {
@@ -261,5 +264,21 @@ const estilos = enModos((C) =>
 			overflow: 'hidden',
 		},
 		lleno: { height: 12, borderRadius: 6 },
+		accesos: { gap: 10 },
+		par: { flexDirection: 'row', gap: 12 },
+		acceso: {
+			flex: 1,
+			flexDirection: 'row',
+			alignItems: 'center',
+			gap: 12,
+			minHeight: 68,
+			paddingVertical: 10,
+			paddingHorizontal: 12,
+			borderRadius: 24,
+			backgroundColor: C.tarjeta,
+			...(modo === 'negro' && { borderWidth: 1, borderColor: C.menu.borde }),
+		},
+		accesoAngosto: { gap: 9, paddingHorizontal: 10 },
+		presionado: { opacity: 0.65 },
 	})
 );

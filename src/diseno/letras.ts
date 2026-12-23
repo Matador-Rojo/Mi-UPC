@@ -26,6 +26,8 @@ export const L = {
 	/** La nota de un curso, el aula de tu próxima clase y tu promedio. */
 	nota: rotulo(95, 90),
 	aula: rotulo(73, 72),
+	/** Lo principal de una pantalla de Académico. */
+	cabeza: rotulo(48, 50),
 	pantalla: rotulo(39, 44),
 	cifra: rotulo(38, 42),
 	bloque: rotulo(32, 36),

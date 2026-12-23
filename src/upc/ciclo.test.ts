@@ -6,10 +6,10 @@ import {
 	conExamenes,
 	pabellonDe,
 	tituloDe,
+	cambioDePromedio,
 	cicloDe,
 	conOtrosCursos,
 	notasNuevas,
-	resumenNiveles,
 	aCalendario,
 	aCursos,
 	aEvaluaciones,
@@ -350,25 +350,17 @@ test('próxima clase: la que está en curso, la siguiente de hoy o la de otro d�
 	assert.equal(proximaClase(clases, new Date(2026, 9, 17))?.clase, undefined);
 });
 
-test('escribe el ciclo, los niveles y los nombres cortos como en el diseño', () => {
+test('escribe el ciclo como en el diseño', () => {
 	assert.equal(cicloDe('202620'), '2026-2');
 	assert.equal(cicloDe('raro'), 'raro');
-	const n = (nivel: string, estado: 'aprobado' | 'en curso' | 'pendiente') => ({ nivel, estado });
-	assert.equal(
-		resumenNiveles([
-			n('1', 'aprobado'),
-			n('2', 'aprobado'),
-			n('3', 'aprobado'),
-			n('4', 'en curso'),
-			n('5', 'pendiente'),
-		]),
-		'Niveles 1 al 3 aprobados. Nivel 4 en curso.'
+});
+
+test('compara el promedio de cada ciclo con el anterior, si los dos lo tienen', () => {
+	const periodos = [15.1, 13.9, null, 14.8, 14.8].map((promedio) => ({ promedio }));
+	assert.deepEqual(
+		periodos.map((_, i) => cambioDePromedio(periodos, i)),
+		[1.2, null, null, 0, null]
 	);
-	assert.equal(
-		resumenNiveles([n('1', 'aprobado'), n('2', 'pendiente'), n('3', 'aprobado')]),
-		'Niveles 1 y 3 aprobados.'
-	);
-	assert.equal(resumenNiveles([n('1', 'pendiente')]), 'Todavía no tienes niveles aprobados.');
 });
 
 test('pone los exámenes en el horario y quita la clase que reemplazan', () => {

@@ -3,6 +3,8 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { type CursoAula } from '../../aula/blackboard';
 import { ConAnimaciones, rebote } from '../../diseno/animacion';
 import { Cuenta } from '../../diseno/Cuenta';
+import { type NombreIcono } from '../../diseno/Icono';
+import { iconoDeCurso } from '../../diseno/iconosCurso';
 import { L } from '../../diseno/letras';
 import { Subpantalla } from '../../diseno/Pantalla';
 import {
@@ -28,6 +30,9 @@ import { NotasCurso } from './NotasCurso';
 
 /** En qué altura de la pantalla estaba la tarjeta que se tocó y cuánto medía. */
 export type Origen = { y: number; alto: number };
+
+/** Cortados por abajo no se reconocen. */
+const SIN_CORTAR: NombreIcono[] = ['sigma', 'lightbulb', 'magnifying-glass'];
 
 type Parte = 'notas' | 'horario' | 'asistencia';
 const PARTES: [Parte, string][] = [
@@ -125,12 +130,13 @@ function Nota({ curso: c, origen }: { curso: CursoCiclo; origen: Origen | null }
 	const { va } = promedio(notas, NOTA_APROBATORIA);
 	const evaluado = evaluadoDe(notas);
 	const { caja, crece, aparece } = useCreceDesde(origen);
+	const entero = SIN_CORTAR.includes(iconoDeCurso(c.nombre));
 	return (
 		<View ref={caja} style={s.nota}>
 			<Animated.View style={[s.fondoNota, { backgroundColor: tono.solido }, crece]} />
 			<Animated.View style={[s.dentroNota, { opacity: aparece }]}>
-				<View style={s.dibujo}>
-					<SignoCurso curso={c.nombre} color={tono.cifra} tam={176} />
+				<View style={[s.dibujo, entero && s.dibujoEntero]}>
+					<SignoCurso curso={c.nombre} color={tono.cifra} tam={entero ? 176 : 224} />
 				</View>
 				<T l="detalle" color={tono.sobreSuave}>
 					Tu nota ahora
@@ -260,7 +266,9 @@ const estilos = enModos(() =>
 			paddingHorizontal: 22,
 			overflow: 'hidden',
 		},
-		dibujo: { position: 'absolute', right: -14, top: -14, opacity: 0.2 },
+		// Más alto que el cuadro: se asoma desde abajo.
+		dibujo: { position: 'absolute', right: -16, top: -4, opacity: 0.2 },
+		dibujoEntero: { right: -14, top: -14 },
 		sinNota: { ...L.pantalla, marginVertical: 24 },
 		avance: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6 },
 	})

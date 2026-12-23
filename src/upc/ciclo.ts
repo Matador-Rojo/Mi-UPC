@@ -17,6 +17,7 @@ import {
 	type Clase,
 	type Fila,
 	type Horario,
+	type Periodo,
 } from './miupc.ts';
 
 export type Evaluacion = {
@@ -719,24 +720,11 @@ export const fechaCuota = (iso: string) => {
 	return `${d.getDate()} de ${MES[d.getMonth()]}`;
 };
 
-/** "Niveles 1 al 4 aprobados. Nivel 5 en curso." */
-export function resumenNiveles(niveles: Nivel[]) {
-	const frase = (estado: Nivel['estado'], uno: string, varios: string) => {
-		const indices = niveles.flatMap((n, i) => (n.estado === estado ? i : []));
-		if (!indices.length) return null;
-		const nombres = indices.map((i) => niveles[i].nivel.toLowerCase());
-		if (nombres.length === 1) return `Nivel ${nombres[0]} ${uno}.`;
-		const seguidos = indices.at(-1)! - indices[0] === indices.length - 1;
-		const ultimo = nombres.at(-1);
-		return seguidos && nombres.length > 2
-			? `Niveles ${nombres[0]} al ${ultimo} ${varios}.`
-			: `Niveles ${nombres.slice(0, -1).join(', ')} y ${ultimo} ${varios}.`;
-	};
-	return (
-		[frase('aprobado', 'aprobado', 'aprobados'), frase('en curso', 'en curso', 'en curso')]
-			.filter(Boolean)
-			.join(' ') || 'Todavía no tienes niveles aprobados.'
-	);
+/** Cuánto cambió el promedio de un ciclo desde el anterior; `null` si a alguno le falta. Los ciclos llegan del más nuevo al más antiguo. */
+export function cambioDePromedio(periodos: Pick<Periodo, 'promedio'>[], i: number) {
+	const ahora = periodos[i].promedio,
+		antes = periodos[i + 1]?.promedio;
+	return ahora && antes ? Math.round((ahora - antes) * 100) / 100 : null;
 }
 
 /** Notas que salieron desde la última lectura, para avisarlas en Inicio. */

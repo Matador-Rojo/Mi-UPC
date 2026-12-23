@@ -34,10 +34,17 @@ export function AroCuenta({
 	tam = 92,
 	decimales = 0,
 	l = 'bloque',
+	via,
+	texto,
+	suave,
 }: {
 	valor: number;
 	total: number;
 	color: string;
+	/** Para cuando no va directo sobre el fondo: lo que falta del aro y sus letras. */
+	via?: string;
+	texto?: string;
+	suave?: string;
 	tam?: number;
 	decimales?: number;
 	l?: ComponentProps<typeof T>['l'];
@@ -50,12 +57,17 @@ export function AroCuenta({
 			grosor={Math.round(tam * 0.118)}
 			parte={total ? visto / total : 0}
 			color={color}
-			via={C.linea}
+			via={via ?? C.linea}
 		>
-			<T l={l} maxFontSizeMultiplier={1} accessibilityLabel={valor.toFixed(decimales)}>
+			<T
+				l={l}
+				color={texto}
+				maxFontSizeMultiplier={1}
+				accessibilityLabel={valor.toFixed(decimales)}
+			>
 				{visto.toFixed(decimales)}
 			</T>
-			<T l="chico" c="suave" style={s.pegado} maxFontSizeMultiplier={1}>
+			<T l="chico" c="suave" color={suave} style={s.pegado} maxFontSizeMultiplier={1}>
 				de {total || '—'}
 			</T>
 		</Aro>

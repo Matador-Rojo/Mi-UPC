@@ -95,12 +95,15 @@ export function Redondo({
 /** Sección con título. A la derecha va una acción o cualquier otra cosa. */
 export function Grupo({
 	titulo,
+	sub,
 	accion,
 	onAccion,
 	derecha,
 	children,
 }: {
 	titulo: string;
+	/** En chico, al lado del título. */
+	sub?: string;
 	accion?: string;
 	onAccion?: () => void;
 	derecha?: ReactNode;
@@ -112,6 +115,12 @@ export function Grupo({
 			<View style={s.grupoFila}>
 				<T l="seccion" style={s.todo} accessibilityRole="header">
 					{titulo}
+					{!!sub && (
+						<T l="detalle" c="suave">
+							{'   '}
+							{sub}
+						</T>
+					)}
 				</T>
 				{!!accion && (
 					<Pressable onPress={onAccion} hitSlop={15} accessibilityRole="button">

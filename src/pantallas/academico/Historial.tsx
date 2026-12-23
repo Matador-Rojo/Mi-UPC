@@ -1,19 +1,19 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { AroCuenta } from '../../diseno/Cuenta';
+import { Cuenta } from '../../diseno/Cuenta';
 import { Icono } from '../../diseno/Icono';
 import { Subpantalla } from '../../diseno/Pantalla';
-import { Barra, CuadroCurso, Grupo, Linea, Tarjeta, Vacio } from '../../diseno/piezas';
-import { enModos, useEstilos } from '../../diseno/tema';
+import { CuadroCurso, Grupo, Linea, Tarjeta, Vacio } from '../../diseno/piezas';
+import { ambarSobre, bienSobre, enModos, useEstilos, verdeCopiado } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
-import { ColoresPara, useTonos } from '../../diseno/tonos';
-import { cicloDe } from '../../upc/ciclo';
+import { ColoresPara } from '../../diseno/tonos';
+import { cambioDePromedio, cicloDe } from '../../upc/ciclo';
 import { nota, type Periodo, type Programa } from '../../upc/miupc';
+import { Cabeza } from './Cabeza';
 
-const NOTA_MAXIMA = 20;
 const cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
-/** Tu promedio, y cada ciclo con el suyo; al tocarlo se ven sus cursos. */
+/** Tus ciclos unidos por una línea, cada uno con su promedio; al tocarlo se ven sus cursos. El acumulado no va aquí: ya está en Académico. */
 export function Historial({
 	programas,
 	onVolver,
@@ -37,9 +37,8 @@ export function Historial({
 	);
 }
 
-function UnPrograma({ programa: { promedio, periodos } }: { programa: Programa }) {
+function UnPrograma({ programa: { periodos } }: { programa: Programa }) {
 	const { s } = useEstilos(estilos);
-	const verde = useTonos()('verde').acento;
 	const [abierto, setAbierto] = useState<string | null>(periodos[0]?.periodo ?? null);
 	const cursos = periodos.reduce((n, p) => n + p.cursos.length, 0);
 	const mejor = periodos.reduce<Periodo | null>(
@@ -47,137 +46,184 @@ function UnPrograma({ programa: { promedio, periodos } }: { programa: Programa }
 		null
 	);
 	return (
-		<View style={s.lista}>
-			{promedio !== null && (
-				<Tarjeta style={s.resumen}>
-					<AroCuenta
-						valor={promedio}
-						total={NOTA_MAXIMA}
-						decimales={2}
-						l="seccion"
-						color={verde}
+		<View style={s.programa}>
+			<Cabeza
+				rotulo="Tu recorrido"
+				valor={cursos}
+				resto={`${cursos === 1 ? 'curso' : 'cursos'} en ${cuantos(periodos.length, 'ciclo', 'ciclos')}`}
+				derecha={
+					mejor && periodos.length > 1 && `Tu mejor ciclo\n${cicloDe(mejor.periodo)}`
+				}
+			/>
+			<View style={s.ciclos}>
+				{periodos.map((p, i) => (
+					<Ciclo
+						key={p.periodo}
+						ciclo={p}
+						cambio={cambioDePromedio(periodos, i)}
+						ultimo={i === periodos.length - 1}
+						abierto={abierto === p.periodo}
+						onTocar={() => setAbierto(abierto === p.periodo ? null : p.periodo)}
 					/>
-					<View style={s.todo}>
-						<T l="tarjeta">Promedio acumulado</T>
-						<T l="detalle" c="suave">
-							{cuantos(cursos, 'curso', 'cursos')} en{' '}
-							{cuantos(periodos.length, 'ciclo', 'ciclos')}
-						</T>
-						{mejor && periodos.length > 1 && (
-							<T l="detalle" c="suave">
-								Tu mejor ciclo: {cicloDe(mejor.periodo)}
-							</T>
-						)}
-					</View>
-				</Tarjeta>
-			)}
-			{periodos.map((p) => (
-				<Ciclo
-					key={p.periodo}
-					ciclo={p}
-					abierto={abierto === p.periodo}
-					onTocar={() => setAbierto(abierto === p.periodo ? null : p.periodo)}
-				/>
-			))}
+				))}
+			</View>
 		</View>
 	);
 }
 
 function Ciclo({
 	ciclo: p,
+	cambio,
+	ultimo,
 	abierto,
 	onTocar,
 }: {
 	ciclo: Periodo;
+	/** Cuánto cambió el promedio desde el ciclo anterior. */
+	cambio: number | null;
+	ultimo: boolean;
 	abierto: boolean;
 	onTocar: () => void;
 }) {
-	const { C, s } = useEstilos(estilos);
-	const verde = useTonos()('verde').acento;
+	const { s } = useEstilos(estilos);
 	return (
-		<Tarjeta style={s.ciclo}>
-			<Pressable
-				onPress={onTocar}
-				style={s.cabeza}
-				accessibilityRole="button"
-				accessibilityState={{ expanded: abierto }}
-			>
-				<View style={s.fila}>
-					<View style={s.todo}>
-						<T l="tarjeta">{cicloDe(p.periodo)}</T>
-						<T l="detalle" c="suave">
-							{[
-								cuantos(p.cursos.length, 'curso', 'cursos'),
-								p.merito && `mérito ${p.merito}`,
-								p.tercio?.toLowerCase(),
-							]
-								.filter(Boolean)
-								.join(', ')}
-						</T>
+		<View style={s.ciclo}>
+			<View style={s.riel}>
+				{!ultimo && <View style={s.tramo} />}
+				<View style={[s.punto, abierto && s.puntoLleno]} />
+			</View>
+			<Tarjeta style={s.tarjeta}>
+				<Pressable
+					onPress={onTocar}
+					style={({ pressed }) => pressed && s.presionado}
+					accessibilityRole="button"
+					accessibilityState={{ expanded: abierto }}
+				>
+					<View style={s.fila}>
+						<View style={s.todo}>
+							<T l="seccion">{cicloDe(p.periodo)}</T>
+							<T l="detalle" c="suave">
+								{[
+									cuantos(p.cursos.length, 'curso', 'cursos'),
+									p.merito && `mérito ${p.merito}`,
+									p.tercio?.toLowerCase(),
+								]
+									.filter(Boolean)
+									.join(', ')}
+							</T>
+						</View>
+						{!!p.promedio && (
+							<Cuenta
+								l="pantalla"
+								valor={p.promedio}
+								decimales={2}
+								desdeCero
+								espera={250}
+								maxFontSizeMultiplier={1.2}
+							/>
+						)}
 					</View>
-					{!!p.promedio && (
-						<T l="bloque" maxFontSizeMultiplier={1.2}>
-							{p.promedio.toFixed(2)}
-						</T>
-					)}
-					<Icono n={abierto ? 'caret-up' : 'caret-down'} tam={20} color={C.suave} />
-				</View>
-				{!!p.promedio && (
-					<Barra
-						parte={p.promedio / NOTA_MAXIMA}
-						alto={10}
-						desdeCero
-						color={verde}
-						via={C.linea}
-					/>
-				)}
-			</Pressable>
-			{abierto && (
-				<View style={s.cursos}>
-					<Linea />
-					<ColoresPara cursos={p.cursos.map((c) => c.nombre)}>
-						{p.cursos.map((c, i) => {
-							const valor = nota(c.nota);
-							const numerica = /^\d/.test(valor);
-							return (
-								<View key={i} style={s.fila} accessible>
-									<CuadroCurso curso={c.nombre} tam={42} />
-									<View style={s.todo}>
-										<T l="cuerpoFuerte">{c.nombre}</T>
-										<T l="detalle" c="suave">
-											{[
-												c.creditos !== null &&
-													cuantos(c.creditos, 'crédito', 'créditos'),
-												c.estado?.toLowerCase(),
-											]
-												.filter(Boolean)
-												.join(', ')}
+					{cambio !== null && <Cambio cambio={cambio} />}
+				</Pressable>
+				{abierto && (
+					<View style={s.cursos}>
+						<Linea />
+						<ColoresPara cursos={p.cursos.map((c) => c.nombre)}>
+							{p.cursos.map((c, i) => {
+								const valor = nota(c.nota);
+								const numerica = /^\d/.test(valor);
+								// Aprobado se entiende por la nota; otro estado (retirado, convalidado) sí se dice.
+								const estado = /^aprobad/i.test(c.estado ?? '') ? null : c.estado;
+								return (
+									<View key={i} style={s.fila} accessible>
+										<CuadroCurso curso={c.nombre} tam={44} />
+										<View style={s.todo}>
+											<T l="cuerpoFuerte">{c.nombre}</T>
+											<T l="detalle" c="suave">
+												{[
+													c.creditos !== null &&
+														cuantos(c.creditos, 'crédito', 'créditos'),
+													estado?.toLowerCase(),
+												]
+													.filter(Boolean)
+													.join(', ')}
+											</T>
+										</View>
+										<T
+											l={numerica ? 'bloque' : 'detalle'}
+											c={numerica ? 'texto' : 'suave'}
+											maxFontSizeMultiplier={1.2}
+										>
+											{valor}
 										</T>
 									</View>
-									<T
-										l={numerica ? 'principal' : 'detalle'}
-										c={numerica ? 'texto' : 'suave'}
-									>
-										{valor}
-									</T>
-								</View>
-							);
-						})}
-					</ColoresPara>
-				</View>
-			)}
-		</Tarjeta>
+								);
+							})}
+						</ColoresPara>
+					</View>
+				)}
+			</Tarjeta>
+		</View>
 	);
 }
 
-const estilos = enModos(() =>
+function Cambio({ cambio }: { cambio: number }) {
+	const { modo, C, s } = useEstilos(estilos);
+	if (!cambio)
+		return (
+			<T l="detalleFuerte" c="suave" style={s.cambio}>
+				Igual que el ciclo anterior
+			</T>
+		);
+	const color = cambio > 0 ? verdeCopiado(C, modo) : ambarSobre(C, modo);
+	return (
+		<View style={[s.cambio, s.renglon]}>
+			<View style={cambio < 0 && s.bajando}>
+				<Icono n="trend-up" tam={18} color={color} />
+			</View>
+			<T l="detalleFuerte" color={color} style={s.todo}>
+				{cambio > 0 ? 'Subió' : 'Bajó'} {Math.abs(cambio).toFixed(2)} desde el ciclo
+				anterior
+			</T>
+		</View>
+	);
+}
+
+const SEPARACION_CICLOS = 11;
+const PUNTO = 24;
+/** A qué altura de la tarjeta queda el punto: la del promedio. */
+const ALTURA_PUNTO = 26;
+const estilos = enModos((C, modo) =>
 	StyleSheet.create({
 		todo: { flex: 1 },
-		lista: { gap: 12 },
-		resumen: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-		ciclo: { gap: 14 },
-		cabeza: { gap: 13 },
+		programa: { gap: 28 },
+		ciclos: { gap: SEPARACION_CICLOS },
+		ciclo: { flexDirection: 'row', gap: 12 },
+		riel: { width: PUNTO },
+		tramo: {
+			position: 'absolute',
+			left: PUNTO / 2 - 2,
+			top: ALTURA_PUNTO + PUNTO,
+			bottom: -(SEPARACION_CICLOS + ALTURA_PUNTO),
+			width: 4,
+			backgroundColor: bienSobre(C, modo),
+			opacity: 0.4,
+		},
+		punto: {
+			marginTop: ALTURA_PUNTO,
+			width: PUNTO,
+			height: PUNTO,
+			borderRadius: PUNTO / 2,
+			borderWidth: 6,
+			borderColor: bienSobre(C, modo),
+		},
+		puntoLleno: { backgroundColor: bienSobre(C, modo) },
+		tarjeta: { flex: 1 },
+		presionado: { opacity: 0.65 },
 		fila: { flexDirection: 'row', alignItems: 'center', gap: 13 },
-		cursos: { gap: 16 },
+		cambio: { marginTop: 6 },
+		renglon: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+		bajando: { transform: [{ scaleY: -1 }] },
+		cursos: { gap: 14, marginTop: 13 },
 	})
 );
