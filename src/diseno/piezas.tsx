@@ -56,7 +56,6 @@ export function Boton({
 				<Icono
 					n={icono}
 					tam={chico ? 20 : 24}
-					relleno={icono === 'check-circle'}
 					color={icono === 'check-circle' ? verde : letra}
 				/>
 			)}
@@ -307,7 +306,6 @@ export function Fila({
 					<Icono
 						n={alTocar}
 						tam={alTocar === 'caret-right' ? 18 : 22}
-						relleno={alTocar === 'check-circle'}
 						color={alTocar === 'check-circle' ? verdeCopiado(C, modo) : C.suave}
 					/>
 				))

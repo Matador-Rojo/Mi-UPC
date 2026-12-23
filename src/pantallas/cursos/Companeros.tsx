@@ -144,7 +144,6 @@ function Uno({
 			<Icono
 				n={copiado === valor ? 'check-circle' : icono}
 				tam={22}
-				relleno={copiado === valor}
 				color={copiado === valor ? verdeCopiado(C, modo) : C.texto}
 			/>
 		</Pressable>

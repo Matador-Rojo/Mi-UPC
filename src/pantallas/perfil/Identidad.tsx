@@ -58,7 +58,6 @@ export function Identidad({ alumno, foto }: { alumno: Alumno; foto: string | nul
 									<Icono
 										n={copiado === valor ? 'check-circle' : 'copy'}
 										tam={22}
-										relleno={copiado === valor}
 										color={copiado === valor ? verdeCopiado(C, modo) : C.suave}
 									/>
 								</Pressable>
