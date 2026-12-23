@@ -117,10 +117,13 @@ const rojo: Colores = {
 	sol: '#FFC58A',
 	marca: 'rgba(80, 0, 20, 0.50)',
 	fondoMapa: {
-		backgroundColor: '#4A0517',
-		backgroundImage: 'linear-gradient(145deg, #57071C, #42040F)',
+		backgroundColor: '#9C0A2E',
+		backgroundImage: 'linear-gradient(125deg, #DE2450, #9C0A2E 32%, #4E0415 74%)',
+		// El degradado cruza el color del tema y el del jardín: el filo mantiene el borde y el vino llega antes para que el campus no se pierda.
+		borderWidth: 1,
+		borderColor: 'rgba(255, 255, 255, 0.18)',
 	},
-	mapa: ['#75102D', '#A33A54', '#C24C67', '#FFFFFF', '#FFFFFF', '#A30D29'],
+	mapa: ['#820A2B', '#AB3853', '#C24C67', '#FFFFFF', '#FFFFFF', '#A30D29'],
 	menu: {
 		niebla: '150, 10, 36',
 		fondo: 'rgba(140, 9, 34, 0.66)',
