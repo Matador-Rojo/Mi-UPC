@@ -13,7 +13,7 @@ import { ConAnimaciones, suave } from './animacion';
 import { Dibujo, type NombreDibujo } from './Dibujo';
 import { Icono, type NombreIcono } from './Icono';
 import { iconoDeCurso, nivelDeIngles } from './iconosCurso';
-import { enModos, useColores, useEstilos } from './tema';
+import { enModos, useColores, useEstilos, verdeCopiado } from './tema';
 import { T } from './Texto';
 import { useTonoCurso, useTonos, type NombreTono, type Tono } from './tonos';
 
@@ -33,11 +33,11 @@ export function Boton({
 	apagado?: boolean;
 	onPress: () => void;
 }) {
-	const { C, s } = useEstilos(estilos);
-	const [fondo, letra] = {
-		principal: [C.boton, C.sobreBoton],
-		fuerte: [C.elegido, C.sobreElegido],
-		suave: [C.tarjeta, C.texto],
+	const { modo, C, s } = useEstilos(estilos);
+	const [fondo, letra, verde] = {
+		principal: [C.boton, C.sobreBoton, C.sobreBoton],
+		fuerte: [C.elegido, C.sobreElegido, modo === 'claro' ? '#7FEBC3' : '#08805F'],
+		suave: [C.tarjeta, C.texto, verdeCopiado(C, modo)],
 	}[tipo];
 	return (
 		<Pressable
@@ -52,7 +52,14 @@ export function Boton({
 			accessibilityRole="button"
 			accessibilityState={{ disabled: !!apagado }}
 		>
-			{icono && <Icono n={icono} tam={chico ? 20 : 24} color={letra} />}
+			{icono && (
+				<Icono
+					n={icono}
+					tam={chico ? 20 : 24}
+					relleno={icono === 'check-circle'}
+					color={icono === 'check-circle' ? verde : letra}
+				/>
+			)}
 			<T l={chico ? 'detalleFuerte' : 'boton'} color={letra} style={s.botonTexto}>
 				{texto}
 			</T>
@@ -268,7 +275,7 @@ export function Fila({
 	alTocar?: NombreIcono;
 	onPress?: () => void;
 }) {
-	const { C, s } = useEstilos(estilos);
+	const { modo, C, s } = useEstilos(estilos);
 	const interruptor = activo !== undefined;
 	// Con letra grande, lo de la derecha baja: al costado partiría las palabras del título.
 	const abajo = useWindowDimensions().fontScale > 1.15 && !!derecha;
@@ -297,7 +304,12 @@ export function Fila({
 			) : (
 				(!abajo && derecha) ||
 				(onPress && (
-					<Icono n={alTocar} tam={alTocar === 'caret-right' ? 18 : 22} color={C.suave} />
+					<Icono
+						n={alTocar}
+						tam={alTocar === 'caret-right' ? 18 : 22}
+						relleno={alTocar === 'check-circle'}
+						color={alTocar === 'check-circle' ? verdeCopiado(C, modo) : C.suave}
+					/>
 				))
 			)}
 		</Pressable>

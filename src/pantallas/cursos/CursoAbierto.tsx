@@ -5,7 +5,16 @@ import { ConAnimaciones, rebote } from '../../diseno/animacion';
 import { Cuenta } from '../../diseno/Cuenta';
 import { L } from '../../diseno/letras';
 import { Subpantalla } from '../../diseno/Pantalla';
-import { Barra, Boton, CuadroCurso, Fila, Lista, Segmentos, SignoCurso } from '../../diseno/piezas';
+import {
+	Barra,
+	Boton,
+	CuadroCurso,
+	Fila,
+	Lista,
+	Redondo,
+	Segmentos,
+	SignoCurso,
+} from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useTonoCurso } from '../../diseno/tonos';
@@ -62,6 +71,13 @@ export function CursoAbierto({
 		<Subpantalla
 			titulo={c.nombre}
 			sub={c.modalidad ?? undefined}
+			derecha={
+				<Redondo
+					icono="users-three"
+					etiqueta="Ver a mis compañeros"
+					onPress={() => setConCompaneros(true)}
+				/>
+			}
 			conHeroe={!!origen}
 			onVolver={onVolver}
 		>
@@ -84,12 +100,6 @@ export function CursoAbierto({
 					)}
 				</View>
 			)}
-			<Boton
-				tipo="suave"
-				icono="users-three"
-				texto="Ver a mis compañeros"
-				onPress={() => setConCompaneros(true)}
-			/>
 			<Ficha curso={c} />
 			<View style={{ gap: 14 }}>
 				<Segmentos

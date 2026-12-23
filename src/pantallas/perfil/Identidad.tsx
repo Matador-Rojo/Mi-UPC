@@ -1,7 +1,7 @@
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Icono } from '../../diseno/Icono';
 import { Lista } from '../../diseno/piezas';
-import { enModos, esOscuro, useEstilos } from '../../diseno/tema';
+import { enModos, esOscuro, useEstilos, verdeCopiado } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useCopiar } from '../../telefono/useCopiar';
 import { enNombre, sedeEn } from '../../upc/ciclo';
@@ -10,7 +10,13 @@ import { SIN_FOTO } from './CambiarFoto';
 
 /** La foto, el nombre y los códigos del alumno, que se pueden copiar. */
 export function Identidad({ alumno, foto }: { alumno: Alumno; foto: string | null }) {
-	const { modo, s } = useEstilos(estilos);
+	const { modo, C, s } = useEstilos(estilos);
+	const { copiado, copiar } = useCopiar();
+	const datos = [
+		['Código', alumno.codUsuario],
+		['ID Banner', alumno.idBanner],
+		['Correo', `${alumno.codUsuario.toLowerCase()}@upc.edu.pe`],
+	];
 	return (
 		<View style={s.identidad}>
 			<Image
@@ -28,33 +34,39 @@ export function Identidad({ alumno, foto }: { alumno: Alumno; foto: string | nul
 			</View>
 			<View style={s.datos}>
 				<Lista>
-					<Dato nombre="Código" valor={alumno.codUsuario} />
-					{!!alumno.idBanner && <Dato nombre="ID Banner" valor={alumno.idBanner} />}
-					<Dato nombre="Correo" valor={`${alumno.codUsuario.toLowerCase()}@upc.edu.pe`} />
+					{datos.map(
+						([nombre, valor]) =>
+							!!valor && (
+								<Pressable
+									key={nombre}
+									onPress={() => void copiar(valor)}
+									style={({ pressed }) => [s.dato, pressed && s.presionado]}
+									accessibilityRole="button"
+									accessibilityLabel={`${nombre}: ${valor}. Copiar`}
+								>
+									<T
+										l="detalle"
+										c="suave"
+										style={s.nombre}
+										accessibilityLiveRegion="polite"
+									>
+										{copiado === valor ? 'Copiado' : nombre}
+									</T>
+									<T l="cuerpoFuerte" style={s.valor}>
+										{valor}
+									</T>
+									<Icono
+										n={copiado === valor ? 'check-circle' : 'copy'}
+										tam={22}
+										relleno={copiado === valor}
+										color={copiado === valor ? verdeCopiado(C, modo) : C.suave}
+									/>
+								</Pressable>
+							)
+					)}
 				</Lista>
 			</View>
 		</View>
-	);
-}
-
-function Dato({ nombre, valor }: { nombre: string; valor: string }) {
-	const { C, s } = useEstilos(estilos);
-	const { copiado, copiar } = useCopiar();
-	return (
-		<Pressable
-			onPress={() => void copiar(valor)}
-			style={({ pressed }) => [s.dato, pressed && s.presionado]}
-			accessibilityRole="button"
-			accessibilityLabel={`${nombre}: ${valor}. Copiar`}
-		>
-			<T l="detalle" c="suave" style={s.nombre} accessibilityLiveRegion="polite">
-				{copiado ? 'Copiado' : nombre}
-			</T>
-			<T l="cuerpoFuerte" style={s.valor}>
-				{valor}
-			</T>
-			<Icono n={copiado ? 'check-circle' : 'copy'} tam={22} color={C.suave} />
-		</Pressable>
 	);
 }
 
