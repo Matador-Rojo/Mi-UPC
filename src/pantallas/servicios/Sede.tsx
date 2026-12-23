@@ -190,7 +190,7 @@ const estilos = enModos((C) =>
 	StyleSheet.create({
 		todo: { flex: 1 },
 		presionado: { opacity: 0.65 },
-		mapa: { ...(C.fondoMapa ?? C.panel), borderRadius: 24, overflow: 'hidden' },
+		mapa: { ...C.fondoMapa, borderRadius: 24, overflow: 'hidden' },
 		dibujo: { width: '100%', height: '100%' },
 		letra: {
 			position: 'absolute',

@@ -64,8 +64,8 @@ const claro = {
 	ambarSuave: '#FBE7CF',
 	/** El logo grande detrás del inicio de sesión. */
 	marca: 'rgba(229, 10, 23, 0.20)',
-	/** Fondo del plano de la sede, si el del panel se confunde con el del tema. */
-	fondoMapa: undefined as ViewStyle | undefined,
+	/** Fondo del plano de la sede: un solo color, porque con degradado el campus se pierde. */
+	fondoMapa: { backgroundColor: '#C9C7F5' } as ViewStyle,
 	/** Plano de la sede: jardines, caminos, edificios, letras, y el pabellón marcado con su letra. */
 	mapa: ['#CDEBDD', '#FFFFFF', '#B7B6F0', TINTA, '#E50A17', '#FFFFFF'] as readonly string[],
 	menu: {
@@ -116,14 +116,8 @@ const rojo: Colores = {
 	bajoCurva: ['#3C0012', 32],
 	sol: '#FFC58A',
 	marca: 'rgba(80, 0, 20, 0.50)',
-	fondoMapa: {
-		backgroundColor: '#9C0A2E',
-		backgroundImage: 'linear-gradient(125deg, #DE2450, #9C0A2E 32%, #4E0415 74%)',
-		// El degradado cruza el color del tema y el del jardín: el filo mantiene el borde y el vino llega antes para que el campus no se pierda.
-		borderWidth: 1,
-		borderColor: 'rgba(255, 255, 255, 0.18)',
-	},
-	mapa: ['#820A2B', '#AB3853', '#C24C67', '#FFFFFF', '#FFFFFF', '#A30D29'],
+	fondoMapa: { backgroundColor: '#4A0517' },
+	mapa: ['#75102D', '#A33A54', '#C24C67', '#FFFFFF', '#FFFFFF', '#A30D29'],
 	menu: {
 		niebla: '150, 10, 36',
 		fondo: 'rgba(140, 9, 34, 0.66)',
@@ -173,10 +167,7 @@ const oscuro: Colores = {
 	ambar: '#FFC58A',
 	ambarSuave: 'rgba(255, 170, 80, 0.18)',
 	marca: 'rgba(150, 165, 255, 0.30)',
-	fondoMapa: {
-		backgroundColor: '#1A1A52',
-		backgroundImage: 'linear-gradient(145deg, #18215C, #1D1548)',
-	},
+	fondoMapa: { backgroundColor: '#322F88' },
 	mapa: ['#244F68', '#4B7F99', '#6D62C6', '#FFFFFF', '#E50A17', '#FFFFFF'],
 	menu: {
 		niebla: '14, 16, 46',
@@ -217,7 +208,7 @@ const negro: Colores = {
 	panelSuave: '#C9CBD3',
 	bajoCurva: ['#000000', 40],
 	marca: '#2B2D35',
-	fondoMapa: undefined,
+	fondoMapa: { backgroundColor: '#1C1D22', borderWidth: 1, borderColor: '#30323A' },
 	mapa: ['#1F2C27', '#46524C', '#5A5D68', '#FFFFFF', '#FFFFFF', '#101114'],
 	menu: {
 		niebla: '0, 0, 0',
