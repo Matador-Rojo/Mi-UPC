@@ -1,5 +1,5 @@
-import { createContext, useContext } from 'react';
-import { lugarDeColor } from '../upc/ciclo';
+import { createContext, createElement, useContext, type ReactNode } from 'react';
+import { conOtrosCursos, lugarDeColor } from '../upc/ciclo';
 import { enModos, useColores, type ModoColor } from './tema';
 
 /** Un color por curso, igual en toda la app. El rojo no está: queda para la marca y los exámenes. El último, gris, es para los desconocidos. */
@@ -176,6 +176,15 @@ export function useTonos() {
 
 /** Cursos del alumno, en el orden que reparte los colores. */
 export const CursosConocidos = createContext<string[]>([]);
+/** Da color propio también a los cursos que no son de este ciclo. */
+export function ColoresPara({ cursos, children }: { cursos: string[]; children: ReactNode }) {
+	const conocidos = useContext(CursosConocidos);
+	return createElement(
+		CursosConocidos,
+		{ value: conOtrosCursos(conocidos, cursos, CURSOS.length) },
+		children
+	);
+}
 /** El color de cada curso, el mismo en Inicio, Horario, Cursos y Avisos. */
 export function useTonoCurso() {
 	const { cursos } = tonos[useColores().modo];

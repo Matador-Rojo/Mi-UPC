@@ -1,11 +1,12 @@
 import { StyleSheet, View } from 'react-native';
-import { Aro } from '../../diseno/Aro';
+import { AroCuenta, Cuenta } from '../../diseno/Cuenta';
 import { Icono } from '../../diseno/Icono';
 import { Pantalla, type Refresco } from '../../diseno/Pantalla';
 import { Barra, Fila, Lista, Vacio } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useTonos, type NombreTono } from '../../diseno/tonos';
+import { useCuenta } from '../../diseno/useCuenta';
 import { cicloDe, fechaCuota, type Avance, type Situacion } from '../../upc/ciclo';
 import { type Datos } from '../../upc/datosLocales';
 import { type Programa } from '../../upc/miupc';
@@ -133,20 +134,13 @@ function Avances({ situacion: { creditos, electivos, ingles } }: { situacion: Si
 				accessible
 				accessibilityLabel={`Créditos: ${de(creditos)}`}
 			>
-				<Aro
+				<AroCuenta
 					tam={128}
-					grosor={15}
-					parte={creditos.total ? creditos.cumplido / creditos.total : 0}
+					l="pantalla"
+					valor={creditos.cumplido}
+					total={creditos.total}
 					color={tonos('indigo').acento}
-					via={C.linea}
-				>
-					<T l="pantalla" maxFontSizeMultiplier={1}>
-						{creditos.cumplido}
-					</T>
-					<T l="chico" c="suave" style={s.pegado} maxFontSizeMultiplier={1}>
-						de {creditos.total || '—'}
-					</T>
-				</Aro>
+				/>
 				<T l="cuerpoFuerte">Créditos</T>
 			</View>
 			<View style={s.lado}>
@@ -157,7 +151,13 @@ function Avances({ situacion: { creditos, electivos, ingles } }: { situacion: Si
 				>
 					<T l="cuerpoFuerte">Electivos</T>
 					<View style={s.renglon}>
-						<T l="bloque">{electivos.cumplido}</T>
+						<Cuenta
+							l="bloque"
+							valor={electivos.cumplido}
+							decimales={0}
+							desdeCero
+							espera={250}
+						/>
 						<T l="detalle" c="suave">
 							de {electivos.total || '—'}
 						</T>
@@ -172,23 +172,16 @@ function Avances({ situacion: { creditos, electivos, ingles } }: { situacion: Si
 						{ingles.total ? `Inglés, nivel ${ingles.cumplido}` : 'Inglés'}
 					</T>
 					{ingles.total > 0 && ingles.total <= 8 ? (
-						<View style={s.niveles}>
-							{Array.from({ length: ingles.total }, (_, i) => (
-								<View
-									key={i}
-									style={[
-										s.nivel,
-										i < ingles.cumplido && {
-											backgroundColor: tonos('turquesa').acento,
-										},
-									]}
-								/>
-							))}
-						</View>
+						<Tramos
+							valor={ingles.cumplido}
+							total={ingles.total}
+							color={tonos('turquesa').acento}
+						/>
 					) : (
 						<Barra
 							parte={ingles.porcentaje / 100}
 							alto={12}
+							desdeCero
 							color={tonos('turquesa').acento}
 							via={C.linea}
 							style={s.niveles}
@@ -200,10 +193,32 @@ function Avances({ situacion: { creditos, electivos, ingles } }: { situacion: Si
 	);
 }
 
+/** Los niveles de inglés, que se llenan uno tras otro. */
+function Tramos({ valor, total, color }: { valor: number; total: number; color: string }) {
+	const { s } = useEstilos(estilos);
+	const visto = useCuenta(valor, true, 250);
+	return (
+		<View style={s.niveles}>
+			{Array.from({ length: total }, (_, i) => (
+				<View key={i} style={s.nivel}>
+					<View
+						style={[
+							s.lleno,
+							{
+								backgroundColor: color,
+								width: `${Math.min(1, Math.max(0, visto - i)) * 100}%`,
+							},
+						]}
+					/>
+				</View>
+			))}
+		</View>
+	);
+}
+
 const estilos = enModos((C) =>
 	StyleSheet.create({
 		todo: { flex: 1 },
-		pegado: { marginTop: -4 },
 		promedio: {
 			borderRadius: 32,
 			paddingTop: 20,
@@ -238,6 +253,13 @@ const estilos = enModos((C) =>
 		lado: { flex: 1, gap: 12 },
 		renglon: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
 		niveles: { flexDirection: 'row', gap: 5, marginTop: 14 },
-		nivel: { flex: 1, height: 12, borderRadius: 6, backgroundColor: C.linea },
+		nivel: {
+			flex: 1,
+			height: 12,
+			borderRadius: 6,
+			backgroundColor: C.linea,
+			overflow: 'hidden',
+		},
+		lleno: { height: 12, borderRadius: 6 },
 	})
 );

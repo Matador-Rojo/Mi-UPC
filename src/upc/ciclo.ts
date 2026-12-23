@@ -786,6 +786,21 @@ export function cursosConocidos(cursos: { nombre: string }[] = [], clases: Clase
 		...new Set([...unicos(cursos.map((c) => c.nombre)), ...unicos(clases.map((c) => c.curso))]),
 	];
 }
+/** Los cursos ya pasados o por llevar toman los colores que quedan libres en su grupo, sin mover los de este ciclo. */
+export function conOtrosCursos(conocidos: string[], nombres: string[], colores: number) {
+	const todos = [...conocidos];
+	const suyos = [...new Set(nombres.map(llave))];
+	const usados = new Set(
+		suyos.flatMap((n) => (todos.includes(n) ? todos.indexOf(n) % colores : []))
+	);
+	for (const n of suyos.filter((x) => !conocidos.includes(x))) {
+		// Un hueco salta el color que ya lleva otro del grupo.
+		while (usados.size < colores && usados.has(todos.length % colores)) todos.push('');
+		usados.add(todos.length % colores);
+		todos.push(n);
+	}
+	return todos;
+}
 /** El color que le toca. Solo se repiten si hay más cursos que colores; uno desconocido va en el último, el gris. */
 export function lugarDeColor(curso: string, conocidos: string[], colores: number) {
 	const i = conocidos.indexOf(llave(curso));

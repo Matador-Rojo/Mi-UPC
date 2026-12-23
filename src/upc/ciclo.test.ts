@@ -7,6 +7,7 @@ import {
 	pabellonDe,
 	tituloDe,
 	cicloDe,
+	conOtrosCursos,
 	notasNuevas,
 	resumenNiveles,
 	aCalendario,
@@ -474,6 +475,13 @@ test('cada curso conserva su color aunque cambie el orden o la forma de escribir
 	assert.equal(a.length, 2);
 	assert.notEqual(lugarDeColor('Física I', a, 7), lugarDeColor('Cálculo II', a, 7));
 	assert.equal(lugarDeColor('Otro', a, 7), 6);
+	// Los pasados toman los colores libres y los de este ciclo no se mueven.
+	const nivel = ['Álgebra', 'FISICA I', 'Química', 'Lenguaje', 'Ética', 'Cálculo II', 'Arte'];
+	const conPasados = conOtrosCursos(a, nivel, 7);
+	assert.equal(lugarDeColor('Física I', conPasados, 7), lugarDeColor('Física I', a, 7));
+	assert.equal(new Set(nivel.map((x) => lugarDeColor(x, conPasados, 7))).size, 7);
+	const muchos = Array.from({ length: 12 }, (_, i) => `curso ${i}`);
+	assert.equal(new Set(conOtrosCursos(a, muchos, 7).filter(Boolean)).size, 14);
 	// Diez cursos, diez colores: ninguno se repite.
 	const diez = Array.from({ length: 10 }, (_, i) => `curso ${i}`);
 	assert.equal(new Set(diez.map((c) => lugarDeColor(c, diez, 10))).size, 10);

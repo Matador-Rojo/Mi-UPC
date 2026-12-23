@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { Aro } from '../../diseno/Aro';
+import { AroCuenta } from '../../diseno/Cuenta';
 import { Icono, type NombreIcono } from '../../diseno/Icono';
 import { Subpantalla } from '../../diseno/Pantalla';
 import { Barra, CuadroIcono, Tarjeta, Vacio } from '../../diseno/piezas';
@@ -45,7 +45,7 @@ export function Requisitos({
 	situacion?: Situacion;
 	onVolver: () => void;
 }) {
-	const { C, s } = useEstilos(estilos);
+	const { s } = useEstilos(estilos);
 	const indigo = useTonos()('indigo').acento;
 	const lista = situacion ? requisitosDe(situacion) : [];
 	const listos = lista.filter(cumplido).length;
@@ -57,20 +57,7 @@ export function Requisitos({
 			) : (
 				<>
 					<Tarjeta style={s.resumen}>
-						<Aro
-							tam={92}
-							grosor={11}
-							parte={listos / lista.length}
-							color={indigo}
-							via={C.linea}
-						>
-							<T l="bloque" maxFontSizeMultiplier={1}>
-								{listos}
-							</T>
-							<T l="chico" c="suave" style={s.pegado} maxFontSizeMultiplier={1}>
-								de {lista.length}
-							</T>
-						</Aro>
+						<AroCuenta valor={listos} total={lista.length} color={indigo} />
 						<View style={s.todo}>
 							<T l="tarjeta">
 								{faltan
@@ -146,7 +133,6 @@ function Uno({ requisito: a }: { requisito: Requisito }) {
 const estilos = enModos(() =>
 	StyleSheet.create({
 		todo: { flex: 1 },
-		pegado: { marginTop: -4 },
 		resumen: { flexDirection: 'row', alignItems: 'center', gap: 18 },
 		lista: { gap: 12 },
 		uno: { gap: 13 },
