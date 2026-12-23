@@ -36,7 +36,7 @@ export function Franja({ texto, detalle, dibujo, acciones, onCerrar }: Mensaje) 
 			<View style={s.todo}>
 				<T
 					l={detalle ? 'cuerpoFuerte' : 'detalle'}
-					c="sobreElegido"
+					c="sobreDestacado"
 					numberOfLines={detalle ? 1 : undefined}
 					maxFontSizeMultiplier={1.2}
 				>
@@ -45,7 +45,7 @@ export function Franja({ texto, detalle, dibujo, acciones, onCerrar }: Mensaje) 
 				{!!detalle && (
 					<T
 						l="chico"
-						c="sobreElegido"
+						c="sobreDestacado"
 						numberOfLines={1}
 						maxFontSizeMultiplier={1.2}
 						style={s.detalle}
@@ -69,7 +69,7 @@ export function Franja({ texto, detalle, dibujo, acciones, onCerrar }: Mensaje) 
 				>
 					<T
 						l="detalleFuerte"
-						color={a.fuerte ? '#FFFFFF' : dibujo ? C.elegido : C.sobreElegido}
+						color={a.fuerte ? '#FFFFFF' : dibujo ? C.destacado : C.sobreDestacado}
 						maxFontSizeMultiplier={1.2}
 					>
 						{a.texto}
@@ -84,7 +84,7 @@ export function Franja({ texto, detalle, dibujo, acciones, onCerrar }: Mensaje) 
 					accessibilityRole="button"
 					accessibilityLabel="Ahora no"
 				>
-					<Icono n="x" tam={18} color={C.sobreElegido} />
+					<Icono n="x" tam={18} color={C.sobreDestacado} />
 				</Pressable>
 			)}
 		</Animated.View>
@@ -127,7 +127,7 @@ const estilos = enModos((C) =>
 			paddingRight: 6,
 			paddingVertical: 4,
 			borderRadius: 25,
-			backgroundColor: C.elegido,
+			backgroundColor: C.destacado,
 		},
 		alta: {
 			gap: 11,
@@ -137,7 +137,7 @@ const estilos = enModos((C) =>
 			borderRadius: 34,
 		},
 		accion: { minHeight: 40, paddingHorizontal: 12, justifyContent: 'center' },
-		boton: { paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.sobreElegido },
+		boton: { paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.sobreDestacado },
 		fuerte: { backgroundColor: C.rojo },
 		cerrar: { padding: 5 },
 	})

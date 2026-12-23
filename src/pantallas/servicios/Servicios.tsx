@@ -16,7 +16,7 @@ import {
 } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
-import { useTonos } from '../../diseno/tonos';
+import { useTarjetaAula, useTonos } from '../../diseno/tonos';
 import { useAhora } from '../../telefono/useAhora';
 import { fechaCuota, montoCorto, type Pago, type Reserva, type Tramite } from '../../upc/ciclo';
 import { entregasGuardadas, type Datos } from '../../upc/datosLocales';
@@ -97,34 +97,30 @@ export function Servicios({
 }
 
 function AulaVirtual({ tareas, onEntrar }: { tareas: number; onEntrar: () => void }) {
-	const { modo, C, s } = useEstilos(estilos);
-	const [titulo, texto, boton, letra] = {
-		claro: ['#FFFFFF', '#FFFFFF', '#FFFFFF', '#C70812'],
-		rojo: ['#14183A', '#4A5072', '#BE1030', '#FFFFFF'],
-		oscuro: ['#FFFFFF', '#FFFFFF', '#FFFFFF', '#C70812'],
-		negro: ['#000000', '#4A4C55', '#000000', '#FFFFFF'],
-	}[modo];
+	const { C, s } = useEstilos(estilos);
+	const fondo = useTarjetaAula();
+	const blanco = C.sobreDestacado;
 	return (
 		<Pressable
 			onPress={onEntrar}
-			style={({ pressed }) => [s.aula, pressed && s.presionado]}
+			style={({ pressed }) => [s.aula, fondo, pressed && s.presionado]}
 			accessibilityRole="button"
 			accessibilityLabel="Entrar al aula virtual"
 		>
 			<View style={s.dibujo}>
-				<Icono n="laptop" tam={150} color={C.sobreBoton} />
+				<Icono n="laptop" tam={150} color={blanco} />
 			</View>
 			<View>
-				<T l="bloque" color={titulo}>
+				<T l="bloque" color={blanco}>
 					Aula virtual
 				</T>
-				<T color={texto}>
+				<T color={blanco}>
 					{tareas
 						? `${tareas} ${tareas === 1 ? 'tarea' : 'tareas'} para esta semana`
 						: 'Tus cursos, tareas y foros'}
 				</T>
 			</View>
-			<Pastilla texto="Entrar" fondo={boton} letra={letra} />
+			<Pastilla texto="Entrar" fondo={blanco} letra={String(fondo.backgroundColor)} />
 		</Pressable>
 	);
 }
@@ -304,7 +300,7 @@ function TramitesYReservas({
 	);
 }
 
-const estilos = enModos((C) =>
+const estilos = enModos(() =>
 	StyleSheet.create({
 		todo: { flex: 1 },
 		presionado: { opacity: 0.75 },
@@ -316,7 +312,6 @@ const estilos = enModos((C) =>
 			alignItems: 'flex-start',
 			justifyContent: 'space-between',
 			overflow: 'hidden',
-			backgroundColor: C.boton,
 			marginTop: -8,
 		},
 		dibujo: { position: 'absolute', right: -16, top: 18, opacity: 0.24 },

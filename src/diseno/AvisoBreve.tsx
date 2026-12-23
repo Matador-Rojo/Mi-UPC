@@ -57,7 +57,7 @@ export function AvisoBreve() {
 			]}
 			accessibilityLiveRegion="polite"
 		>
-			<T l="detalleFuerte" c="sobreElegido" style={s.texto}>
+			<T l="detalleFuerte" c="sobreDestacado" style={s.texto}>
 				{aviso.texto}
 			</T>
 		</Animated.View>
@@ -73,7 +73,7 @@ const estilos = enModos((C) =>
 			paddingVertical: 14,
 			paddingHorizontal: 22,
 			borderRadius: 25,
-			backgroundColor: C.elegido,
+			backgroundColor: C.destacado,
 			pointerEvents: 'none',
 		},
 		texto: { textAlign: 'center' },

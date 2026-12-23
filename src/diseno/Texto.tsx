@@ -10,8 +10,7 @@ type Tinta =
 	| 'ambar'
 	| 'sobreBoton'
 	| 'sobreElegido'
-	| 'sobreDestacado'
-	| 'destacadoSuave';
+	| 'sobreDestacado';
 type PropsTexto = TextProps & {
 	/** Tamaño, de `letras.ts`. */
 	l?: keyof typeof L;

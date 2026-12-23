@@ -32,7 +32,7 @@ export function Crece({ abajo, onFin }: { abajo: number; onFin: () => void }) {
 				s.hoja,
 				{
 					bottom: abajo,
-					backgroundColor: C.elegido,
+					backgroundColor: C.destacado,
 					opacity: paso.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1, 0] }),
 					transform: [
 						{ translateY: de(0, sube) },

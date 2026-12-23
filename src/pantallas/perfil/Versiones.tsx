@@ -171,7 +171,7 @@ function Portada({
 			<View style={s.marca} accessible={false}>
 				<Dibujo n="logo" tam={210} color={C.sobreDestacado} />
 			</View>
-			<T l="detalle" color={C.destacadoSuave}>
+			<T l="detalle" color={C.sobreDestacado}>
 				{sobre}
 			</T>
 			<T style={s.numero} maxFontSizeMultiplier={1.1}>
@@ -334,7 +334,7 @@ const estilos = enModos((C, modo) =>
 			position: 'absolute',
 			right: -34,
 			top: -26,
-			opacity: modo === 'claro' ? 0.1 : 0.08,
+			opacity: 0.1,
 		},
 		numero: { ...L.nota, color: C.sobreDestacado, marginTop: 4 },
 		resumen: { marginTop: 4, maxWidth: 310 },
@@ -345,10 +345,7 @@ const estilos = enModos((C, modo) =>
 			paddingVertical: 9,
 			paddingHorizontal: 4,
 			borderRadius: 18,
-			backgroundColor:
-				modo === 'rojo' || modo === 'negro'
-					? 'rgba(20, 24, 58, 0.08)'
-					: 'rgba(255, 255, 255, 0.12)',
+			backgroundColor: 'rgba(255, 255, 255, 0.12)',
 		},
 		cuentaNumero: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 		una: { flexDirection: 'row', gap: 14 },

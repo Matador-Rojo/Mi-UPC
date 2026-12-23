@@ -87,7 +87,7 @@ function Aviso({
 					<T l="tarjeta" c="sobreDestacado">
 						{nota.titulo}
 					</T>
-					<T l="detalle" c="destacadoSuave" numberOfLines={2}>
+					<T l="detalle" c="sobreDestacado" numberOfLines={2}>
 						{nota.texto}
 					</T>
 				</View>

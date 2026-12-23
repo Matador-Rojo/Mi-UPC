@@ -33,10 +33,9 @@ const claro = {
 	/** Opción elegida en un selector y botón de segunda importancia. */
 	elegido: TINTA,
 	sobreElegido: '#FFFFFF',
-	/** Tarjeta principal que no es de un curso: tu promedio, un día sin clases. */
+	/** Los avisos que flotan sobre todo (versión nueva, nota nueva) y la portada de las versiones. Encima va blanco en los cuatro temas. */
 	destacado: '#1B2052',
 	sobreDestacado: '#FFFFFF',
-	destacadoSuave: '#FFFFFF',
 	/** Tarjeta grande con el degradado propio del tema: tu promedio y un día sin clases. Encima va `texto`. */
 	panel: {
 		backgroundColor: '#ECEBFF',
@@ -86,9 +85,7 @@ const rojo: Colores = {
 	sobreBoton: '#A30D29',
 	elegido: '#FFFFFF',
 	sobreElegido: TINTA,
-	destacado: '#FFFFFF',
-	sobreDestacado: TINTA,
-	destacadoSuave: '#5A6080',
+	destacado: '#5A0518',
 	panel: {
 		backgroundColor: '#940B2C',
 		backgroundImage: 'linear-gradient(145deg, #7C0824, #940B2C 55%, #AE1436)',
@@ -125,7 +122,7 @@ const oscuro: Colores = {
 	velo: 'rgba(0, 0, 0, 0.6)',
 	elegido: '#F0F2FC',
 	sobreElegido: '#0B1020',
-	destacado: '#1D2760',
+	destacado: '#3A429E',
 	panel: {
 		backgroundColor: '#35297A',
 		backgroundImage: 'linear-gradient(145deg, #1E2A6B, #35297A 55%, #54297F)',
@@ -169,9 +166,7 @@ const negro: Colores = {
 	sobreBoton: '#000000',
 	elegido: '#F6F6F8',
 	sobreElegido: '#000000',
-	destacado: '#FFFFFF',
-	sobreDestacado: '#101114',
-	destacadoSuave: '#5B5D66',
+	destacado: '#2A2C34',
 	panel: {
 		backgroundColor: '#1C1D22',
 		backgroundImage: 'linear-gradient(145deg, #15161A, #1C1D22 55%, #292B33)',
