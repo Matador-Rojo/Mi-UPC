@@ -9,7 +9,7 @@ import { AvisoBreve } from '../diseno/AvisoBreve';
 import { Dialogos } from '../diseno/Dialogos';
 import { Escena } from '../diseno/Escena';
 import { Lienzo } from '../diseno/Lienzo';
-import { Menu, SECCIONES } from '../diseno/Menu';
+import { Menu, Niebla, SECCIONES } from '../diseno/Menu';
 import { OndaTema } from '../diseno/OndaTema';
 import { AltoMensaje, Encabezado } from '../diseno/Pantalla';
 import { barrasDe, Modo } from '../diseno/tema';
@@ -215,8 +215,8 @@ function ConDatos({
 									onCerrar={cerrarEstreno}
 									onIr={(destino) => {
 										cerrarEstreno();
-										const s = SECCIONES.find((x) => x.nombre === destino);
-										if (s) irA(s.nombre);
+										const s = SECCIONES.find((x) => x === destino);
+										if (s) irA(s);
 										else abrir(destino as Encima);
 									}}
 								/>
@@ -240,6 +240,7 @@ function ConDatos({
 					</Sentido.Provider>
 				</Lienzo>
 			</BlurTargetView>
+			{conMenu && !entrando && <Niebla />}
 			{mensaje && <Franja key={mensaje.dibujo ? 'version' : 'falla'} {...mensaje} />}
 			<Menu
 				seccion={seccion}

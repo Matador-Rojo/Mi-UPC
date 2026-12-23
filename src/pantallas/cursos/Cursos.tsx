@@ -194,6 +194,7 @@ function TarjetaCurso({
 					</T>
 					<Barra
 						parte={evaluadoDe(notas)}
+						desdeCero
 						color={tono.cifra}
 						via={tono.via}
 						style={s.barra}

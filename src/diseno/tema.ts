@@ -58,7 +58,9 @@ const claro = {
 	/** Plano de la sede: fondo, jardines, caminos, edificios y letras. */
 	mapa: ['#ECEAF9', '#CFEBDD', '#FFFFFF', '#C3C4EE', TINTA] as readonly string[],
 	menu: {
-		fondo: 'rgba(255, 255, 255, 0.58)',
+		/** El color en que se pierde lo que pasa por detrás. */
+		niebla: '255, 250, 252',
+		fondo: 'rgba(255, 255, 255, 0.46)',
 		borde: 'rgba(255, 255, 255, 0.85)',
 		sombra: '0px 8px 24px rgba(70, 60, 150, 0.18)',
 		icono: '#4A5072',
@@ -98,7 +100,8 @@ const rojo: Colores = {
 	sol: '#FFC58A',
 	marca: 'rgba(80, 0, 20, 0.50)',
 	menu: {
-		fondo: 'rgba(140, 9, 34, 0.88)',
+		niebla: '150, 10, 36',
+		fondo: 'rgba(140, 9, 34, 0.66)',
 		borde: 'rgba(255, 255, 255, 0.07)',
 		sombra: '0px 8px 22px rgba(60, 0, 14, 0.26)',
 		icono: '#FFFFFF',
@@ -139,7 +142,8 @@ const oscuro: Colores = {
 	marca: 'rgba(150, 165, 255, 0.30)',
 	mapa: ['#1A2146', '#1F4A45', '#2B3463', '#4C57A0', '#FFFFFF'],
 	menu: {
-		fondo: 'rgba(43, 51, 110, 0.86)',
+		niebla: '14, 16, 46',
+		fondo: 'rgba(43, 51, 118, 0.48)',
 		borde: 'rgba(180, 192, 255, 0.10)',
 		sombra: '0px 8px 22px rgba(0, 0, 0, 0.26)',
 		icono: '#C9CFEC',
@@ -178,13 +182,15 @@ const negro: Colores = {
 	bajoCurva: ['#000000', 40],
 	marca: '#2B2D35',
 	menu: {
-		fondo: '#1C1D22',
+		niebla: '0, 0, 0',
+		fondo: 'rgba(34, 35, 41, 0.54)',
 		borde: '#30323A',
 		sombra: '0px 0px 0px rgba(0, 0, 0, 0)',
 		icono: '#AEB0BA',
-		abierta: '#FFFFFF',
-		iconoAbierta: '#000000',
-		textoAbierta: '#000000',
+		// Gris y no blanco: en una pantalla AMOLED el blanco encandila al lado del negro.
+		abierta: '#3A3C45',
+		iconoAbierta: '#FFFFFF',
+		textoAbierta: '#FFFFFF',
 		tiu: '#1C1D22',
 		sobreTiu: '#FFFFFF',
 	},

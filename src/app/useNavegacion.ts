@@ -19,7 +19,7 @@ export type Encima =
 	| Pagina
 	| { curso: CursoAula };
 
-const lugar = (s: Seccion) => SECCIONES.findIndex(({ nombre }) => nombre === s);
+const lugar = (s: Seccion) => SECCIONES.indexOf(s);
 
 /** En qué sección estás y qué se abrió encima. Se ve lo último; al volver aparece lo anterior. */
 export function useNavegacion() {

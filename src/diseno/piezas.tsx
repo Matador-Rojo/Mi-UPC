@@ -3,13 +3,12 @@ import {
 	Animated,
 	Pressable,
 	StyleSheet,
-	Switch,
 	useWindowDimensions,
 	View,
 	type StyleProp,
 	type ViewStyle,
 } from 'react-native';
-import { ConAnimaciones, suave } from './animacion';
+import { ConAnimaciones, frena, rebote, suave } from './animacion';
 import { Dibujo, type NombreDibujo } from './Dibujo';
 import { Icono, type NombreIcono } from './Icono';
 import { iconoDeCurso, nivelDeIngles } from './iconosCurso';
@@ -323,14 +322,49 @@ export function Fila({
 	);
 }
 
+/** Interruptor propio: la perilla se estira mientras cruza. El toque lo recibe la fila entera. */
 function Interruptor({ activo }: { activo: boolean }) {
-	const { C } = useColores();
+	const { C, s } = useEstilos(estilos);
+	const anima = useContext(ConAnimaciones);
+	const [avance] = useState(() => new Animated.Value(activo ? 1 : 0));
+	useEffect(() => {
+		const cambio = Animated.timing(avance, {
+			toValue: activo ? 1 : 0,
+			duration: anima ? 300 : 0,
+			easing: frena,
+			useNativeDriver: true,
+		});
+		cambio.start();
+		return () => cambio.stop();
+	}, [activo, anima, avance]);
 	return (
-		<View pointerEvents="none" importantForAccessibility="no-hide-descendants">
-			<Switch
-				value={activo}
-				trackColor={{ false: C.linea, true: C.boton }}
-				thumbColor={activo ? C.sobreBoton : C.suave}
+		<View
+			style={[s.interruptor, { backgroundColor: C.linea }]}
+			pointerEvents="none"
+			importantForAccessibility="no-hide-descendants"
+		>
+			<Animated.View style={[s.encendido, { backgroundColor: C.boton, opacity: avance }]} />
+			<Animated.View
+				style={[
+					s.perilla,
+					{
+						backgroundColor: activo ? C.sobreBoton : C.suave,
+						transform: [
+							{
+								translateX: avance.interpolate({
+									inputRange: [0, 1],
+									outputRange: [0, 20],
+								}),
+							},
+							{
+								scaleX: avance.interpolate({
+									inputRange: [0, 0.5, 1],
+									outputRange: [1, 1.35, 1],
+								}),
+							},
+						],
+					},
+				]}
 			/>
 		</View>
 	);
@@ -347,7 +381,7 @@ export function Etiqueta({
 	tono?: TonoEtiqueta;
 	visto?: boolean;
 }) {
-	const { modo, C, s } = useEstilos(estilos);
+	const { modo, C } = useColores();
 	const [fondo, letra] = {
 		gris: [C.linea, C.suave],
 		bien: [C.bienSuave, C.bien],
@@ -357,9 +391,48 @@ export function Etiqueta({
 	}[tono];
 	return (
 		<Pastilla texto={texto} fondo={fondo} letra={letra}>
-			{visto && <View style={[s.check, { borderColor: letra }]} />}
+			{visto && <CheckDibujado color={letra} />}
 		</Pastilla>
 	);
+}
+
+/** El check se dibuja solo la primera vez que se ve. */
+function CheckDibujado({ color }: { color: string }) {
+	const { s } = useEstilos(estilos);
+	const avance = useAparece(420, 380);
+	return (
+		<Animated.View
+			style={[
+				s.check,
+				{
+					borderColor: color,
+					opacity: avance.interpolate({
+						inputRange: [0, 0.3, 1],
+						outputRange: [0, 1, 1],
+					}),
+					transform: [{ rotate: '45deg' }, { scale: avance }],
+				},
+			]}
+		/>
+	);
+}
+
+/** De 0 a 1 una sola vez, al aparecer; sin animaciones, ya está en 1. */
+export function useAparece(espera: number, duration: number) {
+	const anima = useContext(ConAnimaciones);
+	const [avance] = useState(() => new Animated.Value(anima ? 0 : 1));
+	useEffect(() => {
+		const cambio = Animated.timing(avance, {
+			toValue: 1,
+			delay: anima ? espera : 0,
+			duration: anima ? duration : 0,
+			easing: rebote,
+			useNativeDriver: true,
+		});
+		cambio.start();
+		return () => cambio.stop();
+	}, [anima, avance, espera, duration]);
+	return avance;
 }
 
 /** Etiqueta con colores sueltos, para lo que va sobre el color de un curso. */
@@ -431,29 +504,66 @@ type AccesoRapido = {
 	tono: NombreTono;
 	onPress: () => void;
 };
+/** Su ícono se hunde al tocarlo y vuelve con un rebote. */
+function Acceso({ icono, nombre, tono, onPress }: AccesoRapido) {
+	const { s } = useEstilos(estilos);
+	const anima = useContext(ConAnimaciones);
+	const [hundido] = useState(() => new Animated.Value(0));
+	const mover = (toValue: number) =>
+		Animated.timing(hundido, {
+			toValue,
+			duration: !anima ? 0 : toValue ? 90 : 520,
+			easing: toValue ? frena : rebote,
+			useNativeDriver: true,
+		}).start();
+	return (
+		<Pressable
+			onPress={onPress}
+			onPressIn={() => mover(1)}
+			onPressOut={() => mover(0)}
+			style={s.acceso}
+			accessibilityRole="button"
+		>
+			<Animated.View
+				style={{
+					transform: [
+						{
+							scale: hundido.interpolate({
+								inputRange: [0, 1],
+								outputRange: [1, 0.86],
+							}),
+						},
+						{
+							rotate: hundido.interpolate({
+								inputRange: [0, 1],
+								outputRange: ['0deg', '-7deg'],
+							}),
+						},
+					],
+				}}
+			>
+				<CuadroIcono icono={icono} tono={tono} tam={62} />
+			</Animated.View>
+			<T
+				l="chicoFuerte"
+				numberOfLines={2}
+				style={s.accesoNombre}
+				// Más grande partiría palabras como «Internacional».
+				maxFontSizeMultiplier={1}
+			>
+				{nombre}
+			</T>
+		</Pressable>
+	);
+}
+
 /** Cuatro accesos en fila: el ícono y su nombre debajo. Con menos, los que hay no se estiran. */
 export function Accesos({ accesos }: { accesos: AccesoRapido[] }) {
 	const { s } = useEstilos(estilos);
 	return (
 		<View style={s.accesos}>
-			{accesos.map(({ icono, nombre, tono, onPress }) => (
-				<Pressable
-					key={nombre}
-					onPress={onPress}
-					style={({ pressed }) => [s.acceso, pressed && s.presionado]}
-					accessibilityRole="button"
-				>
-					<CuadroIcono icono={icono} tono={tono} tam={62} />
-					<T
-						l="chicoFuerte"
-						numberOfLines={2}
-						style={s.accesoNombre}
-						// Más grande partiría palabras como «Internacional».
-						maxFontSizeMultiplier={1}
-					>
-						{nombre}
-					</T>
-				</Pressable>
+			{accesos.map((acceso) => (
+				<Acceso key={acceso.nombre} {...acceso} />
 			))}
 			{Array.from({ length: 4 - accesos.length }, (_, i) => (
 				<View key={i} style={s.acceso} />
@@ -588,7 +698,16 @@ const estilos = enModos((C) =>
 			marginHorizontal: 2,
 			borderRightWidth: 2.5,
 			borderBottomWidth: 2.5,
-			transform: [{ rotate: '45deg' }],
+		},
+		interruptor: { width: 52, height: 32, borderRadius: 16, overflow: 'hidden' },
+		encendido: { ...StyleSheet.absoluteFill },
+		perilla: {
+			position: 'absolute',
+			left: 4,
+			top: 4,
+			width: 24,
+			height: 24,
+			borderRadius: 12,
 		},
 		segmentos: {
 			flexDirection: 'row',

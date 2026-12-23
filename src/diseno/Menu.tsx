@@ -1,23 +1,27 @@
 import { BlurView } from 'expo-blur';
 import { useContext, useEffect, useState, type ComponentRef, type RefObject } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+	Animated,
+	PanResponder,
+	Platform,
+	Pressable,
+	StyleSheet,
+	useWindowDimensions,
+	View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConNavidad } from '../navidad/ajuste';
 import { NieveEnMenu } from '../navidad/NieveEnMenu';
-import { ConAnimaciones, Entrada, frena, rebote, tramo } from './animacion';
+import { ConAnimaciones, Entrada, frena, tramo } from './animacion';
 import { Dibujo } from './Dibujo';
-import { Icono, type NombreIcono } from './Icono';
+import { IconoMenu } from './IconoMenu';
 import { L } from './letras';
 import { enModos, useEstilos } from './tema';
 import { T } from './Texto';
 
 export type Seccion = 'Inicio' | 'Cursos' | 'Académico' | 'Servicios';
-export const SECCIONES: { nombre: Seccion; icono: NombreIcono }[] = [
-	{ nombre: 'Inicio', icono: 'house' },
-	{ nombre: 'Cursos', icono: 'books' },
-	{ nombre: 'Académico', icono: 'graduation-cap' },
-	{ nombre: 'Servicios', icono: 'squares-four' },
-];
+export const SECCIONES: Seccion[] = ['Inicio', 'Cursos', 'Académico', 'Servicios'];
+const ULTIMA = SECCIONES.length - 1;
 
 const ALTO = 70;
 const RELLENO = 6;
@@ -26,7 +30,13 @@ export const ESPACIO_MENU = ALTO + 14;
 /** Antes de Android 12 el desenfoque es lento: la barra va casi opaca. */
 const CRISTAL = Platform.OS !== 'android' || Number(Platform.Version) >= 31;
 
-/** Menú flotante de cristal: la sección abierta se estira con su nombre. El TIU va aparte porque se abre a pantalla completa. */
+/** Lo que pasa por detrás del menú se pierde de a poco en el fondo. Va debajo de los avisos, para no opacarlos. */
+export function Niebla() {
+	const { s } = useEstilos(estilos);
+	return <View style={s.niebla} />;
+}
+
+/** Menú flotante borroso: la pastilla viaja hasta la sección abierta o sigue al dedo. El TIU va aparte porque se abre a pantalla completa. */
 export function Menu({
 	seccion,
 	detras,
@@ -65,6 +75,37 @@ export function Menu({
 		cerrada = width < 370 ? 41 : angosto ? 44 : 50;
 	const barra = Math.min(width - 2 * margen, 460) - ALTO - aire;
 	const abierta = barra - 2 * RELLENO - 3 * cerrada;
+	// En Android, `expo-blur` lee la intensidad antes de saber qué desenfocar y se queda con la de fábrica, muy suave: hay que cambiársela después.
+	const [enlazado, setEnlazado] = useState(false);
+	useEffect(() => {
+		const cuadro = requestAnimationFrame(() => setEnlazado(true));
+		return () => cancelAnimationFrame(cuadro);
+	}, []);
+	const elegida = SECCIONES.indexOf(seccion);
+	const {
+		delante,
+		detras: cola,
+		apuntada,
+		arrastre,
+	} = usePastilla(elegida, [barra, (width - barra - aire - ALTO) / 2], cerrada, (i) =>
+		onSeccion(SECCIONES[i])
+	);
+	/** La cola llega después que la punta: entre las dos, la pastilla se estira como una gota. */
+	const salto = Animated.subtract(delante, cola);
+	const izquierda = Animated.add(
+		RELLENO,
+		Animated.multiply(
+			cerrada,
+			Animated.add(
+				cola,
+				salto.interpolate({ inputRange: [-ULTIMA, 0, 1], outputRange: [-ULTIMA, 0, 0] })
+			)
+		)
+	);
+	const estirada = salto.interpolate({
+		inputRange: [-ULTIMA, 0, ULTIMA],
+		outputRange: [abierta + ULTIMA * cerrada, abierta, abierta + ULTIMA * cerrada],
+	});
 	return (
 		<Animated.View
 			style={[
@@ -88,24 +129,32 @@ export function Menu({
 			importantForAccessibility={oculto ? 'no-hide-descendants' : 'auto'}
 		>
 			<View style={[s.barra, { width: barra }]}>
-				{CRISTAL && modo !== 'negro' && (
+				{CRISTAL && (
 					<BlurView
 						blurTarget={detras}
 						blurMethod="dimezisBlurViewSdk31Plus"
 						tint={modo === 'claro' ? 'light' : 'dark'}
-						intensity={30}
-						blurReductionFactor={1.6}
+						// La intensidad es el tinte; dividida entre el factor, cuánto desenfoca.
+						intensity={enlazado ? 30 : 31}
+						blurReductionFactor={0.6}
 						style={s.cristal}
 					/>
 				)}
 				<View style={s.tinte} />
-				<View style={s.opciones} accessibilityRole="tablist">
-					{SECCIONES.map(({ nombre, icono }) => (
+				<View style={s.opciones} accessibilityRole="tablist" {...arrastre}>
+					<Animated.View style={[s.pastilla, { left: izquierda, width: estirada }]} />
+					{SECCIONES.map((nombre, i) => (
 						<Opcion
 							key={nombre}
 							nombre={nombre}
-							icono={icono}
-							abierta={nombre === seccion}
+							abierta={i === elegida}
+							pintada={i === apuntada}
+							// Cuánto le toca de la pastilla: 1 cuando está encima.
+							cerca={delante.interpolate({
+								inputRange: [i - 1, i, i + 1],
+								outputRange: [0, 1, 0],
+								extrapolate: 'clamp',
+							})}
 							anchos={[cerrada, abierta]}
 							onPress={() => onSeccion(nombre)}
 						/>
@@ -129,36 +178,75 @@ export function Menu({
 	);
 }
 
+/** Dónde va la pastilla: viaja a la sección elegida o sigue al dedo, y al soltarla abre la más cercana. */
+function usePastilla(
+	elegida: number,
+	/** Ancho de la barra y dónde empieza en la pantalla. */
+	[barra, izquierda]: [number, number],
+	cerrada: number,
+	onElegir: (i: number) => void
+) {
+	const anima = useContext(ConAnimaciones);
+	const [delante] = useState(() => new Animated.Value(elegida));
+	const [detras] = useState(() => new Animated.Value(elegida));
+	/** La que está bajo el dedo; `null` si no se arrastra. */
+	const [bajoElDedo, setBajoElDedo] = useState<number | null>(null);
+	const arrastrando = bajoElDedo !== null;
+	useEffect(() => {
+		if (arrastrando) return;
+		const ir = (valor: Animated.Value, duration: number) =>
+			Animated.timing(valor, {
+				toValue: elegida,
+				duration: anima ? duration : 0,
+				easing: frena,
+				// Mueve anchos: el motor nativo no puede. Son pocas piezas y medio segundo.
+				useNativeDriver: false,
+			});
+		const viaje = Animated.parallel([ir(delante, 420), ir(detras, 620)]);
+		viaje.start();
+		return () => viaje.stop();
+	}, [elegida, arrastrando, anima, delante, detras]);
+
+	const { panHandlers } = PanResponder.create({
+		// Un toque sigue siendo un toque: solo es arrastre si el dedo se va de costado.
+		onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
+			Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy),
+		onPanResponderMove: (_, { moveX }) => {
+			const orilla = RELLENO + cerrada / 2;
+			const parte = (moveX - izquierda - orilla) / (barra - 2 * orilla);
+			const p = Math.min(1, Math.max(0, parte)) * ULTIMA;
+			delante.setValue(p);
+			detras.setValue(p);
+			setBajoElDedo(Math.round(p));
+		},
+		onPanResponderRelease: () => {
+			setBajoElDedo(null);
+			if (bajoElDedo !== null) onElegir(bajoElDedo);
+		},
+		onPanResponderTerminate: () => setBajoElDedo(null),
+	});
+	return { delante, detras, apuntada: bajoElDedo ?? elegida, arrastre: panHandlers };
+}
+
 function Opcion({
 	nombre,
-	icono,
 	abierta,
+	pintada,
+	cerca,
 	anchos,
 	onPress,
 }: {
 	nombre: Seccion;
-	icono: NombreIcono;
 	abierta: boolean;
+	pintada: boolean;
+	cerca: Animated.AnimatedInterpolation<number>;
 	anchos: [number, number];
 	onPress: () => void;
 }) {
 	const { C, s } = useEstilos(estilos);
-	const anima = useContext(ConAnimaciones);
-	const [avance] = useState(() => new Animated.Value(abierta ? 1 : 0));
-	useEffect(() => {
-		// El ancho no lo puede mover el motor nativo; son cuatro piezas chicas y medio segundo.
-		const cambio = Animated.timing(avance, {
-			toValue: abierta ? 1 : 0,
-			duration: anima ? 560 : 0,
-			easing: rebote,
-			useNativeDriver: false,
-		});
-		cambio.start();
-		return () => cambio.stop();
-	}, [abierta, anima, avance]);
 	return (
 		<Animated.View
-			style={{ width: avance.interpolate({ inputRange: [0, 1], outputRange: anchos }) }}
+			style={{ width: cerca.interpolate({ inputRange: [0, 1], outputRange: anchos }) }}
 		>
 			<Pressable
 				onPress={onPress}
@@ -169,18 +257,15 @@ function Opcion({
 				accessibilityState={{ selected: abierta }}
 				accessibilityLabel={nombre}
 			>
-				<Animated.View style={[s.pastilla, { opacity: avance }]} />
-				<Icono
-					n={icono}
-					tam={abierta ? 25 : 26}
-					color={abierta ? C.menu.iconoAbierta : C.menu.icono}
-					relleno={abierta}
-				/>
+				<IconoMenu n={nombre} pintado={pintada} tam={26} />
 				<Animated.View
 					style={{
-						opacity: avance,
+						opacity: cerca.interpolate({
+							inputRange: [0, 0.45, 1],
+							outputRange: [0, 0, 1],
+						}),
 						overflow: 'hidden',
-						maxWidth: avance.interpolate({
+						maxWidth: cerca.interpolate({
 							inputRange: [0, 1],
 							outputRange: [0, anchos[1] - 34],
 						}),
@@ -211,6 +296,15 @@ const estilos = enModos((C, modo) =>
 			justifyContent: 'center',
 		},
 		barra: { height: ALTO, borderRadius: ALTO / 2, boxShadow: C.menu.sombra },
+		niebla: {
+			position: 'absolute',
+			left: 0,
+			right: 0,
+			bottom: 0,
+			height: ALTO + 80,
+			pointerEvents: 'none',
+			backgroundImage: `linear-gradient(rgba(${C.menu.niebla}, 0), rgba(${C.menu.niebla}, 0.72))`,
+		},
 		cristal: { ...StyleSheet.absoluteFill, borderRadius: ALTO / 2, overflow: 'hidden' },
 		tinte: {
 			...StyleSheet.absoluteFill,
@@ -227,7 +321,9 @@ const estilos = enModos((C, modo) =>
 			justifyContent: 'center',
 		},
 		pastilla: {
-			...StyleSheet.absoluteFill,
+			position: 'absolute',
+			top: RELLENO,
+			bottom: RELLENO,
 			borderRadius: ALTO / 2 - RELLENO,
 			backgroundColor: C.menu.abierta,
 		},

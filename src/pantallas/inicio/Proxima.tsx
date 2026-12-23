@@ -1,9 +1,9 @@
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Aro } from '../../diseno/Aro';
 import { Dibujo } from '../../diseno/Dibujo';
 import { Icono, type NombreIcono } from '../../diseno/Icono';
 import { L } from '../../diseno/letras';
-import { SignoCurso } from '../../diseno/piezas';
+import { SignoCurso, useAparece } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useTonoCurso } from '../../diseno/tonos';
@@ -75,6 +75,18 @@ function DeHoy({
 	const tono = useTonoCurso()(clase.curso);
 	const lugar = clase.aula ?? 'Virtual';
 	const { cifra, unidad, parte } = reloj(clase, faltan);
+	const aparece = useAparece(500, 900);
+	/** El ícono del curso se balancea una vez al abrir la app. */
+	const gesto = {
+		transform: [
+			{
+				rotate: aparece.interpolate({
+					inputRange: [0, 0.35, 0.7, 1],
+					outputRange: ['0deg', '-16deg', '10deg', '0deg'],
+				}),
+			},
+		],
+	};
 	const pabellon = pabellonDe(clase);
 	const donde = clase.aula
 		? pabellon
@@ -99,7 +111,9 @@ function DeHoy({
 			<View style={s.arriba}>
 				<View style={s.todo}>
 					<View style={s.curso}>
-						<SignoCurso curso={clase.curso} tam={24} color={tono.cifra} />
+						<Animated.View style={gesto}>
+							<SignoCurso curso={clase.curso} tam={24} color={tono.cifra} />
+						</Animated.View>
 						<T l="tarjeta" color={tono.sobre} style={s.todo} numberOfLines={2}>
 							{tituloDe(clase)}
 						</T>
