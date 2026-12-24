@@ -15,18 +15,21 @@ import { type ListaCompaneros } from './AulaDeCursos';
 export function Companeros({
 	curso,
 	leer,
+	guardados,
 	preparados,
 	onVolver,
 }: {
 	curso: CursoCiclo;
 	leer: (c: CursoCiclo) => Promise<Companero[]>;
+	/** Los de la última vez: salen al instante y sin internet. */
+	guardados: Companero[];
 	preparados?: ListaCompaneros;
 	onVolver: () => void;
 }) {
 	const { C, s } = useEstilos(estilos);
 	const [busca, setBusca] = useState('');
 	const { copiado, copiar } = useCopiar();
-	const lectura = useCompaneros(curso, leer, !preparados);
+	const lectura = useCompaneros(curso, leer, guardados, !preparados);
 	const { todos, leyendo, error, reintentar } = preparados ?? lectura;
 	const correos = todos
 		.map((c) => c.correo)
@@ -104,20 +107,26 @@ export function Companeros({
 	);
 }
 
-/** Son datos de otras personas: se leen cada vez y no quedan en el teléfono. */
+/** Muestra los guardados y los pone al día por detrás. Si eso falla, quedan los guardados. */
 function useCompaneros(
 	curso: CursoCiclo,
 	leer: (c: CursoCiclo) => Promise<Companero[]>,
+	guardados: Companero[],
 	activo: boolean
 ) {
-	const [estado, setEstado] = useState<{ todos: Companero[]; error: string | null } | null>(null);
+	const [estado, setEstado] = useState<{ todos: Companero[]; error: string | null } | null>(() =>
+		guardados.length ? { todos: guardados, error: null } : null
+	);
 	const [intento, setIntento] = useState(0);
 	useEffect(() => {
 		if (!activo) return;
 		let vigente = true;
 		leer(curso)
-			.then((todos) => vigente && setEstado({ todos, error: null }))
-			.catch((x: Error) => vigente && setEstado({ todos: [], error: x.message }));
+			.then(
+				(todos) =>
+					vigente && setEstado((e) => (todos.length || !e ? { todos, error: null } : e))
+			)
+			.catch((x: Error) => vigente && setEstado((e) => e ?? { todos: [], error: x.message }));
 		return () => void (vigente = false);
 		// Se lee al entrar y al reintentar, no cada vez que se actualizan los datos del curso.
 		// eslint-disable-next-line react-hooks/exhaustive-deps

@@ -126,9 +126,9 @@ sha256sum -c MiUPC-1.2.5.apk.sha256
 ## Tus datos
 
 - **Sin servidor propio.** Tu teléfono habla directo con Microsoft y con la UPC. Nadie en medio guarda tu información.
-- **Correos de Inglés.** Se buscan en el directorio de la UPC, en Outlook, con tu misma sesión. La app no abre ni lee tu correo, y solo guarda el del docente.
+- **Correos de Inglés.** Se buscan en el directorio de la UPC, en Outlook, con tu misma sesión. La app no abre ni lee tu correo.
 - **Tu contraseña no pasa por la app.** La escribes en la página de Microsoft. La app nunca la lee ni la guarda.
-- **Guardados y cifrados en tu teléfono.** Tu horario, tus notas y tus cursos quedan en una base cifrada. Se borran al cerrar sesión.
+- **Guardados y cifrados en tu teléfono.** Tu horario, tus notas, tus cursos y la lista de tus compañeros quedan en una base cifrada. Se borran al cerrar sesión.
 - **Tu foto no sale del teléfono.** Si la cambias, la revisión se hace ahí mismo, sin internet.
 - **Sin publicidad ni seguimiento.** Solo si envías un reporte salen tu texto, tus fotos, la versión, el modelo del teléfono y un registro técnico que puedes leer antes. Llegan a [Sentry](https://sentry.io).
 
@@ -247,7 +247,7 @@ Además de la huella, el módulo de Android exige que el APK esté firmado con l
 | Clave                                         | Contenido                                                             | Se borra al cerrar sesión |
 | --------------------------------------------- | --------------------------------------------------------------------- | ------------------------- |
 | `datos-v1`                                    | Perfil, horario, historial, ciclo y última actualización              | Sí                        |
-| `cursos:<usuario>…`                           | Cursos, contenido, entregas y docente de Inglés                       | Sí                        |
+| `cursos:<usuario>…`                           | Cursos, contenido, entregas, compañeros y docente de Inglés           | Sí                        |
 | `avisos-vistos`, `avisos-borrados`            | Avisos de la campana que ya abriste o borraste                        | Sí                        |
 | `foto:<usuario>`                              | Foto que elegiste para el TIU                                         | No                        |
 | `foto-upc:v1:<usuario>`                       | Foto aprobada por la UPC                                              | No                        |
@@ -256,7 +256,7 @@ Además de la huella, el módulo de Android exige que el APK esté firmado con l
 | `avisos-telefono`, `avisar-version`           | Qué avisos activaste                                                  | No                        |
 | `registro-eventos:v1`                         | Últimos 80 eventos técnicos, sin correos, códigos ni claves de acceso | No                        |
 
-La clave de la base está en el almacén seguro de Android y las copias de seguridad del sistema están desactivadas. La lista de compañeros de un curso se lee cada vez y no se guarda.
+La clave de la base está en el almacén seguro de Android y las copias de seguridad del sistema están desactivadas. La lista de compañeros se renueva una vez al día y la de un curso que ya no llevas se borra al mes.
 
 </details>
 

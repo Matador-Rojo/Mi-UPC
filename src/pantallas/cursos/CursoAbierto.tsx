@@ -12,8 +12,9 @@ import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useTonoCurso } from '../../diseno/tonos';
 import { evaluadoDe, esIngles, NOTA_APROBATORIA, promedio, type CursoCiclo } from '../../upc/ciclo';
-import { type Companero } from '../../upc/companeros';
-import { type Clase } from '../../upc/miupc';
+import { claveCurso, type Companero } from '../../upc/companeros';
+import { companerosGuardados } from '../../upc/datosLocales';
+import { type Alumno, type Clase } from '../../upc/miupc';
 import { Asistencia } from './Asistencia';
 import { AsistenciaIngles } from './AsistenciaIngles';
 import { type ListaCompaneros } from './AulaDeCursos';
@@ -36,6 +37,7 @@ const PARTES: [Parte, string][] = [
 ];
 
 export type PropsCurso = {
+	alumno: Alumno;
 	leerCompaneros: (c: CursoCiclo) => Promise<Companero[]>;
 	companerosPreparados?: ListaCompaneros;
 	curso: CursoCiclo;
@@ -57,6 +59,7 @@ export type PropsCurso = {
 
 /** Todo lo de un curso: cómo vas, su contenido, sus notas, cuándo toca y tus faltas. */
 export function CursoAbierto({
+	alumno,
 	leerCompaneros,
 	companerosPreparados,
 	curso: c,
@@ -78,6 +81,7 @@ export function CursoAbierto({
 			<Companeros
 				curso={c}
 				leer={leerCompaneros}
+				guardados={companerosGuardados(alumno.codUsuario, claveCurso(c))?.todos ?? []}
 				preparados={companerosPreparados}
 				onVolver={() => setConCompaneros(false)}
 			/>

@@ -8,8 +8,16 @@ import { limpiarBandeja, programarAvisos } from '../telefono/avisosTelefono';
 import { registrar } from '../telefono/registro';
 import { comprobarRelojTiu } from '../telefono/relojTiu';
 import { leerCiclo, notasNuevas, type CursoCiclo } from '../upc/ciclo';
-import { leerCompaneros } from '../upc/companeros';
-import { borrarDatos, guardarDatos, guardados, type Datos } from '../upc/datosLocales';
+import { claveCurso, leerCompaneros } from '../upc/companeros';
+import {
+	borrarDatos,
+	guardarCompaneros,
+	guardarDatos,
+	guardados,
+	leidosHoy,
+	olvidarCompanerosViejos,
+	type Datos,
+} from '../upc/datosLocales';
 import { tieneFoto, useFotoAlumno } from '../upc/fotoAlumno';
 import { FotosUpc } from '../upc/FotosUpc';
 import { leerIngles } from '../upc/ingles';
@@ -142,6 +150,7 @@ export function useSesion() {
 					...(base.notasNuevas ?? []),
 				].slice(0, 20),
 			});
+			void descargarCompaneros(p, perfil, ciclo.cursos ?? []);
 			if (pendientes.length) registrar('MiUPC', `Sin actualizar: ${pendientes.join(', ')}`);
 		} catch (x) {
 			if (permiso.current !== p) return;
@@ -168,6 +177,21 @@ export function useSesion() {
 		if (p && p.vence > Date.now() + MINUTO) void actualizar(p, false);
 		else acceder(datos ? 'silencioso' : 'visible');
 	}
+	/** Las de todos los cursos, una vez al día y de una en una: nadie las espera. */
+	async function descargarCompaneros(p: Permiso, perfil: Vivo['perfil'], cursos: CursoCiclo[]) {
+		olvidarCompanerosViejos(p.codigo);
+		for (const curso of cursos) {
+			if (leidosHoy(p.codigo, claveCurso(curso))) continue;
+			try {
+				const todos = await leerCompaneros(p, perfil, curso);
+				if (permiso.current !== p) return; // Cerró sesión mientras llegaban.
+				guardarCompaneros(p.codigo, claveCurso(curso), todos);
+			} catch (x) {
+				registrar('MiUPC', `Compañeros sin descargar: ${(x as Error).message}`);
+				return;
+			}
+		}
+	}
 	/** Renueva la sesión si hace falta antes de pedir la lista. */
 	async function companeros(curso: CursoCiclo, repetir = true) {
 		const { current } = vivo;
@@ -180,7 +204,10 @@ export function useSesion() {
 					});
 		if (!v) throw new ErrorUpc('No se pudo entrar a Mi UPC. Intenta de nuevo.');
 		try {
-			return await leerCompaneros(v.permiso, v.perfil, curso);
+			const todos = await leerCompaneros(v.permiso, v.perfil, curso);
+			if (permiso.current === v.permiso)
+				guardarCompaneros(v.permiso.codigo, claveCurso(curso), todos);
+			return todos;
 		} catch (x) {
 			registrar('MiUPC', `Error al leer compañeros: ${(x as Error).message}`);
 			if (!(x instanceof ErrorSesion) || !repetir) throw x;

@@ -10,7 +10,6 @@ import {
 	leerCompanerosIngles,
 	leerInglesEnElAula,
 } from '../../upc/ingles';
-import { type Alumno } from '../../upc/miupc';
 import { useCursosDelAula, type ListaCompaneros } from './AulaDeCursos';
 import { CursoAbierto, type PropsCurso } from './CursoAbierto';
 
@@ -24,7 +23,6 @@ export function InglesAbierto({
 	contactos,
 	...resto
 }: PropsCurso & {
-	alumno: Alumno;
 	contenido: CursoAula;
 	contactos?: { docentes: Profesor[]; companeros: ListaCompaneros };
 }) {
@@ -48,9 +46,10 @@ export function InglesAbierto({
 		<>
 			<CursoAbierto
 				{...resto}
+				alumno={alumno}
 				contenido={contenido}
 				curso={{ ...curso, profesores, asistencia, tramos }}
-				buscandoClases={leyendo || !!contactos?.companeros.leyendo}
+				buscandoClases={leyendo || resto.buscandoClases}
 				avisoAsistencia={leyendo ? 'Buscando tu asistencia en el aula virtual…' : error}
 				leerCompaneros={() => new Promise((listo, fallo) => setEspera({ listo, fallo }))}
 				companerosPreparados={contactos?.companeros}

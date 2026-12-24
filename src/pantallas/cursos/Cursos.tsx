@@ -76,8 +76,12 @@ export function Cursos({
 		return !suyas || (esIngles(c.nombre) && !suyas.length) ? null : suyas;
 	};
 	const contenido = abierto && aula.find((a) => mismoCurso(a.nombre, abierto.nombre));
+	/** Las clases de inglés llegan del aula virtual, después que las demás. */
+	const buscandoClases = leyendo || !!contactos?.companeros.leyendo;
 	const comunes = {
+		alumno: datos.alumno,
 		leerCompaneros,
+		buscandoClases: !!abierto && esIngles(abierto.nombre) && buscandoClases,
 		origen,
 		clases: abierto ? clasesDe(abierto) : null,
 		leyendo,
@@ -99,7 +103,6 @@ export function Cursos({
 						<InglesAbierto
 							{...comunes}
 							key={contenido.id}
-							alumno={datos.alumno}
 							curso={abierto}
 							contenido={contenido}
 							contactos={contactos?.id === contenido.id ? contactos : undefined}
@@ -124,7 +127,12 @@ export function Cursos({
 									<TarjetaCurso
 										key={c.codigo}
 										curso={c}
-										cuando={cuandoToca(clasesDe(c), ahora)}
+										cuando={
+											cuandoToca(clasesDe(c), ahora) ??
+											(esIngles(c.nombre) && buscandoClases
+												? 'Buscando tus clases…'
+												: null)
+										}
 										onAbrir={(desde) => {
 											setOrigen(desde);
 											onElegir(c.nombre);
