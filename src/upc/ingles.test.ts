@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+	aClasesIngles,
 	aCompanerosIngles,
 	aInglesEnElAula,
 	aNotasIngles,
@@ -246,4 +247,31 @@ test('inglés: las sesiones siguen el calendario del curso, sean cuales sean sus
 	]);
 	// Solo sábados.
 	assert.deepEqual(fechas([7, 14], ['PA W1 S1', 'PA W2 S1']), ['2026-11-14', '2026-11-07']);
+});
+
+test('clases de inglés: salen del calendario del aula, sin repetir y sin las incompletas', () => {
+	const evento = (dia: number, location: string | null) => ({
+		location,
+		start: new Date(2026, 10, dia, 9).toISOString(),
+		end: new Date(2026, 10, dia, 11).toISOString(),
+	});
+	const clases = aClasesIngles(
+		{
+			clases: [
+				evento(2, 'Class for Teams'),
+				evento(4, 'B-201'),
+				evento(4, 'B-201'),
+				{ start: 'x' },
+			],
+		},
+		'INGLÉS 3'
+	);
+	assert.deepEqual(
+		clases.map((c) => [c.curso, c.fecha, c.inicio, c.fin, c.modalidad]),
+		[
+			['Inglés 3', '2026-11-02', '09:00', '11:00', 'Virtual'],
+			['Inglés 3', '2026-11-04', '09:00', '11:00', 'B-201'],
+		]
+	);
+	assert.deepEqual(aClasesIngles({ clases: null }, 'INGLÉS 3'), []);
 });

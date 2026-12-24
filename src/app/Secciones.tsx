@@ -9,7 +9,7 @@ import { type Sesion } from './useSesion';
 /** Las cuatro secciones del menú. */
 export function Secciones({
 	datos,
-	sesion: { refresco, foto, falla, companeros, guardarClasesIngles },
+	sesion: { refresco, foto, falla, companeros },
 	navegacion: { seccion, curso, setCurso, abrir, irA },
 }: {
 	datos: Datos;
@@ -24,7 +24,6 @@ export function Secciones({
 					foto={foto.foto}
 					refresco={refresco}
 					sinInternet={!!falla?.sinRed}
-					onClasesIngles={guardarClasesIngles}
 					onPerfil={() => abrir('Perfil')}
 					onAvisos={() => abrir('Avisos')}
 					onHorario={() => abrir('Horario')}

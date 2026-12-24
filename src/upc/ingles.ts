@@ -25,6 +25,7 @@ import {
 	sumarDias,
 	texto,
 	type Acceso,
+	type Clase,
 	type Fila,
 } from './miupc.ts';
 
@@ -265,6 +266,29 @@ export function participaciones({ notas, tramos }: CursoCiclo, hoy: string) {
 /** Si el aula no dice a qué participación cuenta cada clase, van todas. */
 export const clasesDeParticipacion = (asistencia: Asistida[], sigla?: string | null) =>
 	asistencia.filter((a) => !a.sigla || !sigla || a.sigla === sigla);
+
+/** Sus clases, del calendario del aula: Mi UPC no las pone en el horario. Vacía si no se pudieron leer. */
+export function aClasesIngles(datos: any, curso: string): Clase[] {
+	const clases = new Map<string, Clase>();
+	for (const x of lista(datos?.clases)) {
+		const { fecha, hora } = cuandoFue(new Date(String(x.start)));
+		const fin = cuandoFue(new Date(String(x.end))).hora;
+		if (!fecha || !hora || !fin) continue;
+		const lugar = texto(x.location);
+		// La clase en marcha llega dos veces: como pasada y como próxima.
+		clases.set(`${fecha} ${hora}`, {
+			fecha,
+			inicio: hora,
+			fin,
+			curso: enFrase(curso.trim()),
+			aula: null,
+			edificio: null,
+			campus: null,
+			modalidad: !lugar || /class|teams|zoom|virtual/i.test(lugar) ? 'Virtual' : lugar,
+		});
+	}
+	return [...clases.values()];
+}
 
 const lista = (v: unknown): Fila[] => (Array.isArray(v) ? v.filter(objeto) : []);
 const nombreDe = (u: any, separador: string, ...partes: ('given' | 'family')[]) =>

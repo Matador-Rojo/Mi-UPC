@@ -58,6 +58,7 @@ Las capturas usan datos inventados. El TIU no aparece porque la app no deja capt
 - **Simulador de promedio.** Pon las notas que esperas y mira cuánto necesitas en lo que queda.
 - **Faltas claras.** Cuántas llevas, cuántas te quedan y la fecha de cada una, con un color que te avisa antes de llegar al límite.
 - **Inglés como los demás cursos.** Notas, docente, horario, faltas por participación y compañeros con su correo.
+- **Portal sin entrar a cada rato.** Trámites, pagos y reservas se abren con tu misma sesión, que se renueva sola al entrar y al volver a la app.
 - **Avisos en tu teléfono.** Clases, exámenes, entregas, pagos y versiones nuevas. Empiezan apagados y tú eliges cuáles. Los de la campana se borran jalándolos.
 - **Se actualiza desde la app.** Te cuenta qué trae la versión nueva, comprueba que sea auténtica y la instala cuando tú lo pides.
 - **Informar un problema.** Manda un error o una idea con fotos desde la misma app, sin tu nombre ni tu código.
@@ -113,12 +114,12 @@ Cada versión publica la huella SHA-256 de su APK. Compárala con la de tu desca
 
 ```powershell
 # Windows
-Get-FileHash .\MiUPC-1.2.5.apk -Algorithm SHA256
+Get-FileHash .\MiUPC-1.2.6.apk -Algorithm SHA256
 ```
 
 ```bash
 # Linux
-sha256sum -c MiUPC-1.2.5.apk.sha256
+sha256sum -c MiUPC-1.2.6.apk.sha256
 ```
 
 </details>
@@ -126,9 +127,9 @@ sha256sum -c MiUPC-1.2.5.apk.sha256
 ## Tus datos
 
 - **Sin servidor propio.** Tu teléfono habla directo con Microsoft y con la UPC. Nadie en medio guarda tu información.
-- **Correos de Inglés.** Se buscan en el directorio de la UPC, en Outlook, con tu misma sesión. La app no abre ni lee tu correo, y solo guarda el del docente.
+- **Correos de Inglés.** Se buscan en el directorio de la UPC, en Outlook, con tu misma sesión. La app no abre ni lee tu correo.
 - **Tu contraseña no pasa por la app.** La escribes en la página de Microsoft. La app nunca la lee ni la guarda.
-- **Guardados y cifrados en tu teléfono.** Tu horario, tus notas y tus cursos quedan en una base cifrada. Se borran al cerrar sesión.
+- **Guardados y cifrados en tu teléfono.** Tu horario, tus notas, tus cursos y la lista de tus compañeros quedan en una base cifrada. Se borran al cerrar sesión.
 - **Tu foto no sale del teléfono.** Si la cambias, la revisión se hace ahí mismo, sin internet.
 - **Sin publicidad ni seguimiento.** Solo si envías un reporte salen tu texto, tus fotos, la versión, el modelo del teléfono y un registro técnico que puedes leer antes. Llegan a [Sentry](https://sentry.io).
 
@@ -247,7 +248,7 @@ Además de la huella, el módulo de Android exige que el APK esté firmado con l
 | Clave                                         | Contenido                                                             | Se borra al cerrar sesión |
 | --------------------------------------------- | --------------------------------------------------------------------- | ------------------------- |
 | `datos-v1`                                    | Perfil, horario, historial, ciclo y última actualización              | Sí                        |
-| `cursos:<usuario>…`                           | Cursos, contenido, entregas y docente de Inglés                       | Sí                        |
+| `cursos:<usuario>…`                           | Cursos, contenido, entregas, compañeros y docente de Inglés           | Sí                        |
 | `avisos-vistos`, `avisos-borrados`            | Avisos de la campana que ya abriste o borraste                        | Sí                        |
 | `foto:<usuario>`                              | Foto que elegiste para el TIU                                         | No                        |
 | `foto-upc:v1:<usuario>`                       | Foto aprobada por la UPC                                              | No                        |
@@ -256,7 +257,7 @@ Además de la huella, el módulo de Android exige que el APK esté firmado con l
 | `avisos-telefono`, `avisar-version`           | Qué avisos activaste                                                  | No                        |
 | `registro-eventos:v1`                         | Últimos 80 eventos técnicos, sin correos, códigos ni claves de acceso | No                        |
 
-La clave de la base está en el almacén seguro de Android y las copias de seguridad del sistema están desactivadas. La lista de compañeros de un curso se lee cada vez y no se guarda.
+La clave de la base está en el almacén seguro de Android y las copias de seguridad del sistema están desactivadas. La lista de compañeros se renueva una vez al día y la de un curso que ya no llevas se borra al mes.
 
 </details>
 
@@ -275,6 +276,7 @@ python scripts/prueba-android.py emulator-5562 android/app/build/outputs/apk/deb
 
 | Versión    | Qué trajo                                                                                                                                                                                                                                     |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **v1.2.6** | Compañeros guardados para verlos sin internet; trámites, pagos y reservas sin entrar a cada rato, e inglés con sus clases desde que abres la app                                                                                              |
 | **v1.2.5** | Inglés como un curso más, con notas, docente, horario, faltas y compañeros; notas, horario y asistencia de cada curso con diseño nuevo; avisos que se borran jalándolos, y colores que separan lo vencido de lo que está por vencer           |
 | **v1.2.4** | Un estilo propio por tema en cursos, promedio, avisos y sede; barra de abajo con íconos que se mueven; planos nítidos; cursos en curso y requisitos en la malla, y promedio de cada ciclo corregido                                           |
 | **v1.2.3** | Historial de notas, malla y requisitos con diseño nuevo, accesos en cuadros en Académico, más colores en los íconos, compañeros a un toque y avisos de versión más rápidos                                                                    |

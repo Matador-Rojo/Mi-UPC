@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { aCompaneros, leerCompaneros } from './companeros.ts';
+import { aCompaneros, conCorreos, leerCompaneros } from './companeros.ts';
 
 const persona = (n: number, mas: object = {}) => ({
 	apellidoPaterno: `ROJAS ${n}`,
@@ -51,4 +51,34 @@ test('compañeros: junta todas las páginas del curso', async (t) => {
 	);
 	assert.deepEqual(pedidas, ['1', '2', '3']);
 	assert.equal(lista.length, 5);
+});
+
+test('compañeros guardados: devuelven el correo ya hallado sin adivinar entre dos que se llaman igual', () => {
+	const c = (nombre: string, correo: string | null = null, codigo: string | null = null) => ({
+		nombre,
+		correo,
+		codigo,
+	});
+	const antes = [
+		c('Rojas, Ana', 'a@upc.edu.pe', 'U20261A234'),
+		c('Soto, Luis', 'l@upc.edu.pe'),
+		c('Ruiz, Eva', 'viejo@upc.edu.pe'),
+	];
+	const leidos = [
+		c('Ana Rojas'),
+		c('Soto, Luis'),
+		c('Soto, Luis'),
+		c('Ruiz, Eva', 'nuevo@upc.edu.pe'),
+		c('Paz, Iris'),
+	];
+	assert.deepEqual(
+		conCorreos(leidos, antes).map((x) => [x.correo, x.codigo]),
+		[
+			['a@upc.edu.pe', 'U20261A234'],
+			[null, null],
+			[null, null],
+			['nuevo@upc.edu.pe', null],
+			[null, null],
+		]
+	);
 });

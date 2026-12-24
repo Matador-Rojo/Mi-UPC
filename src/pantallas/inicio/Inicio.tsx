@@ -11,7 +11,7 @@ import { useAhora } from '../../telefono/useAhora';
 import { fechaEscrita, lugarDe } from '../../upc/ciclo';
 import { type Datos } from '../../upc/datosLocales';
 import { AULA_VIRTUAL } from '../../upc/enlaces';
-import { aIso, type Clase } from '../../upc/miupc';
+import { aIso } from '../../upc/miupc';
 import { type Pagina } from '../../web/PaginaWeb';
 import { type DetalleAcademico } from '../academico/Academico';
 import { FilaClase, momentoDe } from '../horario/FilaClase';
@@ -32,7 +32,6 @@ export function Inicio({
 	foto,
 	refresco,
 	sinInternet,
-	onClasesIngles,
 	onPerfil,
 	onAvisos,
 	onHorario,
@@ -47,7 +46,6 @@ export function Inicio({
 	foto: string | null;
 	refresco: Refresco;
 	sinInternet: boolean;
-	onClasesIngles: (clases: Clase[]) => void;
 	onPerfil: () => void;
 	onAvisos: () => void;
 	onHorario: () => void;
@@ -170,13 +168,7 @@ export function Inicio({
 					</View>
 				</Grupo>
 			)}
-			<Pendientes
-				datos={datos}
-				ahora={ahora}
-				onCurso={onCurso}
-				onServicios={onServicios}
-				onClasesIngles={onClasesIngles}
-			/>
+			<Pendientes datos={datos} ahora={ahora} onCurso={onCurso} onServicios={onServicios} />
 		</Pantalla>
 	);
 }

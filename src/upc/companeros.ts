@@ -1,8 +1,11 @@
-// Quiénes llevan el mismo curso, según la lista de Mi UPC. Solo lectura; no se guarda en el teléfono.
-import { enNombre, type CursoCiclo } from './ciclo.ts';
+// Quiénes llevan el mismo curso, según la lista de Mi UPC. Solo lectura.
+import { enNombre, llave, type CursoCiclo } from './ciclo.ts';
 import { ErrorUpc, filas, leer, texto, type Acceso, type Fila } from './miupc.ts';
 
 export type Companero = { nombre: string; codigo: string | null; correo: string | null };
+
+/** Con qué nombre se guarda su lista en el teléfono. */
+export const claveCurso = (c: Pick<CursoCiclo, 'codigo' | 'seccion'>) => `${c.codigo}:${c.seccion}`;
 
 /** El código de la UPC (U en pregrado, E en EPE/posgrado), con o sin su letra: 2026 y cinco letras o números. */
 const CODIGO = /(?:^|[^a-z0-9])([ue])?(20\d{2}[a-z0-9]{5})(?:@|$)/i;
@@ -37,6 +40,23 @@ export function aCompaneros(datos: unknown, miCodigo: string): Companero[] {
 			];
 		})
 		.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+/** La misma persona aunque cambie el orden: «Rojas, Ana» y «Ana Rojas». */
+export const llavePersona = (nombre: string) => llave(nombre).split(' ').sort().join(' ');
+/** Les pone el correo y el código ya encontrados. Si dos se llaman igual, no se adivina de quién es. */
+export function conCorreos(leidos: Companero[], guardados: Companero[]): Companero[] {
+	const unico = (lista: Companero[], quien: string) => {
+		const suyos = lista.filter((c) => llavePersona(c.nombre) === quien);
+		return suyos.length === 1 ? suyos[0] : null;
+	};
+	return leidos.map((c) => {
+		const quien = llavePersona(c.nombre);
+		const antes = unico(leidos, quien) && unico(guardados, quien);
+		return antes
+			? { ...c, correo: c.correo ?? antes.correo, codigo: c.codigo ?? antes.codigo }
+			: c;
+	});
 }
 
 /** La lista llega por páginas: la primera dice cuántas personas son en total. */

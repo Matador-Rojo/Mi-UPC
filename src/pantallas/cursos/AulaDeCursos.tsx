@@ -3,10 +3,12 @@ import { Aula } from '../../aula/Aula';
 import { aCursos, LEER_CURSOS, type CursoAula } from '../../aula/blackboard';
 import { useLectura } from '../../aula/useLectura';
 import Storage from '../../telefono/almacen';
-import { esIngles, llave, mismoCurso, type Profesor } from '../../upc/ciclo';
-import { type Companero } from '../../upc/companeros';
-import { type Datos } from '../../upc/datosLocales';
+import { esIngles, mismoCurso, type Profesor } from '../../upc/ciclo';
+import { conCorreos, llavePersona, type Companero } from '../../upc/companeros';
+import { companerosGuardados, guardarCompaneros, type Datos } from '../../upc/datosLocales';
+import { type Clase } from '../../upc/miupc';
 import {
+	aClasesIngles,
 	aCompanerosIngles,
 	aDocentesIngles,
 	aInglesEnElAula,
@@ -29,11 +31,12 @@ type CursosAula = {
 	error: string | null;
 	entrar: () => void;
 	contactos?: { id: string; docentes: Profesor[]; companeros: ListaCompaneros };
+	/** Saca de una lectura de inglés sus clases y las pone en el horario. */
+	guardarClases: (leido: unknown) => void;
 };
 
 const Contexto = createContext<CursosAula | null>(null);
-const llavePersona = (nombre: string) => llave(nombre).split(' ').sort().join(' ');
-/** Caché cifrada por alumno y curso solo para el correo del docente (nunca compañeros). */
+/** Caché cifrada por alumno y curso para el correo del docente. */
 const claveDocentes = (codUsuario: string, id: string) => `cursos:${codUsuario}:${id}:docentes`;
 
 function correosDocentesGuardados(codUsuario: string, id: string): Record<string, string> {
@@ -90,10 +93,12 @@ export function useCursosDelAula() {
 export function AulaDeCursos({
 	datos,
 	enCursos,
+	onClasesIngles,
 	children,
 }: {
 	datos: Datos;
 	enCursos: boolean;
+	onClasesIngles: (clases: Clase[]) => void;
 	children: ReactNode;
 }) {
 	const [enSilencio, setEnSilencio] = useState(true);
@@ -125,9 +130,19 @@ export function AulaDeCursos({
 				c.detalle.split(' · ').includes(`Sección ${datos.ingles.seccion}`))
 	);
 	const ingles = niveles.length === 1 ? niveles[0] : exactos.length === 1 ? exactos[0] : null;
+	const guardarClases = (leido: unknown) => {
+		const clases = ingles ? aClasesIngles(leido, ingles.nombre) : [];
+		// Si el calendario no llegó, quedan las que ya había.
+		if (clases.length) onClasesIngles(clases);
+	};
 	const [recibido, setRecibido] = useState<{ id: string; personas: Personas } | null>(null);
 	const [intento, setIntento] = useState(0);
 	const personas = recibido?.id === ingles?.id ? recibido?.personas : null;
+	const companeros = personas?.alumnos.length
+		? personas.alumnos
+		: ingles
+			? (companerosGuardados(datos.alumno.codUsuario, ingles.id)?.todos ?? [])
+			: [];
 	const contactos = ingles
 		? {
 				id: ingles.id,
@@ -136,8 +151,8 @@ export function AulaDeCursos({
 					? personas.docentes
 					: docentesIniciales(datos, ingles.id),
 				companeros: {
-					todos: personas?.alumnos ?? [],
-					error: personas?.error ?? null,
+					todos: companeros,
+					error: companeros.length ? null : (personas?.error ?? null),
 					leyendo: !personas,
 					reintentar: () => {
 						setRecibido(null);
@@ -154,6 +169,7 @@ export function AulaDeCursos({
 				leyendo,
 				error,
 				contactos,
+				guardarClases,
 				entrar: () => {
 					setEnSilencio(false);
 					leer();
@@ -167,7 +183,12 @@ export function AulaDeCursos({
 					key={`${ingles.id}:${intento}`}
 					id={ingles.id}
 					datos={datos}
-					onDatos={(personas) => setRecibido({ id: ingles.id, personas })}
+					onClases={guardarClases}
+					onDatos={(personas) => {
+						if (!personas.error)
+							guardarCompaneros(datos.alumno.codUsuario, ingles.id, personas.alumnos);
+						setRecibido({ id: ingles.id, personas });
+					}}
 				/>
 			)}
 		</Contexto.Provider>
@@ -176,15 +197,18 @@ export function AulaDeCursos({
 
 function PrepararContactos({
 	id,
-	datos: { alumno, ingles },
+	datos: { alumno, ingles, clasesIngles },
+	onClases,
 	onDatos,
 }: {
 	id: string;
 	datos: Datos;
+	onClases: (leido: unknown) => void;
 	onDatos: (x: Personas) => void;
 }) {
 	const claveDetalle = `cursos:${alumno.codUsuario}:${id}:ingles`;
 	const [conDetalle] = useState(() => {
+		if (!clasesIngles?.length) return true;
 		try {
 			const g = JSON.parse(Storage.getItemSync(claveDetalle) ?? 'null');
 			return !g || Date.now() - Number(g.leido) > 15 * 60_000;
@@ -204,8 +228,8 @@ function PrepararContactos({
 					enSilencio
 					onDatos={(datos) => {
 						if (conDetalle) {
+							onClases(datos);
 							try {
-								// Solo se guarda asistencia, tramos y docentes; los compañeros quedan solo en memoria.
 								Storage.setItemSync(
 									claveDetalle,
 									JSON.stringify({
@@ -231,7 +255,10 @@ function PrepararContactos({
 									guardados[llavePersona(d.nombre)] ??
 									null,
 							})),
-							alumnos: aCompanerosIngles(datos, alumno.codUsuario),
+							alumnos: conCorreos(
+								aCompanerosIngles(datos, alumno.codUsuario),
+								companerosGuardados(alumno.codUsuario, id)?.todos ?? []
+							),
 							error: null,
 						};
 						const pendientes = (gente: Profesor[], esAlumno: boolean) =>

@@ -14,6 +14,7 @@ import { OndaTema } from '../diseno/OndaTema';
 import { AltoMensaje, Encabezado } from '../diseno/Pantalla';
 import { barrasDe, Modo } from '../diseno/tema';
 import { CursosConocidos } from '../diseno/tonos';
+import { avisarToque } from '../diseno/toques';
 import { ConNavidad } from '../navidad/ajuste';
 import { useAvisoNavidad } from '../navidad/useAvisoNavidad';
 import { AulaDeCursos } from '../pantallas/cursos/AulaDeCursos';
@@ -82,6 +83,7 @@ export function Aplicacion() {
 				key={datos.alumno.codUsuario}
 				datos={datos}
 				enCursos={navegacion.seccion === 'Cursos' && !navegacion.encima}
+				onClasesIngles={sesion.guardarClasesIngles}
 			>
 				<ConDatos
 					datos={datos}
@@ -119,7 +121,7 @@ export function Aplicacion() {
 			<ConAnimaciones.Provider value={ajustes.seMueve}>
 				<ConNavidad.Provider value={ajustes.navidad && !enTiu}>
 					<Entrada.Provider value={entrando ? reloj : null}>
-						<SafeAreaProvider>
+						<SafeAreaProvider onTouchStart={avisarToque}>
 							<StatusBar style={barrasDe(modo)} />
 							{/* Sin esto los botones de Android siguen el modo del teléfono, no el de la app. */}
 							<NavigationBar style={barrasDe(modo)} />

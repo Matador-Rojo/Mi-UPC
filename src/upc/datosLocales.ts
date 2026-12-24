@@ -1,5 +1,6 @@
 import Storage from '../telefono/almacen';
 import type { NotaNueva } from './bandeja';
+import type { Companero } from './companeros';
 import { conExamenes, type Ciclo, type CursoCiclo } from './ciclo';
 import type { Entrega } from './entregas';
 import type { Alumno, Clase, ComprobacionTiu, Horario as DatosHorario, Programa } from './miupc';
@@ -53,6 +54,38 @@ function lista<T>(clave: string, sacar: (x: any) => unknown): T[] {
 		return Array.isArray(x) ? x : [];
 	} catch {
 		return [];
+	}
+}
+const DIA = 24 * 3600_000;
+/** Empieza con `cursos:` para que `borrarCursos` la quite al cerrar sesión. */
+const raizCompaneros = (codUsuario: string) => `cursos:${codUsuario}:companeros:`;
+type ListaGuardada = { leido: number; todos: Companero[] };
+/** Los compañeros de un curso que ya se leyeron, para verlos al instante y sin internet. */
+export function companerosGuardados(codUsuario: string, curso: string): ListaGuardada | null {
+	try {
+		const x = JSON.parse(Storage.getItemSync(raizCompaneros(codUsuario) + curso) ?? 'null');
+		return Array.isArray(x?.todos) ? x : null;
+	} catch {
+		return null;
+	}
+}
+/** Una lista vacía no reemplaza a la que ya había. */
+export function guardarCompaneros(codUsuario: string, curso: string, todos: Companero[]) {
+	if (!todos.length && companerosGuardados(codUsuario, curso)?.todos.length) return;
+	Storage.setItemSync(
+		raizCompaneros(codUsuario) + curso,
+		JSON.stringify({ leido: Date.now(), todos })
+	);
+}
+export const leidosHoy = (codUsuario: string, curso: string) =>
+	Date.now() - (companerosGuardados(codUsuario, curso)?.leido ?? 0) < DIA;
+/** Los de ciclos pasados: se renuevan cada día, así que un mes sin leerse es que ya no es tu curso. */
+export function olvidarCompanerosViejos(codUsuario: string) {
+	const raiz = raizCompaneros(codUsuario);
+	for (const clave of Storage.getAllKeysSync()) {
+		if (!clave.startsWith(raiz)) continue;
+		const lista = companerosGuardados(codUsuario, clave.slice(raiz.length));
+		if (!lista || Date.now() - lista.leido > 30 * DIA) Storage.removeItemSync(clave);
 	}
 }
 /** Las últimas entregas leídas del aula virtual. */
