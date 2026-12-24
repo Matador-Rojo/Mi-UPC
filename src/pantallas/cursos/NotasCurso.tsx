@@ -1,11 +1,12 @@
 import LottieView from 'lottie-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, type GestureResponderEvent } from 'react-native';
 import { L } from '../../diseno/letras';
 import { Boton, Linea, Tarjeta } from '../../diseno/piezas';
 import { aporteSobre, enModos, rojoSobre, useColores, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useTonoCurso } from '../../diseno/tonos';
+import { useToqueFuera } from '../../diseno/toques';
 import { dibujoQuieto, figura, grupo, relleno } from '../../diseno/vector';
 import {
 	aportaDe,
@@ -186,6 +187,9 @@ function useColorPuntos(nombre: string) {
 	return modo === 'rojo' ? C.texto : tono.icono;
 }
 
+/** Su propio toque ya abre o cierra el globo: si además contara como fuera, lo volvería a abrir. */
+const noEsFuera = (e: GestureResponderEvent) => e.stopPropagation();
+
 /** Los puntos de los 20 que ya son tuyos, un tramo por nota. El mínimo solo se dice al tocar su punto. */
 function Puntos({
 	curso,
@@ -200,6 +204,7 @@ function Puntos({
 	const color = useColorPuntos(curso.nombre);
 	const [abierto, setAbierto] = useState<'minimo' | 'perdidos' | null>(null);
 	const alternar = (x: 'minimo' | 'perdidos') => setAbierto(abierto === x ? null : x);
+	useToqueFuera(!!abierto, () => setAbierto(null));
 	/** Cuánto pesa lo que ya no se puede dar por DPI, en %. */
 	const perdido = notas.filter(esDpiLaNota).reduce((suma, n) => suma + n.peso, 0);
 	return (
@@ -236,6 +241,7 @@ function Puntos({
 				{perdido > 0 && (
 					<Pressable
 						style={[s.perdidos, { width: `${perdido}%` }]}
+						onTouchStart={noEsFuera}
 						onPress={() => alternar('perdidos')}
 						hitSlop={{ top: 14, bottom: 14 }}
 						accessibilityRole="button"
@@ -252,6 +258,7 @@ function Puntos({
 				)}
 				<Pressable
 					style={s.marca}
+					onTouchStart={noEsFuera}
 					onPress={() => alternar('minimo')}
 					accessibilityRole="button"
 					accessibilityLabel="Ver el mínimo para aprobar"
