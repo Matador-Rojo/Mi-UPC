@@ -6,6 +6,7 @@ import { consultarActualizacion, enBreve } from './actualizador';
 import Storage, { prepararAlmacen } from './almacen';
 import { avisarVersion } from './avisosTelefono';
 import { versionActual } from './instalador';
+import { registrar } from './registro';
 
 const TAREA = 'version-nueva';
 const CLAVE = 'avisar-version';
@@ -27,7 +28,8 @@ TaskManager.defineTask(TAREA, async () => {
 	try {
 		await revisarVersion();
 		return BackgroundTask.BackgroundTaskResult.Success;
-	} catch {
+	} catch (x) {
+		registrar('Versiones', `No se pudo buscar con la app cerrada: ${(x as Error).message}`);
 		return BackgroundTask.BackgroundTaskResult.Failed;
 	}
 });
