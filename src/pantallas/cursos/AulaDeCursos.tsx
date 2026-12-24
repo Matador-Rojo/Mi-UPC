@@ -89,6 +89,19 @@ export function useCursosDelAula() {
 	return cursos;
 }
 
+const DE_EJEMPLO: CursosAula = {
+	aula: [],
+	leyendo: false,
+	error: 'Es un curso de ejemplo: no está en el aula virtual.',
+	entrar: () => {},
+	guardarClases: () => {},
+};
+/** Mientras un tutorial usa el curso de ejemplo, esconde los del aula virtual. */
+export function AulaDeEjemplo({ activa, children }: { activa: boolean; children: ReactNode }) {
+	const suya = useContext(Contexto);
+	return <Contexto.Provider value={activa ? DE_EJEMPLO : suya}>{children}</Contexto.Provider>;
+}
+
 /** Comparte el lector que ya usa Cursos y prepara solo los contactos del inglés actual. */
 export function AulaDeCursos({
 	datos,

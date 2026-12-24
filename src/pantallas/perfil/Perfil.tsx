@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { type Ajustes } from '../../app/useAjustes';
 import { type Sesion } from '../../app/useSesion';
 import { type Actualizaciones } from '../../app/useActualizaciones';
+import { Blanco } from '../../diseno/foco';
 import { Subpantalla } from '../../diseno/Pantalla';
 import { Boton, Fila, Grupo, Lista } from '../../diseno/piezas';
 import { T } from '../../diseno/Texto';
@@ -32,6 +33,7 @@ export function Perfil({
 	ajustes,
 	actualizaciones,
 	onPagina,
+	onTutoriales,
 	onSalir,
 	onVolver,
 }: {
@@ -41,6 +43,7 @@ export function Perfil({
 	ajustes: Ajustes;
 	actualizaciones: Actualizaciones;
 	onPagina: (p: Pagina) => void;
+	onTutoriales: () => void;
 	onSalir: () => void;
 	onVolver: () => void;
 }) {
@@ -99,18 +102,27 @@ export function Perfil({
 								activo={ajustes.animaciones}
 								onPress={() => ajustes.onAnimaciones(!ajustes.animaciones)}
 							/>
+							<Blanco n="foto-tiu">
+								<Fila
+									icono="camera"
+									tono="azul"
+									titulo="Foto del TIU"
+									sub={
+										foto.elegida
+											? 'La que elegiste tú'
+											: foto.foto
+												? 'La aprobada por la UPC'
+												: (foto.aviso ?? 'Todavía sin foto')
+									}
+									onPress={() => setVista('foto')}
+								/>
+							</Blanco>
 							<Fila
-								icono="camera"
-								tono="azul"
-								titulo="Foto del TIU"
-								sub={
-									foto.elegida
-										? 'La que elegiste tú'
-										: foto.foto
-											? 'La aprobada por la UPC'
-											: (foto.aviso ?? 'Todavía sin foto')
-								}
-								onPress={() => setVista('foto')}
+								icono="signpost"
+								tono="verde"
+								titulo="Tutoriales"
+								sub="Aprende a usar la app paso a paso"
+								onPress={onTutoriales}
 							/>
 						</Lista>
 					</Grupo>

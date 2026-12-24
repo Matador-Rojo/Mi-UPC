@@ -7,12 +7,23 @@ import { SignoCurso, useAparece } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useTonoCurso } from '../../diseno/tonos';
-import { minutosDe, pabellonDe, proximaClase, sedeEn, tituloDe } from '../../upc/ciclo';
+import {
+	claseFinal,
+	cuandoAcabo,
+	minutosDe,
+	pabellonDe,
+	proximaClase,
+	sedeEn,
+	sinFeriados,
+	tituloDe,
+} from '../../upc/ciclo';
 import { aIso, deIso, DIAS, sumarDias, type Clase, type Horario } from '../../upc/miupc';
 
 type Props = {
 	horario?: Horario;
 	ahora: Date;
+	/** Los cursos del ciclo ya dejaron de mostrarse. */
+	terminado: boolean;
 	cargando: boolean;
 	onHorario: () => void;
 	onComoLlegar: () => void;
@@ -23,10 +34,27 @@ type Props = {
 export function Proxima(props: Props) {
 	const { horario, ahora } = props;
 	const hoy = aIso(ahora);
-	const abiertas = horario?.clases.filter((c) => !horario.feriados[c.fecha] || c.examen) ?? [];
+	const abiertas = horario ? sinFeriados(horario) : [];
 	const proxima = proximaClase(abiertas, ahora);
 	if (proxima && proxima.faltan !== null)
 		return <DeHoy {...props} clase={proxima.clase} faltan={proxima.faltan} />;
+	const final = claseFinal(abiertas, ahora);
+	if (!proxima && (final || props.terminado))
+		return props.terminado || !final ? (
+			<Libre
+				{...props}
+				acabo
+				titulo={'Ciclo\nterminado'}
+				detalle="Cuando empiece el próximo, aquí verás tu próxima clase."
+			/>
+		) : (
+			<Libre
+				{...props}
+				acabo
+				titulo={'Clases\nterminadas'}
+				detalle={cuandoAcabo(final, ahora)}
+			/>
+		);
 	return (
 		<Libre
 			{...props}
@@ -173,10 +201,19 @@ function DeHoy({
 
 function Libre({
 	titulo,
+	detalle = 'No hay más clases en tu horario.',
+	acabo,
 	siguiente,
 	ahora,
 	onHorario,
-}: Props & { titulo: string; siguiente?: Clase }) {
+}: Props & {
+	titulo: string;
+	/** Lo que dice si no hay una clase siguiente. */
+	detalle?: string;
+	/** Ya no quedan clases en el ciclo. */
+	acabo?: boolean;
+	siguiente?: Clase;
+}) {
 	const { C, s } = useEstilos(estilos);
 	const cuando =
 		siguiente &&
@@ -191,16 +228,15 @@ function Libre({
 			accessibilityHint="Abre el horario completo"
 		>
 			<View style={s.arriba}>
-				<T l="pantalla" style={[s.todo, s.libre]}>
+				{/* Con letra grande se achica: si no, «terminadas» se parte. */}
+				<T l="pantalla" style={[s.todo, s.libre]} numberOfLines={2} adjustsFontSizeToFit>
 					{titulo}
 				</T>
-				<Dibujo n="sol" tam={96} color={C.sol} />
+				<Dibujo n={acabo ? 'mochila' : 'sol'} tam={96} color={C.sol} />
 			</View>
 			<View>
 				<T color={C.panelSuave}>
-					{siguiente
-						? `La próxima es ${cuando} a las ${siguiente.inicio}.`
-						: 'No hay más clases en tu horario.'}
+					{siguiente ? `La próxima es ${cuando} a las ${siguiente.inicio}.` : detalle}
 				</T>
 				{siguiente && (
 					<T l="cuerpoFuerte">

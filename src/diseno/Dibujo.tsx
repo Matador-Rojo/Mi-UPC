@@ -3,6 +3,7 @@ import { Image, type ImageStyle, type StyleProp } from 'react-native';
 // Dibujos propios en blanco: toman el color con `tintColor`.
 const DIBUJOS = {
 	sol: require('../../assets/dibujos/sol.png'),
+	mochila: require('../../assets/dibujos/mochila-chica.png'),
 	'wifi-apagado': require('../../assets/dibujos/wifi-apagado.png'),
 	copo: require('../../assets/dibujos/copo.png'),
 	tiu: require('../../assets/dibujos/tiu.png'),

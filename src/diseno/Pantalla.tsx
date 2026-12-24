@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cascada, SEPARACION } from './Cascada';
+import { useDesplazable } from './foco';
 import { ESPACIO_MENU } from './Menu';
 import { Redondo } from './piezas';
 import { ConRecarga } from './Recarga';
@@ -138,6 +139,7 @@ export function Subpantalla({
 	const { s } = useEstilos(estilos);
 	const { bottom } = useSafeAreaInsets();
 	const lista = useRef<ComponentRef<typeof ScrollView>>(null);
+	useDesplazable(lista);
 	return (
 		<>
 			<Encabezado titulo={titulo} sub={sub} derecha={derecha} onVolver={onVolver} />

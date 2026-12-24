@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 import { decir } from '../../diseno/AvisoBreve';
 import { avisar } from '../../diseno/Dialogos';
+import { Blanco } from '../../diseno/foco';
 import { type NombreIcono } from '../../diseno/Icono';
 import { Fila, Grupo, Lista } from '../../diseno/piezas';
 import { T } from '../../diseno/Texto';
@@ -100,28 +101,35 @@ export function AjustesAvisos({ datos }: { datos: Datos }) {
 
 	return (
 		<Grupo titulo="Avisos del teléfono">
-			<Lista>
-				{!permiso && (version || Object.values(quiere).some(Boolean)) && (
+			<Blanco n="avisos">
+				<Lista>
+					{!permiso && (version || Object.values(quiere).some(Boolean)) && (
+						<Fila
+							icono="warning-circle"
+							tono="rojo"
+							titulo="Las notificaciones están bloqueadas"
+							sub="Toca para permitirlas en los ajustes del teléfono"
+							onPress={abrirAjustes}
+						/>
+					)}
+					{TIPOS.map(({ id, ...fila }) => (
+						<Fila
+							key={id}
+							{...fila}
+							activo={quiere[id]}
+							onPress={() => cambiarTipo(id)}
+						/>
+					))}
 					<Fila
-						icono="warning-circle"
-						tono="rojo"
-						titulo="Las notificaciones están bloqueadas"
-						sub="Toca para permitirlas en los ajustes del teléfono"
-						onPress={abrirAjustes}
+						icono="arrows-clockwise"
+						tono="verde"
+						titulo="Versiones nuevas"
+						sub="Cuando salga una actualización de Mi UPC"
+						activo={version}
+						onPress={cambiarVersion}
 					/>
-				)}
-				{TIPOS.map(({ id, ...fila }) => (
-					<Fila key={id} {...fila} activo={quiere[id]} onPress={() => cambiarTipo(id)} />
-				))}
-				<Fila
-					icono="arrows-clockwise"
-					tono="verde"
-					titulo="Versiones nuevas"
-					sub="Cuando salga una actualización de Mi UPC"
-					activo={version}
-					onPress={cambiarVersion}
-				/>
-			</Lista>
+				</Lista>
+			</Blanco>
 			<T l="detalle" c="suave">
 				Los de clases, entregas y pagos salen con los últimos datos guardados: abre la app
 				cada pocos días. El aula virtual no dice si ya entregaste, así que ese aviso puede

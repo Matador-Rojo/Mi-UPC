@@ -7,9 +7,11 @@ import { Contenido } from '../pantallas/cursos/Contenido';
 import { Horario } from '../pantallas/horario/Horario';
 import { Avisos } from '../pantallas/inicio/Avisos';
 import { Perfil } from '../pantallas/perfil/Perfil';
+import { Tutoriales } from '../pantallas/perfil/Tutoriales';
 import { Versiones } from '../pantallas/perfil/Versiones';
 import { Catalogo } from '../pantallas/servicios/Catalogo';
 import { ComoLlegar } from '../pantallas/servicios/Sede';
+import { type IdGuia } from '../guias/guias';
 import { type Datos } from '../upc/datosLocales';
 import { PaginaWeb } from '../web/PaginaWeb';
 import { type Actualizaciones } from './useActualizaciones';
@@ -25,6 +27,7 @@ export function Abierto({
 	ajustes,
 	actualizaciones,
 	navegacion: { abrir, volver, irA },
+	onTutorial,
 }: {
 	que: Exclude<Encima, 'TIU'>;
 	datos: Datos;
@@ -32,6 +35,7 @@ export function Abierto({
 	ajustes: Ajustes;
 	actualizaciones: Actualizaciones;
 	navegacion: Navegacion;
+	onTutorial: (id: IdGuia) => void;
 }) {
 	const { ciclo } = datos;
 	switch (que) {
@@ -44,6 +48,7 @@ export function Abierto({
 					ajustes={ajustes}
 					actualizaciones={actualizaciones}
 					onPagina={abrir}
+					onTutoriales={() => abrir('Tutoriales')}
 					onSalir={() =>
 						confirmarSalida(() => {
 							irA('Inicio');
@@ -79,6 +84,8 @@ export function Abierto({
 			);
 		case 'Versiones':
 			return <Versiones actualizaciones={actualizaciones} onVolver={volver} />;
+		case 'Tutoriales':
+			return <Tutoriales onEmpezar={onTutorial} onVolver={volver} />;
 		case 'Cómo llegar':
 			return <ComoLlegar datos={datos} onPagina={abrir} onVolver={volver} />;
 		case 'Catálogo':

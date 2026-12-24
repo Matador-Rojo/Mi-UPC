@@ -17,6 +17,10 @@ const ESCENAS = {
 		require('../../assets/dibujos/mochila.png'),
 		require('../../assets/dibujos/mochila-acento.png'),
 	],
+	libros: [
+		require('../../assets/dibujos/libros.png'),
+		require('../../assets/dibujos/libros-acento.png'),
+	],
 	'al-dia': [
 		require('../../assets/dibujos/al-dia.png'),
 		require('../../assets/dibujos/al-dia-acento.png'),

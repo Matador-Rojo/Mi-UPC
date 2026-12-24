@@ -10,6 +10,12 @@ import {
 	tituloDe,
 	cambioDePromedio,
 	cicloDe,
+	cursosDeAhora,
+	inglesSeVe,
+	cierreDe,
+	cuandoAcabo,
+	sinFeriados,
+	conservar,
 	conOtrosCursos,
 	notasNuevas,
 	aCalendario,
@@ -712,4 +718,210 @@ test('cada curso conserva su color aunque cambie el orden o la forma de escribir
 	// Diez cursos, diez colores: ninguno se repite.
 	const diez = Array.from({ length: 10 }, (_, i) => `curso ${i}`);
 	assert.equal(new Set(diez.map((c) => lugarDeColor(c, diez, 10))).size, 10);
+});
+
+const deCurso = (x: Partial<CursoCiclo> = {}): CursoCiclo => ({
+	codigo: 'X1',
+	seccion: '1',
+	nombre: 'Física I',
+	modalidad: null,
+	creditos: 4,
+	profesor: null,
+	periodo: '202620',
+	...x,
+});
+const evaluacion = (nota: string | null, peso = 100) => ({ nombre: 'Final', peso, nota });
+const dia = (fecha: string): Clase => ({
+	fecha,
+	inicio: '11:00',
+	fin: '13:00',
+	curso: 'Física I',
+	aula: null,
+	edificio: null,
+	campus: null,
+	modalidad: null,
+});
+
+test('al cerrar el ciclo UPC vacía notas y faltas: quedan las últimas que se leyeron', () => {
+	const faltas = { faltas: 2, dictadas: 28, porcentaje: 7 };
+	const antes = [deCurso({ notas: [evaluacion('16')], faltas, dpi: true })];
+	const vacio = deCurso({ notas: [evaluacion(null)], faltas: null, dpi: false });
+	const [c] = conservar(antes, [vacio]);
+	assert.deepEqual(
+		[c.notas, c.faltas, c.dpi, c.notasGuardadas, c.faltasGuardadas],
+		[antes[0].notas, faltas, true, true, true]
+	);
+	// Otra lectura vacía no cambia nada, y una que falla tampoco.
+	assert.deepEqual(conservar([c], [vacio]), [c]);
+	assert.deepEqual(conservar([c], [deCurso()])[0].notas, c.notas);
+	// Si solo falló la lectura, UPC no las quitó.
+	assert.equal(!!conservar(antes, [deCurso()])[0].notasGuardadas, false);
+	// Otra vez el mismo curso en otro ciclo empieza de cero, y lo nuevo siempre manda.
+	assert.equal(conservar(antes, [{ ...vacio, periodo: '202710' }])[0].notas![0].nota, null);
+	assert.equal(
+		conservar(antes, [deCurso({ notas: [evaluacion('18')] })])[0].notas![0].nota,
+		'18'
+	);
+	assert.deepEqual(conservar(antes, []), antes);
+	assert.deepEqual(conservar(undefined, [vacio]), [vacio]);
+});
+
+test('un curso cierra con la nota del historial, cuando ya no le quedan clases', () => {
+	const historial = (nota: string | null, estado: string | null, periodo = '202620') => [
+		{
+			nombre: 'Carrera',
+			promedio: null,
+			periodos: [
+				{
+					periodo,
+					promedio: null,
+					acumulado: null,
+					merito: null,
+					tercio: null,
+					cursos: [{ codigo: 'X1', nombre: 'Física I', creditos: 4, nota, estado }],
+				},
+			],
+		},
+	];
+	const ahora = new Date(2026, 11, 24, 10);
+	const pasadas = [dia('2026-12-10')];
+	const ver = (h: ReturnType<typeof historial>, clases: Clase[] | null = pasadas) =>
+		cierreDe(deCurso(), clases, ahora, h);
+	assert.deepEqual(ver(historial('16.00', 'Aprobado')), { nota: 16, aprobado: true });
+	assert.deepEqual(ver(historial('11.00', 'Desaprobado')), { nota: 11, aprobado: false });
+	assert.deepEqual(ver(historial('0.00', 'Desaprobado'), null), { nota: 0, aprobado: false });
+	assert.equal(ver(historial(null, 'En curso')), null);
+	assert.equal(ver(historial('16.00', 'Aprobado', '202610')), null);
+	assert.equal(ver(historial('16.00', 'Aprobado'), [dia('2026-12-28')]), null);
+});
+
+test('inglés cierra una semana después de su última clase', () => {
+	const ingles = (x: Partial<CursoCiclo>) => deCurso({ nombre: 'Inglés 3', ...x });
+	const clases = [dia('2026-12-14'), dia('2026-12-16')];
+	const ver = (c: CursoCiclo, d: number, suyas: Clase[] | null = clases) =>
+		cierreDe(c, suyas, new Date(2026, 11, d, 10));
+	const con = ingles({ notas: [evaluacion('16.4')], notaFinal: 16 });
+	assert.equal(ver(con, 22), null);
+	assert.deepEqual(ver(con, 23), { nota: 16, aprobado: true });
+	// Sin la nota final de WeTalk, se calcula si ya salieron todas.
+	assert.deepEqual(ver(ingles({ notas: [evaluacion('12.5')] }), 23), {
+		nota: 13,
+		aprobado: true,
+	});
+	assert.deepEqual(ver(ingles({ notas: [evaluacion('12.49')] }), 23), {
+		nota: 12,
+		aprobado: false,
+	});
+	assert.equal(ver(ingles({ notas: [evaluacion('16', 50), evaluacion(null, 50)] }), 23), null);
+	// Sin saber cuándo fue la última clase, solo vale la de WeTalk.
+	assert.deepEqual(ver(con, 23, null), { nota: 16, aprobado: true });
+	assert.equal(ver(ingles({ notas: [evaluacion('16')] }), 23, null), null);
+});
+
+test('dice cuándo fue la última clase, y un feriado no cuenta como clase', () => {
+	const ahora = new Date(2026, 11, 14, 20);
+	assert.equal(cuandoAcabo(dia('2026-12-14'), ahora), 'La última fue hoy.');
+	assert.equal(
+		cuandoAcabo({ ...dia('2026-12-10'), examen: 'Examen final' }, ahora),
+		'Tu último examen fue el jueves 10 de diciembre.'
+	);
+	const clases = [dia('2026-12-14'), dia('2026-12-25')];
+	const feriados = { '2026-12-25': 'Navidad' };
+	assert.deepEqual(sinFeriados({ clases, feriados }), [clases[0]]);
+});
+
+const ciclosPasados = (promedio: number | null, sinPublicar?: 'no cuenta' | 'sin cerrar') => [
+	{
+		nombre: 'Carrera',
+		promedio: null,
+		periodos: [
+			{
+				periodo: '202620',
+				acumulado: null,
+				merito: null,
+				tercio: null,
+				cursos: [],
+				promedio,
+				...(sinPublicar && { sinPublicar }),
+			},
+		],
+	},
+];
+const cerrado = ciclosPasados(17.04);
+const actividad = (nombre: string, endDate: string, periodo = '202620', PriorityStatus = 'PR') => ({
+	activity: nombre,
+	startDate: endDate,
+	endDate,
+	PriorityStatus,
+	periodo,
+});
+const calendario = aCalendario([
+	actividad('Recuperación y devolución de examen', '2026-12-19'),
+	actividad('Último día de clases', '2026-12-05'),
+	// Ni un feriado ni una ceremonia dicen cuándo acaba el ciclo.
+	actividad('Año Nuevo', '2027-01-01', '202620', 'FE'),
+	actividad('Graduación', '2027-02-10', '202620', 'CE'),
+]);
+const viejo = deCurso();
+const verano = deCurso({ codigo: 'V1', nombre: 'Cálculo II', periodo: '202701' });
+const el = (d: number, mes = 12) => new Date(mes < 6 ? 2027 : 2026, mes - 1, d, 10);
+
+test('los cursos se van una semana después del cierre, según el calendario de UPC', () => {
+	const datos = { ciclo: { cursos: [viejo], calendario }, historial: cerrado };
+	assert.deepEqual(cursosDeAhora(datos, el(30)), { cursos: [viejo], terminado: false });
+	assert.deepEqual(cursosDeAhora(datos, el(31)), { cursos: [], terminado: true });
+	// Mientras UPC no cierra el ciclo se quedan, aunque ya tengan nota final.
+	for (const historial of [ciclosPasados(17.04, 'sin cerrar'), ciclosPasados(null), undefined])
+		assert.equal(cursosDeAhora({ ...datos, historial }, el(8, 1)).terminado, false);
+	assert.equal(
+		cursosDeAhora({ ...datos, historial: ciclosPasados(null, 'no cuenta') }, el(31)).terminado,
+		true
+	);
+});
+
+test('quien abre la app en enero no ve los cursos que ya pasaron', () => {
+	const deVerano = aCalendario([actividad('Último día de clases', '2027-02-20', '202701')]);
+	const ver = (cursos: CursoCiclo[], calendario = deVerano, historial = cerrado) =>
+		cursosDeAhora({ ciclo: { cursos, calendario }, historial }, el(6, 1));
+	// Matriculado en verano: solo los nuevos, aunque UPC mande los dos ciclos juntos.
+	assert.deepEqual(ver([viejo, verano]), { cursos: [verano], terminado: false });
+	assert.deepEqual(ver([verano]), { cursos: [verano], terminado: false });
+	// Sin matrícula: ciclo terminado, mande UPC los viejos o ninguno.
+	assert.deepEqual(ver([viejo]), { cursos: [], terminado: true });
+	assert.deepEqual(ver([]), { cursos: [], terminado: true });
+	assert.deepEqual(ver([viejo], calendario), { cursos: [], terminado: true });
+	// Sin leer los cursos, o si nunca estudió un ciclo, no se dice nada.
+	assert.equal(cursosDeAhora({ historial: cerrado }, el(6, 1)).terminado, false);
+	assert.equal(ver([], deVerano, []).terminado, false);
+});
+
+test('sin el calendario del ciclo, el cierre se cuenta desde la última clase', () => {
+	const datos = {
+		ciclo: { cursos: [viejo] },
+		historial: cerrado,
+		horario: { clases: [dia('2026-12-10'), dia('2026-12-14')], feriados: {} },
+	};
+	assert.equal(cursosDeAhora(datos, el(30)).terminado, false);
+	assert.equal(cursosDeAhora(datos, el(31)).terminado, true);
+});
+
+test('un nivel de inglés terminado se va con los cursos de su ciclo', () => {
+	const fin = { nota: 16, aprobado: true };
+	const horario = {
+		clases: [dia('2026-08-24'), { ...dia('2027-01-05'), curso: 'Cálculo II' }],
+		feriados: {},
+	};
+	const clases = [dia('2026-12-11')];
+	const ver = (cursos: CursoCiclo[], ahora: Date) =>
+		inglesSeVe(clases, fin, cursos, horario, ahora);
+	assert.equal(ver([], el(24)), true);
+	assert.equal(ver([], el(25)), false);
+	assert.equal(ver([viejo], el(30)), true);
+	// Los de verano no son los suyos.
+	assert.equal(ver([verano], el(6, 1)), false);
+	// Si le falta una nota, tampoco se queda para siempre; si le quedan clases, sigue.
+	assert.equal(inglesSeVe(clases, null, [], horario, el(6, 1)), false);
+	assert.equal(inglesSeVe([dia('2027-01-20')], null, [], horario, el(6, 1)), true);
+	assert.equal(inglesSeVe(null, null, [], horario, el(6, 1)), true);
+	assert.equal(inglesSeVe(null, fin, [], horario, el(6, 1)), false);
 });

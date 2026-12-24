@@ -13,6 +13,7 @@ export type Encima =
 	| 'Semana'
 	| 'Avisos'
 	| 'Versiones'
+	| 'Tutoriales'
 	| 'Catálogo'
 	| 'Cómo llegar'
 	| DetalleAcademico

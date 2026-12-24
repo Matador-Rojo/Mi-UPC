@@ -1,6 +1,7 @@
 import { useContext } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { type CursoAula } from '../../aula/blackboard';
+import { Blanco } from '../../diseno/foco';
 import { Pantalla, type Refresco } from '../../diseno/Pantalla';
 import { Accesos, Grupo, Redondo } from '../../diseno/piezas';
 import { enModos, esOscuro, useEstilos } from '../../diseno/tema';
@@ -8,7 +9,7 @@ import { T } from '../../diseno/Texto';
 import { ConNavidad } from '../../navidad/ajuste';
 import { Luces } from '../../navidad/Luces';
 import { useAhora } from '../../telefono/useAhora';
-import { fechaEscrita, lugarDe } from '../../upc/ciclo';
+import { cursosDeAhora, fechaEscrita, lugarDe, proximaClase, sinFeriados } from '../../upc/ciclo';
 import { type Datos } from '../../upc/datosLocales';
 import { AULA_VIRTUAL } from '../../upc/enlaces';
 import { aIso } from '../../upc/miupc';
@@ -63,26 +64,32 @@ export function Inicio({
 	const hoy = aIso(ahora);
 	const feriado = horario?.feriados[hoy];
 	const clases = horario?.clases.filter((c) => c.fecha === hoy && (!feriado || c.examen)) ?? [];
+	const abiertas = horario ? sinFeriados(horario) : [];
+	const { terminado } = cursosDeAhora(datos, ahora);
 	const nuevos = sinVer(datos, ahora);
 	return (
 		<Pantalla
 			refresco={refresco}
 			cabeza={
 				<View style={s.saludo}>
-					<Pressable
-						onPress={onPerfil}
-						style={({ pressed }) => pressed && s.presionado}
-						accessibilityRole="button"
-						accessibilityLabel="Perfil"
-					>
-						<Image
-							source={
-								foto ? { uri: foto } : SIN_FOTO[esOscuro(modo) ? 'oscuro' : 'claro']
-							}
-							style={s.foto}
-							accessibilityIgnoresInvertColors
-						/>
-					</Pressable>
+					<Blanco n="foto">
+						<Pressable
+							onPress={onPerfil}
+							style={({ pressed }) => pressed && s.presionado}
+							accessibilityRole="button"
+							accessibilityLabel="Perfil"
+						>
+							<Image
+								source={
+									foto
+										? { uri: foto }
+										: SIN_FOTO[esOscuro(modo) ? 'oscuro' : 'claro']
+								}
+								style={s.foto}
+								accessibilityIgnoresInvertColors
+							/>
+						</Pressable>
+					</Blanco>
 					<View style={s.todo}>
 						<T l="seccion" numberOfLines={1} accessibilityRole="header">
 							Hola, {primerNombre(datos.alumno.nombre)}
@@ -91,12 +98,14 @@ export function Inicio({
 							{fechaEscrita(ahora)}
 						</T>
 					</View>
-					<Redondo
-						icono="bell"
-						aviso={nuevos > 0}
-						etiqueta={nuevos ? `Avisos, ${nuevos} sin leer` : 'Avisos'}
-						onPress={onAvisos}
-					/>
+					<Blanco n="campana">
+						<Redondo
+							icono="bell"
+							aviso={nuevos > 0}
+							etiqueta={nuevos ? `Avisos, ${nuevos} sin leer` : 'Avisos'}
+							onPress={onAvisos}
+						/>
+					</Blanco>
 				</View>
 			}
 		>
@@ -106,17 +115,18 @@ export function Inicio({
 					onReintentar={refresco.onRefrescar}
 				/>
 			)}
-			<View style={s.proxima}>
+			<Blanco n="proxima" style={s.proxima}>
 				<Proxima
 					horario={horario}
 					ahora={ahora}
+					terminado={terminado}
 					cargando={refresco.cargando}
 					onHorario={onHorario}
 					onComoLlegar={onComoLlegar}
 					onAula={() => onPagina(AULA_VIRTUAL)}
 				/>
 				{navidad && <Luces />}
-			</View>
+			</Blanco>
 			{/* Aula virtual, pagos y cubículos están en Servicios: aquí no se repiten. */}
 			<Accesos
 				accesos={[
@@ -168,7 +178,13 @@ export function Inicio({
 					</View>
 				</Grupo>
 			)}
-			<Pendientes datos={datos} ahora={ahora} onCurso={onCurso} onServicios={onServicios} />
+			<Pendientes
+				datos={datos}
+				ahora={ahora}
+				acabo={!proximaClase(abiertas, ahora) && (terminado || abiertas.length > 0)}
+				onCurso={onCurso}
+				onServicios={onServicios}
+			/>
 		</Pantalla>
 	);
 }

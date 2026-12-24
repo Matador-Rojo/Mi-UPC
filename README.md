@@ -59,6 +59,8 @@ Las capturas usan datos inventados. El TIU no aparece porque la app no deja capt
 - **Faltas claras.** Cuántas llevas, cuántas te quedan y la fecha de cada una, con un color que te avisa antes de llegar al límite.
 - **Inglés como los demás cursos.** Notas, docente, horario, faltas por participación y compañeros con su correo.
 - **Portal sin entrar a cada rato.** Trámites, pagos y reservas se abren con tu misma sesión, que se renueva sola al entrar y al volver a la app.
+- **Al terminar el ciclo.** Cada curso queda con su nota final, y tus notas y faltas siguen en tu teléfono aunque la UPC las quite.
+- **Tutoriales paso a paso.** Cinco guías cortas, sobre la propia app, en Perfil → Ajustes.
 - **Avisos en tu teléfono.** Clases, exámenes, entregas, pagos y versiones nuevas. Empiezan apagados y tú eliges cuáles. Los de la campana se borran jalándolos.
 - **Se actualiza desde la app.** Te cuenta qué trae la versión nueva, comprueba que sea auténtica y la instala cuando tú lo pides.
 - **Informar un problema.** Manda un error o una idea con fotos desde la misma app, sin tu nombre ni tu código.
@@ -114,12 +116,12 @@ Cada versión publica la huella SHA-256 de su APK. Compárala con la de tu desca
 
 ```powershell
 # Windows
-Get-FileHash .\MiUPC-1.2.7.apk -Algorithm SHA256
+Get-FileHash .\MiUPC-1.3.0.apk -Algorithm SHA256
 ```
 
 ```bash
 # Linux
-sha256sum -c MiUPC-1.2.7.apk.sha256
+sha256sum -c MiUPC-1.3.0.apk.sha256
 ```
 
 </details>
@@ -217,6 +219,7 @@ npm test
     ├── navidad/              # Modo navideño
     ├── upc/                  # Consultas a Mi UPC y Fotos UPC, y las reglas de sus datos
     ├── aula/                 # Conexión con el aula virtual y lector de su contenido
+    ├── guias/                # Tutoriales paso a paso sobre la app
     ├── telefono/             # Datos cifrados, avisos, ícono, actualizador y reloj del TIU
     └── web/                  # Páginas externas dentro de la app
 ```
@@ -254,6 +257,7 @@ Además de la huella, el módulo de Android exige que el APK esté firmado con l
 | `foto-upc:v1:<usuario>`                       | Foto aprobada por la UPC                                              | No                        |
 | `cuenta`                                      | Tu usuario, para no escribirlo al volver                              | No                        |
 | `modo`, `animaciones`, `navidad`, `icono_app` | Cómo se ve la app                                                     | No                        |
+| `guias-vistas`, `guia-por-ofrecer`            | Qué tutoriales ya hiciste                                             | No                        |
 | `avisos-telefono`, `avisar-version`           | Qué avisos activaste                                                  | No                        |
 | `registro-eventos:v1`                         | Últimos 80 eventos técnicos, sin correos, códigos ni claves de acceso | No                        |
 
@@ -277,6 +281,7 @@ python scripts/prueba-android.py emulator-5562 android/app/build/outputs/apk/deb
 | Versión    | Qué trajo                                                                                                                                                                                                                                     |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **v1.2.6** | Compañeros guardados para verlos sin internet; trámites, pagos y reservas sin entrar a cada rato, e inglés con sus clases desde que abres la app                                                                                              |
+| **v1.3.0** | Tutoriales paso a paso, nota final de cada curso al cerrar el ciclo, notas y faltas que se conservan en el teléfono y «Ciclo terminado» en Cursos e Inicio                                                                                    |
 | **v1.2.7** | La notificación de versión nueva llega aunque la app esté cerrada                                                                                                                                                                             |
 | **v1.2.5** | Inglés como un curso más, con notas, docente, horario, faltas y compañeros; notas, horario y asistencia de cada curso con diseño nuevo; avisos que se borran jalándolos, y colores que separan lo vencido de lo que está por vencer           |
 | **v1.2.4** | Un estilo propio por tema en cursos, promedio, avisos y sede; barra de abajo con íconos que se mueven; planos nítidos; cursos en curso y requisitos en la malla, y promedio de cada ciclo corregido                                           |

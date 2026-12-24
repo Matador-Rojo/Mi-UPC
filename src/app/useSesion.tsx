@@ -7,7 +7,7 @@ import Storage from '../telefono/almacen';
 import { limpiarBandeja, programarAvisos } from '../telefono/avisosTelefono';
 import { registrar } from '../telefono/registro';
 import { comprobarRelojTiu } from '../telefono/relojTiu';
-import { leerCiclo, notasNuevas, type CursoCiclo } from '../upc/ciclo';
+import { conservar, leerCiclo, notasNuevas, type CursoCiclo } from '../upc/ciclo';
 import { claveCurso, leerCompaneros } from '../upc/companeros';
 import {
 	borrarDatos,
@@ -124,7 +124,11 @@ export function useSesion() {
 			const leido = Date.now();
 			const conNotas: Datos = {
 				...base,
-				...(h.status === 'fulfilled' && { horario: h.value, horarioLeido: leido }),
+				...(h.status === 'fulfilled' && {
+					// Entre ciclos puede llegar vacío: sin las fechas no se sabría cuándo fue la última clase.
+					horario: h.value.clases.length || !base.horario ? h.value : base.horario,
+					horarioLeido: leido,
+				}),
 				...(n.status === 'fulfilled' && { historial: n.value, historialLeido: leido }),
 			};
 			guardar(conClasesIngles(conNotas));
@@ -135,6 +139,7 @@ export function useSesion() {
 			if (fallas.length) setFalla({ texto: `No se pudo actualizar ${fallas.join(' ni ')}.` });
 			// Lo demás son muchas lecturas: el horario y las notas no las esperan.
 			const { ciclo, fallas: pendientes } = await resto;
+			if (ciclo.cursos) ciclo.cursos = conservar(base.ciclo?.cursos, ciclo.cursos);
 			const ingles = (await deIngles) ?? undefined;
 			if (permiso.current !== p) return;
 			const publicadas = [

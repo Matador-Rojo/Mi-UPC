@@ -12,6 +12,7 @@ import {
 	leer,
 	numero,
 	objeto,
+	sumarDias,
 	texto,
 	type Acceso,
 	type Clase,
@@ -62,6 +63,9 @@ export type Tramo = {
 	dias?: [string, string];
 };
 export type Profesor = { nombre: string; correo: string | null };
+/** Con cuánto terminó un curso. */
+export type Cierre = { nota: number; aprobado: boolean };
+export const estadoFinal = ({ aprobado }: Cierre) => (aprobado ? 'Aprobado' : 'Desaprobado');
 export type CursoCiclo = {
 	codigo: string;
 	seccion: string;
@@ -83,6 +87,11 @@ export type CursoCiclo = {
 	dpi?: boolean;
 	/** null: UPC no registra asistencia en este curso. */
 	faltas?: Faltas | null;
+	/** UPC ya las borró: son las últimas que leyó este teléfono. */
+	notasGuardadas?: boolean;
+	faltasGuardadas?: boolean;
+	/** Solo en inglés: la que publica WeTalk al cerrar el nivel. */
+	notaFinal?: number | null;
 	/** Solo en inglés, que no tiene DPI: cómo estuviste en cada clase, según el aula virtual. */
 	asistencia?: Asistida[] | null;
 	/** Solo en inglés: en qué semanas se califica cada participación. */
@@ -111,7 +120,14 @@ export type Situacion = {
 	niveles: Nivel[];
 	malla: CursoMalla[];
 };
-export type Fecha = { nombre: string; desde: string; hasta: string; feriado: boolean };
+export type Fecha = {
+	nombre: string;
+	desde: string;
+	hasta: string;
+	feriado: boolean;
+	/** De qué ciclo es la actividad; no lo llevan los feriados ni las ceremonias. */
+	periodo?: string;
+};
 export type Pago = { nombre: string; vence: string | null; monto: string; cuota: string | null };
 export type Tramite = { nombre: string; estado: string; pedido: string | null };
 export type Reserva = { nombre: string; lugar: string | null; cuando: string; estado: string };
@@ -423,13 +439,15 @@ export const aCalendario = (data: unknown): Fecha[] =>
 	filas(data)
 		.flatMap((x) => {
 			const desde = aFecha(x.startDate),
-				nombre = sinHtml(x.activity);
+				nombre = sinHtml(x.activity),
+				periodo = x.PriorityStatus === 'PR' && texto(x.periodo);
 			if (!desde || !nombre || !/^(PR|FE|CE)$/.test(x.PriorityStatus)) return [];
 			return {
 				nombre,
 				desde,
 				hasta: aFecha(x.endDate) ?? desde,
 				feriado: x.PriorityStatus === 'FE',
+				...(periodo && { periodo }),
 			};
 		})
 		.sort((a, b) => a.desde.localeCompare(b.desde));
@@ -795,6 +813,9 @@ export function proximaClase(clases: Clase[], ahora: Date) {
 	const faltan = clase.fecha === hoy ? minutosDe(clase.inicio) - minuto : null;
 	return { clase, faltan, despues: clases.slice(i + 1, i + 1 + DESPUES) };
 }
+/** Las clases a las que sí hay que ir: un feriado las quita, menos los exámenes. */
+export const sinFeriados = ({ clases, feriados }: Horario) =>
+	clases.filter((c) => !feriados[c.fecha] || c.examen);
 /** La última que tuvo un curso, si ya no le queda ninguna ni un examen. UPC conserva las pasadas todo el ciclo. */
 export const claseFinal = (clases: Clase[], ahora: Date) =>
 	proximaClase(clases, ahora) ? null : (clases.at(-1) ?? null);
@@ -913,6 +934,125 @@ export function comoVa(requisito: Requisito, malla: CursoDeMalla[], s: Situacion
 }
 export const nivelEscrito = (nivel: string) =>
 	nivel === 'Inicial' ? 'Nivel inicial' : `Nivel ${nivel}`;
+
+/** Al cerrar el ciclo UPC deja los cursos, pero vacía sus notas y su asistencia: quedan las últimas que se leyeron. */
+export function conservar(antes: CursoCiclo[] = [], ahora: CursoCiclo[]): CursoCiclo[] {
+	const conNotas = (c: CursoCiclo) => !!c.notas?.some((n) => n.nota !== null);
+	if (!ahora.length) return antes;
+	return ahora.map((c) => {
+		const previo = antes.find((a) => a.codigo === c.codigo && a.periodo === c.periodo);
+		return {
+			...c,
+			...(previo &&
+				!conNotas(c) &&
+				conNotas(previo) && {
+					notas: previo.notas,
+					dpi: previo.dpi,
+					// Sin definir es que falló la lectura, no que UPC las quitara.
+					notasGuardadas: !!c.notas || previo.notasGuardadas,
+				}),
+			...(previo?.faltas &&
+				!c.faltas && {
+					faltas: previo.faltas,
+					faltasGuardadas: c.faltas === null || previo.faltasGuardadas,
+				}),
+		};
+	});
+}
+
+/** «La última fue el jueves 10 de diciembre.» */
+export const cuandoAcabo = ({ fecha, examen }: Clase, ahora: Date) =>
+	`${examen ? 'Tu último examen' : 'La última'} fue ${fecha === aIso(ahora) ? 'hoy' : `el ${fechaEscrita(deIso(fecha)).toLowerCase()}`}.`;
+
+/** La nota final de inglés sale unos días después de la última clase. */
+const ESPERA_INGLES = 7;
+/** Con cuánto terminó un curso, o `null` si sigue. La nota final está en el historial; la de inglés, en WeTalk. `clases`: `null` si no se sabe cuándo toca. */
+export function cierreDe(
+	curso: CursoCiclo,
+	clases: Clase[] | null,
+	ahora: Date,
+	historial: Programa[] = []
+): Cierre | null {
+	if (clases && proximaClase(clases, ahora)) return null;
+	if (esIngles(curso.nombre)) {
+		const ultima = clases?.at(-1)?.fecha;
+		if (ultima && sumarDias(ultima, ESPERA_INGLES) > aIso(ahora)) return null;
+		const notas = curso.notas ?? [];
+		const { va } = promedio(notas, NOTA_APROBATORIA);
+		const completo = !!ultima && va !== null && notas.every((n) => n.nota !== null);
+		// Si WeTalk todavía no publica la final, se redondea como lo hace UPC: 12.5 es 13.
+		const nota = curso.notaFinal ?? (completo ? Math.round(va + 1e-9) : null);
+		return nota === null ? null : { nota, aprobado: aprueba(nota) };
+	}
+	const suyo = historial
+		.flatMap((p) => p.periodos)
+		.filter((p) => p.periodo === curso.periodo)
+		.flatMap((p) => p.cursos)
+		.find((c) => c.codigo === curso.codigo);
+	const nota = numero(suyo?.nota);
+	return nota === null || !/^(des)?aprobad/i.test(suyo!.estado ?? '')
+		? null
+		: { nota, aprobado: /^aprobad/i.test(suyo!.estado!) };
+}
+
+/** `null` si no se sabe: falta leer el horario, o el calendario del aula no trae las de inglés. */
+export function clasesDe({ nombre }: Pick<CursoCiclo, 'nombre'>, horario?: Horario) {
+	const suyas = horario && sinFeriados(horario).filter((x) => mismoCurso(x.curso, nombre));
+	return !suyas || (esIngles(nombre) && !suyas.length) ? null : suyas;
+}
+
+// En 2026-2 UPC cerró el ciclo 5 días después de la última fecha de su calendario, y 10 después de la última clase.
+// shortcut: solo se vio ese cierre; revisar los dos plazos cuando se vea uno de verano.
+const TRAS_EL_CALENDARIO = 5 + 7;
+const TRAS_LAS_CLASES = 10 + 7;
+type DelCiclo = { ciclo?: Ciclo; horario?: Horario; historial?: Programa[] };
+/** Si ya pasó una semana desde que UPC cerró un ciclo. El día sale de las fechas de UPC y no de cuándo se abre la app: es igual en cualquier teléfono. */
+function yaPaso(periodo: string | null, { ciclo, horario, historial = [] }: DelCiclo, ahora: Date) {
+	const suyo = historial.flatMap((p) => p.periodos).find((p) => p.periodo === periodo);
+	// Cerró cuando publica el promedio del ciclo: las notas finales salen unos días antes.
+	const cerro =
+		suyo && (suyo.sinPublicar ? suyo.sinPublicar === 'no cuenta' : suyo.promedio !== null);
+	if (!cerro) return false;
+	const ultimo = (fechas: string[]) => fechas.reduce((max, f) => (f > max ? f : max), '');
+	const fin = ultimo(
+		(ciclo?.calendario ?? []).filter((f) => f.periodo === periodo).map((f) => f.hasta)
+	);
+	if (fin) return sumarDias(fin, TRAS_EL_CALENDARIO) <= aIso(ahora);
+	const clase = ultimo(
+		(ciclo?.cursos ?? [])
+			.filter((c) => c.periodo === periodo)
+			.flatMap((c) => clasesDe(c, horario) ?? [])
+			.map((c) => c.fecha)
+	);
+	// Sin ninguna fecha, es que el calendario y el horario ya son de otro ciclo.
+	return !clase || sumarDias(clase, TRAS_LAS_CLASES) <= aIso(ahora);
+}
+/** Los cursos que se muestran: los de un ciclo que ya pasó se van aunque UPC todavía los mande. `terminado`: no queda ninguno. */
+export function cursosDeAhora(datos: DelCiclo, ahora: Date) {
+	const todos = datos.ciclo?.cursos;
+	const cursos = (todos ?? []).filter((c) => !yaPaso(c.periodo, datos, ahora));
+	const estudio = !!todos?.length || !!datos.historial?.some((p) => p.periodos.length);
+	return { cursos, terminado: !!todos && !cursos.length && estudio };
+}
+/** Un nivel de inglés se ve hasta dos semanas después de su última clase, o mientras se vean los cursos con los que coincidió. */
+export function inglesSeVe(
+	clases: Clase[] | null,
+	cierre: Cierre | null,
+	cursos: CursoCiclo[],
+	horario: Horario | undefined,
+	ahora: Date
+) {
+	const ultima = clases?.at(-1)?.fecha;
+	// Sin fechas, hasta que se lean: solo se sabe que acabó si ya tiene nota final.
+	if (!ultima) return !cierre;
+	return (
+		sumarDias(ultima, 2 * ESPERA_INGLES) > aIso(ahora) ||
+		cursos.some((c) => {
+			const primera = clasesDe(c, horario)?.[0]?.fecha;
+			return !!primera && primera <= ultima;
+		})
+	);
+}
 
 /** Notas que salieron desde la última lectura, para avisarlas en Inicio. */
 export function notasNuevas(antes: CursoCiclo[] | undefined, ahora: CursoCiclo[] | undefined) {

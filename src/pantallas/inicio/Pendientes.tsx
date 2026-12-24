@@ -23,11 +23,14 @@ const iconoDe = ({ nombre }: Entrega): NombreIcono =>
 export function Pendientes({
 	datos,
 	ahora,
+	acabo,
 	onCurso,
 	onServicios,
 }: {
 	datos: Datos;
 	ahora: Date;
+	/** Ya no quedan clases en el ciclo: sin entregas a la vista, no habrá más. */
+	acabo: boolean;
 	onCurso: (c: CursoAula) => void;
 	onServicios: () => void;
 }) {
@@ -93,7 +96,9 @@ export function Pendientes({
 					<Vacio>
 						{leyendo
 							? 'Buscando tus entregas…'
-							: 'No tienes entregas en las próximas semanas.'}
+							: acabo
+								? 'Ya no hay más entregas en este ciclo.'
+								: 'No tienes entregas en las próximas semanas.'}
 					</Vacio>
 				)}
 				{lector}

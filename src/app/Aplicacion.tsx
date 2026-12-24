@@ -8,6 +8,7 @@ import { ConAnimaciones, Entrada, Sentido } from '../diseno/animacion';
 import { AvisoBreve } from '../diseno/AvisoBreve';
 import { Dialogos } from '../diseno/Dialogos';
 import { Escena } from '../diseno/Escena';
+import { Guiado } from '../diseno/foco';
 import { Lienzo } from '../diseno/Lienzo';
 import { Menu, Niebla, SECCIONES } from '../diseno/Menu';
 import { OndaTema } from '../diseno/OndaTema';
@@ -15,9 +16,12 @@ import { AltoMensaje, Encabezado } from '../diseno/Pantalla';
 import { barrasDe, Modo } from '../diseno/tema';
 import { CursosConocidos } from '../diseno/tonos';
 import { avisarToque } from '../diseno/toques';
+import { Guia } from '../guias/Guia';
+import { conEjemplo, guiaDe } from '../guias/guias';
+import { useGuia } from '../guias/useGuia';
 import { ConNavidad } from '../navidad/ajuste';
 import { useAvisoNavidad } from '../navidad/useAvisoNavidad';
-import { AulaDeCursos } from '../pantallas/cursos/AulaDeCursos';
+import { AulaDeCursos, AulaDeEjemplo } from '../pantallas/cursos/AulaDeCursos';
 import { AnimacionEntrada, INICIO_ENTRADA } from '../pantallas/entrada/AnimacionEntrada';
 import { Bienvenida } from '../pantallas/entrada/Bienvenida';
 import { Cargando } from '../pantallas/inicio/Cargando';
@@ -169,8 +173,7 @@ function ConDatos({
 	navegacion: ReturnType<typeof useNavegacion>;
 }) {
 	const detras = useRef<ComponentRef<typeof BlurTargetView>>(null);
-	const { alumno, ciclo } = datos;
-	const completos = { ...datos, horario: horarioCompleto(datos) };
+	const { alumno } = datos;
 	const { encima, seccion, curso, sentido, irA, abrir, volver } = navegacion;
 	const anima = useContext(ConAnimaciones);
 	/** La animación de entrada va sola: el aviso espera a que termine. */
@@ -178,6 +181,10 @@ function ConDatos({
 	const abajo = useAbajoFranja();
 	const [creciendo, setCreciendo] = useState(false);
 	const { estreno, cerrarEstreno } = actualizaciones;
+	const tutorial = useGuia(datos, navegacion, !entrando && !estreno);
+	const { guia } = tutorial;
+	const suyos = { ...datos, horario: horarioCompleto(datos) };
+	const completos = guia?.ejemplo ? conEjemplo(suyos, new Date()) : suyos;
 	const enCurso = seccion === 'Cursos' && !!curso;
 	const conMenu = estreno
 		? false
@@ -187,7 +194,7 @@ function ConDatos({
 	// En Inicio, la falta de internet ya se avisa arriba.
 	const falla = sesion.falla?.sinRed && seccion === 'Inicio' && !encima ? null : sesion.falla;
 	const mensaje =
-		conMenu && !entrando
+		conMenu && !entrando && !guia
 			? mensajeDe(falla, sesion, actualizaciones, () => {
 					if (anima) setCreciendo(true);
 					abrir('Versiones');
@@ -213,41 +220,53 @@ function ConDatos({
 			</SafeAreaView>
 		);
 	return (
-		<CursosConocidos.Provider value={cursosConocidos(ciclo?.cursos, completos.horario?.clases)}>
+		<CursosConocidos.Provider
+			value={cursosConocidos(completos.ciclo?.cursos, completos.horario?.clases)}
+		>
 			<BlurTargetView ref={detras} style={s.todo}>
-				<Lienzo>
-					<Sentido.Provider value={sentido}>
-						<AltoMensaje.Provider value={mensaje ? 80 : 0}>
-							{estreno ? (
-								<Estrenada
-									estreno={estreno}
-									onCerrar={cerrarEstreno}
-									onIr={(destino) => {
-										cerrarEstreno();
-										const s = SECCIONES.find((x) => x === destino);
-										if (s) irA(s);
-										else abrir(destino as Encima);
-									}}
-								/>
-							) : encima ? (
-								<Abierto
-									que={encima}
-									datos={completos}
-									sesion={sesion}
-									ajustes={ajustes}
-									actualizaciones={actualizaciones}
-									navegacion={navegacion}
-								/>
-							) : (
-								<Secciones
-									datos={completos}
-									sesion={sesion}
-									navegacion={navegacion}
-								/>
-							)}
-						</AltoMensaje.Provider>
-					</Sentido.Provider>
-				</Lienzo>
+				{/* En un tutorial las pantallas aparecen ya en su sitio: solo se mueve el borde. */}
+				<ConAnimaciones.Provider value={anima && !guia}>
+					<Guiado.Provider
+						value={guia ? (guiaDe(guia.id).pasos[guia.paso]?.en.curso ?? null) : null}
+					>
+						<AulaDeEjemplo activa={!!guia?.ejemplo}>
+							<Lienzo>
+								<Sentido.Provider value={sentido}>
+									<AltoMensaje.Provider value={mensaje ? 80 : 0}>
+										{estreno ? (
+											<Estrenada
+												estreno={estreno}
+												onCerrar={cerrarEstreno}
+												onIr={(destino) => {
+													cerrarEstreno();
+													const s = SECCIONES.find((x) => x === destino);
+													if (s) irA(s);
+													else abrir(destino as Encima);
+												}}
+											/>
+										) : encima ? (
+											<Abierto
+												que={encima}
+												datos={completos}
+												sesion={sesion}
+												ajustes={ajustes}
+												actualizaciones={actualizaciones}
+												navegacion={navegacion}
+												onTutorial={tutorial.empezar}
+											/>
+										) : (
+											<Secciones
+												datos={completos}
+												sesion={sesion}
+												navegacion={navegacion}
+											/>
+										)}
+									</AltoMensaje.Provider>
+								</Sentido.Provider>
+							</Lienzo>
+						</AulaDeEjemplo>
+					</Guiado.Provider>
+				</ConAnimaciones.Provider>
 			</BlurTargetView>
 			{conMenu && !entrando && <Niebla />}
 			{mensaje && <Franja key={mensaje.dibujo ? 'version' : 'falla'} {...mensaje} />}
@@ -263,10 +282,20 @@ function ConDatos({
 			/>
 			{creciendo && <Crece abajo={abajo} onFin={() => setCreciendo(false)} />}
 			{/* Aparece con la primera lista, para no anunciar como nuevas las que ya estaban. */}
-			{datos.notasNuevas && (
+			{datos.notasNuevas && !guia && (
 				<AvisoNota notas={datos.notasNuevas} onAbrir={(nombre) => irA('Cursos', nombre)} />
 			)}
 			<Oculto>{sesion.panelAcceso}</Oculto>
+			{guia && (
+				<Guia
+					en={guia}
+					sigue={tutorial.sigue}
+					onSiguiente={tutorial.siguiente}
+					onAtras={tutorial.atras}
+					onSalir={tutorial.salir}
+					onSeguir={({ id }) => tutorial.empezar(id, guia.desdeLista)}
+				/>
+			)}
 		</CursosConocidos.Provider>
 	);
 }

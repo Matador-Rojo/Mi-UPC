@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image } from 'react-native';
 import { avisar } from '../diseno/Dialogos';
+import { ofrecerGuia } from '../guias/useGuia';
 import { esDiciembre, marcarPreguntado } from '../navidad/useAvisoNavidad';
 import Storage from '../telefono/almacen';
 import { guardarIconoElegido, soportaCambioIcono } from '../telefono/iconosNativo';
@@ -22,7 +23,7 @@ type Pregunta = {
 
 /**
  * En una instalación nueva pregunta si van las animaciones, antes de que se mueva nada, y en diciembre también
- * por el modo y el ícono navideños. Devuelve si todavía falta responder.
+ * por el modo y el ícono navideños. «Conoce la app» se ofrece después, ya con la sesión iniciada. Devuelve si todavía falta responder.
  */
 export function usePrimeraVez(
 	listo: boolean,
@@ -67,6 +68,7 @@ export function usePrimeraVez(
 			const pregunta = preguntas[i];
 			if (!pregunta) {
 				Storage.setItemSync(CLAVE, 'hecha');
+				ofrecerGuia();
 				setPreguntando(false);
 				return;
 			}
