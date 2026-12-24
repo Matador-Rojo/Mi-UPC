@@ -21,7 +21,8 @@ if (location.origin === ${JSON.stringify(PORTAL)} && !window.__miUpcSesion) {
 		localStorage.removeItem('token');
 		// La librería de Microsoft también guarda el suyo y lo devolvería sin renovarlo.
 		Object.keys(localStorage)
-			.filter((k) => k.startsWith('msal.') && k.toLowerCase().includes('|accesstoken|'))
+			// Según la versión de la librería, separa los nombres con guiones o con barras.
+			.filter((k) => /^msal[.].*[-|]accesstoken[-|]/i.test(k))
 			.forEach((k) => localStorage.removeItem(k));
 	};
 	const reabrir = () => {
@@ -30,15 +31,19 @@ if (location.origin === ${JSON.stringify(PORTAL)} && !window.__miUpcSesion) {
 		sessionStorage.setItem('miUpcRenovado', String(Date.now()));
 		sessionStorage.removeItem('sessionAccess');
 		olvidar();
+		// La página que se va todavía podría volver a guardar el viejo.
+		window.addEventListener('pagehide', olvidar);
 		if (location.pathname.startsWith('/access-denied')) location.replace(${JSON.stringify(url)});
 		else location.reload();
 	};
 	// En un teléfono compartido, el portal seguiría con la cuenta de antes.
 	const quien = (localStorage.getItem('user') || '').toLowerCase();
-	if (quien && !quien.includes(${JSON.stringify(codUsuario.toLowerCase())})) localStorage.clear();
+	const ajena = quien && !quien.includes(${JSON.stringify(codUsuario.toLowerCase())});
+	if (ajena) localStorage.clear();
 	const actual = pase();
-	// Microsoft fecha los pases unos 5 minutos antes: con menos de 10, acaba de darse.
-	if (actual && !(Date.now() - actual.iat * 1000 < 10 * MINUTO)) olvidar();
+	// Microsoft da de 60 a 90 minutos al azar: con más de una hora por delante, el nuevo podría durar menos.
+	// Se reabre porque el portal puede haber leído ya el viejo: este guion no siempre corre antes que él.
+	if (ajena || (actual && !(actual.exp * 1000 - Date.now() > 60 * MINUTO))) reabrir();
 	// Solo al volver a la app: con la página a la vista se perdería lo que estés escribiendo.
 	document.addEventListener('visibilitychange', () => {
 		const p = document.visibilityState === 'visible' && pase();
