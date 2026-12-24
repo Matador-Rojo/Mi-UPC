@@ -1,6 +1,7 @@
 import { useContext } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { type CursoAula } from '../../aula/blackboard';
+import { Blanco } from '../../diseno/foco';
 import { Pantalla, type Refresco } from '../../diseno/Pantalla';
 import { Accesos, Grupo, Redondo } from '../../diseno/piezas';
 import { enModos, esOscuro, useEstilos } from '../../diseno/tema';
@@ -71,20 +72,24 @@ export function Inicio({
 			refresco={refresco}
 			cabeza={
 				<View style={s.saludo}>
-					<Pressable
-						onPress={onPerfil}
-						style={({ pressed }) => pressed && s.presionado}
-						accessibilityRole="button"
-						accessibilityLabel="Perfil"
-					>
-						<Image
-							source={
-								foto ? { uri: foto } : SIN_FOTO[esOscuro(modo) ? 'oscuro' : 'claro']
-							}
-							style={s.foto}
-							accessibilityIgnoresInvertColors
-						/>
-					</Pressable>
+					<Blanco n="foto">
+						<Pressable
+							onPress={onPerfil}
+							style={({ pressed }) => pressed && s.presionado}
+							accessibilityRole="button"
+							accessibilityLabel="Perfil"
+						>
+							<Image
+								source={
+									foto
+										? { uri: foto }
+										: SIN_FOTO[esOscuro(modo) ? 'oscuro' : 'claro']
+								}
+								style={s.foto}
+								accessibilityIgnoresInvertColors
+							/>
+						</Pressable>
+					</Blanco>
 					<View style={s.todo}>
 						<T l="seccion" numberOfLines={1} accessibilityRole="header">
 							Hola, {primerNombre(datos.alumno.nombre)}
@@ -93,12 +98,14 @@ export function Inicio({
 							{fechaEscrita(ahora)}
 						</T>
 					</View>
-					<Redondo
-						icono="bell"
-						aviso={nuevos > 0}
-						etiqueta={nuevos ? `Avisos, ${nuevos} sin leer` : 'Avisos'}
-						onPress={onAvisos}
-					/>
+					<Blanco n="campana">
+						<Redondo
+							icono="bell"
+							aviso={nuevos > 0}
+							etiqueta={nuevos ? `Avisos, ${nuevos} sin leer` : 'Avisos'}
+							onPress={onAvisos}
+						/>
+					</Blanco>
 				</View>
 			}
 		>
@@ -108,7 +115,7 @@ export function Inicio({
 					onReintentar={refresco.onRefrescar}
 				/>
 			)}
-			<View style={s.proxima}>
+			<Blanco n="proxima" style={s.proxima}>
 				<Proxima
 					horario={horario}
 					ahora={ahora}
@@ -119,7 +126,7 @@ export function Inicio({
 					onAula={() => onPagina(AULA_VIRTUAL)}
 				/>
 				{navidad && <Luces />}
-			</View>
+			</Blanco>
 			{/* Aula virtual, pagos y cubículos están en Servicios: aquí no se repiten. */}
 			<Accesos
 				accesos={[

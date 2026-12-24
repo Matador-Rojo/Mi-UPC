@@ -14,6 +14,7 @@ import { ConNavidad } from '../navidad/ajuste';
 import { NieveEnMenu } from '../navidad/NieveEnMenu';
 import { ConAnimaciones, Entrada, frena, tramo } from './animacion';
 import { Dibujo } from './Dibujo';
+import { useBlanco } from './foco';
 import { IconoMenu } from './IconoMenu';
 import { L } from './letras';
 import { enModos, useEstilos } from './tema';
@@ -58,6 +59,7 @@ export function Menu({
 	const navidad = useContext(ConNavidad);
 	const entrada = useContext(Entrada);
 	const anima = useContext(ConAnimaciones);
+	const blancoTiu = useBlanco('menu:TIU');
 	const [fuera] = useState(() => new Animated.Value(oculto ? 1 : 0));
 	useEffect(() => {
 		const cambio = Animated.timing(fuera, {
@@ -163,6 +165,7 @@ export function Menu({
 				{navidad && <NieveEnMenu sobre="menu" ancho={barra} />}
 			</View>
 			<Pressable
+				ref={blancoTiu}
 				onPress={onTiu}
 				style={({ pressed }) => [s.tiu, pressed && s.hundido]}
 				accessibilityRole="button"
@@ -244,8 +247,10 @@ function Opcion({
 	onPress: () => void;
 }) {
 	const { C, s } = useEstilos(estilos);
+	const blanco = useBlanco(`menu:${nombre}`);
 	return (
 		<Animated.View
+			ref={blanco}
 			style={{ width: cerca.interpolate({ inputRange: [0, 1], outputRange: anchos }) }}
 		>
 			<Pressable

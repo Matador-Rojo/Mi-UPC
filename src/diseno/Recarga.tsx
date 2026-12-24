@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState, type ComponentRef, type ReactN
 import { Animated, Easing, StyleSheet, useWindowDimensions, View, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConAnimaciones } from './animacion';
+import { useDesplazable } from './foco';
 import { LogoLleno } from './LogoLleno';
 import { colorDelLogo, useColores } from './tema';
 
@@ -37,6 +38,7 @@ export function ConRecarga({
 	const [alto, setAlto] = useState(height - top);
 	const [recargando, setRecargando] = useState(false);
 	const lista = useRef<ComponentRef<typeof ScrollView>>(null);
+	useDesplazable(lista);
 	const [y] = useState(() => new Animated.Value(HUECO));
 	const [vuelta] = useState(() => new Animated.Value(0));
 	/** En 1 el logo sigue lleno aunque la pantalla vuelva a subir. */

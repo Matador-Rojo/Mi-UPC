@@ -4,6 +4,7 @@ import { type CursoAula } from '../../aula/blackboard';
 import { ConAnimaciones } from '../../diseno/animacion';
 import { Cuenta } from '../../diseno/Cuenta';
 import { Escena } from '../../diseno/Escena';
+import { Blanco } from '../../diseno/foco';
 import { Pantalla, type Refresco } from '../../diseno/Pantalla';
 import {
 	Barra,
@@ -134,21 +135,22 @@ export function Cursos({
 						{cursos.length > 0 && (
 							<View style={{ gap: 12 }}>
 								{cursos.map((c) => (
-									<TarjetaCurso
-										key={c.codigo}
-										curso={c}
-										cierre={cierre(c)}
-										cuando={
-											cuandoToca(clasesDe(c, horario), ahora) ??
-											(esIngles(c.nombre) && buscandoClases
-												? 'Buscando tus clases…'
-												: null)
-										}
-										onAbrir={(desde) => {
-											setOrigen(desde);
-											onElegir(c.nombre);
-										}}
-									/>
+									<Blanco key={c.codigo} n={`curso:${c.nombre}`}>
+										<TarjetaCurso
+											curso={c}
+											cierre={cierre(c)}
+											cuando={
+												cuandoToca(clasesDe(c, horario), ahora) ??
+												(esIngles(c.nombre) && buscandoClases
+													? 'Buscando tus clases…'
+													: null)
+											}
+											onAbrir={(desde) => {
+												setOrigen(desde);
+												onElegir(c.nombre);
+											}}
+										/>
+									</Blanco>
 								))}
 							</View>
 						)}

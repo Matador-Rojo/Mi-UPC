@@ -1,4 +1,5 @@
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Blanco } from '../../diseno/foco';
 import { L } from '../../diseno/letras';
 import { Pastilla, Tarjeta } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
@@ -54,34 +55,42 @@ export function Asistencia({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 	};
 	return (
 		<>
-			<Tarjeta>
-				<View style={s.cabeza}>
-					<Gigante
-						n={n}
-						color={color}
-						detalle={
-							!maximo
-								? `en ${faltas.dictadas} clases dictadas`
-								: `de ${maximo} que ${cerrado || n > maximo ? 'podías' : 'puedes'} tener`
-						}
-					/>
-					{estado && !cerrado && (
-						<Pastilla texto={TITULOS[estado]} fondo={etiqueta[0]} letra={etiqueta[1]} />
-					)}
-				</View>
-				{estado && !cerrado && <T l="cuerpoFuerte">{consejo[estado]}</T>}
-				<Totales
-					datos={[
-						cerrado ? null : [`${faltas.dictadas}`, 'dictadas'],
-						cerrado
-							? [`${faltas.programadas ?? faltas.dictadas}`, 'clases']
-							: faltas.programadas
-								? [`${faltas.programadas}`, 'en total']
+			<Blanco n="faltas">
+				<Tarjeta>
+					<View style={s.cabeza}>
+						<Gigante
+							n={n}
+							color={color}
+							detalle={
+								!maximo
+									? `en ${faltas.dictadas} clases dictadas`
+									: `de ${maximo} que ${cerrado || n > maximo ? 'podías' : 'puedes'} tener`
+							}
+						/>
+						{estado && !cerrado && (
+							<Pastilla
+								texto={TITULOS[estado]}
+								fondo={etiqueta[0]}
+								letra={etiqueta[1]}
+							/>
+						)}
+					</View>
+					{estado && !cerrado && <T l="cuerpoFuerte">{consejo[estado]}</T>}
+					<Totales
+						datos={[
+							cerrado ? null : [`${faltas.dictadas}`, 'dictadas'],
+							cerrado
+								? [`${faltas.programadas ?? faltas.dictadas}`, 'clases']
+								: faltas.programadas
+									? [`${faltas.programadas}`, 'en total']
+									: null,
+							faltas.porcentaje !== null
+								? [`${faltas.porcentaje} %`, 'de faltas']
 								: null,
-						faltas.porcentaje !== null ? [`${faltas.porcentaje} %`, 'de faltas'] : null,
-					]}
-				/>
-			</Tarjeta>
+						]}
+					/>
+				</Tarjeta>
+			</Blanco>
 			<CuandoFaltaste faltas={faltas.registros} color={color} />
 			{curso.faltasGuardadas && (
 				<T l="detalle" c="suave">
@@ -150,7 +159,7 @@ export function CuandoFaltaste({ faltas, color }: { faltas?: Fecha[]; color: Nom
 		faltas.slice(i * porFila, (i + 1) * porFila)
 	);
 	return (
-		<View style={s.registros}>
+		<Blanco n="fechas" style={s.registros}>
 			<T l="tarjeta">Cuándo faltaste</T>
 			{filas.map((fila, i) => (
 				<View key={i} style={s.fila}>
@@ -161,7 +170,7 @@ export function CuandoFaltaste({ faltas, color }: { faltas?: Fecha[]; color: Nom
 					{fila.length < porFila && <View style={s.hueco} />}
 				</View>
 			))}
-		</View>
+		</Blanco>
 	);
 }
 

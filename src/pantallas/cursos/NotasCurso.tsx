@@ -1,6 +1,7 @@
 import LottieView from 'lottie-react-native';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type GestureResponderEvent } from 'react-native';
+import { Blanco, Guiado, useBlanco } from '../../diseno/foco';
 import { L } from '../../diseno/letras';
 import { Boton, Linea, Tarjeta } from '../../diseno/piezas';
 import { aporteSobre, enModos, rojoSobre, useColores, useEstilos } from '../../diseno/tema';
@@ -27,7 +28,10 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 	const { modo, C, s } = useEstilos(estilos);
 	const color = aporteSobre(useTonoCurso()(curso.nombre).icono, modo);
 	/** Las notas de prueba, por su lugar en la lista; `null` con el simulador cerrado. */
-	const [pruebas, setPruebas] = useState<Record<number, string> | null>(null);
+	const [escritas, setPruebas] = useState<Record<number, string> | null>(null);
+	const enTutorial = useContext(Guiado) === 'simulador';
+	const pruebas = escritas ?? (enTutorial ? {} : null);
+	const blanco = useBlanco('pruebas');
 	if (!notas) return <T c="suave">No se pudieron leer las notas de este curso.</T>;
 	if (!notas.length)
 		return (
@@ -90,6 +94,7 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 						<View key={i} style={perdida && s.dpi}>
 							{!perdida && <Linea />}
 							<View
+								ref={probando ? blanco : undefined}
 								style={s.fila}
 								accessible={!probando}
 								accessibilityLabel={
@@ -180,7 +185,7 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 				{!cerrado && (
 					<>
 						<Linea />
-						<View style={s.pie}>
+						<View ref={pruebas ? blanco : undefined} style={s.pie}>
 							<Dato nombre="Mínimo para aprobar" valor={String(NOTA_APROBATORIA)} />
 							{aviso ? (
 								<T l="cuerpoFuerte" accessibilityLiveRegion="polite">
@@ -207,12 +212,14 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 				</T>
 			)}
 			{necesita !== null && (
-				<Boton
-					tipo="fuerte"
-					icono={pruebas ? 'x' : 'calculator'}
-					texto={pruebas ? 'Cerrar el simulador' : 'Simular mis notas'}
-					onPress={() => setPruebas(pruebas ? null : {})}
-				/>
+				<Blanco n="simular">
+					<Boton
+						tipo="fuerte"
+						icono={pruebas ? 'x' : 'calculator'}
+						texto={pruebas ? 'Cerrar el simulador' : 'Simular mis notas'}
+						onPress={() => setPruebas(pruebas ? null : {})}
+					/>
+				</Blanco>
 			)}
 		</>
 	);

@@ -3,6 +3,7 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { type CursoAula } from '../../aula/blackboard';
 import { ConAnimaciones, rebote } from '../../diseno/animacion';
 import { Cuenta } from '../../diseno/Cuenta';
+import { Blanco, Guiado } from '../../diseno/foco';
 import { type NombreIcono } from '../../diseno/Icono';
 import { iconoDeCurso } from '../../diseno/iconosCurso';
 import { L } from '../../diseno/letras';
@@ -85,7 +86,9 @@ export function CursoAbierto({
 	onEntrar,
 	onContenido,
 }: PropsCurso) {
-	const [parte, setParte] = useState<Parte>('notas');
+	const [elegida, setParte] = useState<Parte>('notas');
+	const guiado = useContext(Guiado);
+	const parte = !guiado ? elegida : guiado === 'asistencia' ? guiado : 'notas';
 	const [conCompaneros, setConCompaneros] = useState(false);
 	if (conCompaneros)
 		return (
@@ -132,13 +135,15 @@ export function CursoAbierto({
 			)}
 			<Ficha curso={c} />
 			<View style={{ gap: 14 }}>
-				<Segmentos
-					ancho
-					etiqueta="Datos del curso"
-					opciones={PARTES}
-					valor={parte}
-					onCambiar={setParte}
-				/>
+				<Blanco n="partes">
+					<Segmentos
+						ancho
+						etiqueta="Datos del curso"
+						opciones={PARTES}
+						valor={parte}
+						onCambiar={setParte}
+					/>
+				</Blanco>
 				{parte === 'notas' && <NotasCurso curso={c} cerrado={!!cierre} />}
 				{parte === 'horario' && (
 					<HorarioCurso curso={c.nombre} clases={clases} buscando={buscandoClases} />

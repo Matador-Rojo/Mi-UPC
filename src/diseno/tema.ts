@@ -27,6 +27,9 @@ const claro = {
 	/** Ventanas de aviso: van encima de todo y no dejan ver nada. */
 	ventana: '#FFFFFF',
 	velo: 'rgba(8, 10, 30, 0.5)',
+	/** La tarjeta de los tutoriales y lo que oscurecen: igual en los cuatro temas, para que resalte lo señalado. */
+	guia: '#FFFFFF',
+	veloGuia: 'rgba(8, 10, 30, 0.72)',
 	rojo: '#E50A17',
 	boton: '#E50A17',
 	sobreBoton: '#FFFFFF',
@@ -100,6 +103,7 @@ const rojo: Colores = {
 	enlace: '#FFFFFF',
 	linea: 'rgba(255, 255, 255, 0.30)',
 	tarjeta: 'rgba(60, 0, 14, 0.24)',
+	guia: '#5E0419',
 	rojo: '#BE1030',
 	boton: '#FFFFFF',
 	sobreBoton: '#A30D29',
@@ -152,6 +156,7 @@ const oscuro: Colores = {
 	linea: 'rgba(170, 185, 255, 0.22)',
 	tarjeta: 'rgba(128, 146, 255, 0.13)',
 	ventana: '#1A2148',
+	guia: '#1F2658',
 	velo: 'rgba(0, 0, 0, 0.6)',
 	elegido: '#F0F2FC',
 	sobreElegido: '#0B1020',
@@ -209,6 +214,7 @@ const negro: Colores = {
 	linea: '#2A2C33',
 	tarjeta: '#141519',
 	ventana: '#1C1D22',
+	guia: '#1C1D22',
 	boton: '#FFFFFF',
 	sobreBoton: '#000000',
 	elegido: '#F6F6F8',
