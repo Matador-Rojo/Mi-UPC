@@ -114,12 +114,12 @@ Cada versión publica la huella SHA-256 de su APK. Compárala con la de tu desca
 
 ```powershell
 # Windows
-Get-FileHash .\MiUPC-1.2.6.apk -Algorithm SHA256
+Get-FileHash .\MiUPC-1.2.7.apk -Algorithm SHA256
 ```
 
 ```bash
 # Linux
-sha256sum -c MiUPC-1.2.6.apk.sha256
+sha256sum -c MiUPC-1.2.7.apk.sha256
 ```
 
 </details>
@@ -277,6 +277,7 @@ python scripts/prueba-android.py emulator-5562 android/app/build/outputs/apk/deb
 | Versión    | Qué trajo                                                                                                                                                                                                                                     |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **v1.2.6** | Compañeros guardados para verlos sin internet; trámites, pagos y reservas sin entrar a cada rato, e inglés con sus clases desde que abres la app                                                                                              |
+| **v1.2.7** | La notificación de versión nueva llega aunque la app esté cerrada                                                                                                                                                                             |
 | **v1.2.5** | Inglés como un curso más, con notas, docente, horario, faltas y compañeros; notas, horario y asistencia de cada curso con diseño nuevo; avisos que se borran jalándolos, y colores que separan lo vencido de lo que está por vencer           |
 | **v1.2.4** | Un estilo propio por tema en cursos, promedio, avisos y sede; barra de abajo con íconos que se mueven; planos nítidos; cursos en curso y requisitos en la malla, y promedio de cada ciclo corregido                                           |
 | **v1.2.3** | Historial de notas, malla y requisitos con diseño nuevo, accesos en cuadros en Académico, más colores en los íconos, compañeros a un toque y avisos de versión más rápidos                                                                    |
