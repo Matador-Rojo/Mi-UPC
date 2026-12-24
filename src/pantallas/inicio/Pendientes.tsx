@@ -8,15 +8,7 @@ import { useTonoCurso } from '../../diseno/tonos';
 import { programarAvisos } from '../../telefono/avisosTelefono';
 import { pagosCerca } from '../../upc/bandeja';
 import { type Datos } from '../../upc/datosLocales';
-import { type Clase } from '../../upc/miupc';
-import {
-	aClasesIngles,
-	aEntregas,
-	cursoDe,
-	LEER_ENTREGAS,
-	plazo,
-	type Entrega,
-} from '../../upc/entregas';
+import { aEntregas, cursoDe, LEER_ENTREGAS, plazo, type Entrega } from '../../upc/entregas';
 
 const A_LA_VISTA = 3;
 const DOS_DIAS = 48 * 3600_000;
@@ -33,13 +25,11 @@ export function Pendientes({
 	ahora,
 	onCurso,
 	onServicios,
-	onClasesIngles,
 }: {
 	datos: Datos;
 	ahora: Date;
 	onCurso: (c: CursoAula) => void;
 	onServicios: () => void;
-	onClasesIngles: (clases: Clase[]) => void;
 }) {
 	const tonoDe = useTonoCurso();
 	const [todas, setTodas] = useState(false);
@@ -48,12 +38,7 @@ export function Pendientes({
 		alumno: datos.alumno,
 		de: 'entregas',
 		guion: LEER_ENTREGAS,
-		convertir: (x) => {
-			// El mismo calendario trae las clases de inglés.
-			const clases = aClasesIngles(x);
-			if (clases) onClasesIngles(clases);
-			return aEntregas(x);
-		},
+		convertir: aEntregas,
 		enSilencio: true,
 	});
 	// Al llegar entregas nuevas, se programan sus avisos.

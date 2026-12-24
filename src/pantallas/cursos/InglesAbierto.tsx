@@ -11,7 +11,7 @@ import {
 	leerInglesEnElAula,
 } from '../../upc/ingles';
 import { type Alumno } from '../../upc/miupc';
-import { type ListaCompaneros } from './AulaDeCursos';
+import { useCursosDelAula, type ListaCompaneros } from './AulaDeCursos';
 import { CursoAbierto, type PropsCurso } from './CursoAbierto';
 
 type Espera = { listo: (c: Companero[]) => void; fallo: (e: Error) => void };
@@ -28,11 +28,15 @@ export function InglesAbierto({
 	contenido: CursoAula;
 	contactos?: { docentes: Profesor[]; companeros: ListaCompaneros };
 }) {
+	const { guardarClases } = useCursosDelAula();
 	const { guardado, leyendo, error, lector } = useLectura({
 		alumno,
 		de: `${contenido.id}:ingles`,
 		guion: leerInglesEnElAula(contenido.id),
-		convertir: aInglesEnElAula,
+		convertir: (x) => {
+			guardarClases(x);
+			return aInglesEnElAula(x);
+		},
 		enSilencio: true,
 	});
 	const [espera, setEspera] = useState<Espera | null>(null);
@@ -46,6 +50,7 @@ export function InglesAbierto({
 				{...resto}
 				contenido={contenido}
 				curso={{ ...curso, profesores, asistencia, tramos }}
+				buscandoClases={leyendo || !!contactos?.companeros.leyendo}
 				avisoAsistencia={leyendo ? 'Buscando tu asistencia en el aula virtual…' : error}
 				leerCompaneros={() => new Promise((listo, fallo) => setEspera({ listo, fallo }))}
 				companerosPreparados={contactos?.companeros}

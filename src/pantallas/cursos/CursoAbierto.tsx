@@ -48,6 +48,8 @@ export type PropsCurso = {
 	error: string | null;
 	/** Por qué todavía no hay asistencia de inglés. */
 	avisoAsistencia?: string | null;
+	/** Las clases de inglés todavía se están leyendo del aula. */
+	buscandoClases?: boolean;
 	onVolver: () => void;
 	onEntrar: () => void;
 	onContenido: (c: CursoAula) => void;
@@ -64,6 +66,7 @@ export function CursoAbierto({
 	leyendo,
 	error,
 	avisoAsistencia,
+	buscandoClases,
 	onVolver,
 	onEntrar,
 	onContenido,
@@ -122,7 +125,9 @@ export function CursoAbierto({
 					onCambiar={setParte}
 				/>
 				{parte === 'notas' && <NotasCurso curso={c} />}
-				{parte === 'horario' && <HorarioCurso curso={c.nombre} clases={clases} />}
+				{parte === 'horario' && (
+					<HorarioCurso curso={c.nombre} clases={clases} buscando={buscandoClases} />
+				)}
 				{parte === 'asistencia' &&
 					(esIngles(c.nombre) ? (
 						<AsistenciaIngles curso={c} aviso={avisoAsistencia} />

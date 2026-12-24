@@ -30,13 +30,28 @@ const lugares = (c: Clase): [string, string][] =>
 		: [['Dónde', donde(c)]];
 
 /** La clase de ahora o la que sigue y, aparte, las tres de después. Al terminar una, suben las demás. */
-export function HorarioCurso({ curso, clases }: { curso: string; clases: Clase[] | null }) {
+export function HorarioCurso({
+	curso,
+	clases,
+	buscando,
+}: {
+	curso: string;
+	clases: Clase[] | null;
+	buscando?: boolean;
+}) {
 	const { modo, C, s } = useEstilos(estilos);
 	const ahora = useAhora();
 	const { icono } = useTonoCurso()(curso);
 	// En Carmesí el color de un curso se pierde sobre el fondo.
 	const color = modo === 'rojo' ? C.texto : icono;
-	if (!clases) return <Vacio>No encontramos las clases de este curso.</Vacio>;
+	if (!clases)
+		return (
+			<Vacio>
+				{buscando
+					? 'Buscando tus clases en el aula virtual…'
+					: 'No encontramos las clases de este curso.'}
+			</Vacio>
+		);
 	const final = claseFinal(clases, ahora);
 	if (final) return <Terminadas final={final} ahora={ahora} />;
 	const proxima = proximaClase(clases, ahora);

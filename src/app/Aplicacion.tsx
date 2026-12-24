@@ -82,6 +82,7 @@ export function Aplicacion() {
 				key={datos.alumno.codUsuario}
 				datos={datos}
 				enCursos={navegacion.seccion === 'Cursos' && !navegacion.encima}
+				onClasesIngles={sesion.guardarClasesIngles}
 			>
 				<ConDatos
 					datos={datos}
