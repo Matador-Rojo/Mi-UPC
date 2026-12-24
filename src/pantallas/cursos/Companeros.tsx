@@ -9,21 +9,25 @@ import { T } from '../../diseno/Texto';
 import { useCopiar } from '../../telefono/useCopiar';
 import { llave, type CursoCiclo } from '../../upc/ciclo';
 import { type Companero } from '../../upc/companeros';
+import { type ListaCompaneros } from './AulaDeCursos';
 
 /** Quiénes llevan el curso contigo, para escribirles. */
 export function Companeros({
 	curso,
 	leer,
+	preparados,
 	onVolver,
 }: {
 	curso: CursoCiclo;
 	leer: (c: CursoCiclo) => Promise<Companero[]>;
+	preparados?: ListaCompaneros;
 	onVolver: () => void;
 }) {
 	const { C, s } = useEstilos(estilos);
 	const [busca, setBusca] = useState('');
 	const { copiado, copiar } = useCopiar();
-	const { todos, leyendo, error, reintentar } = useCompaneros(curso, leer);
+	const lectura = useCompaneros(curso, leer, !preparados);
+	const { todos, leyendo, error, reintentar } = preparados ?? lectura;
 	const correos = todos
 		.map((c) => c.correo)
 		.filter(Boolean)
@@ -101,10 +105,15 @@ export function Companeros({
 }
 
 /** Son datos de otras personas: se leen cada vez y no quedan en el teléfono. */
-function useCompaneros(curso: CursoCiclo, leer: (c: CursoCiclo) => Promise<Companero[]>) {
+function useCompaneros(
+	curso: CursoCiclo,
+	leer: (c: CursoCiclo) => Promise<Companero[]>,
+	activo: boolean
+) {
 	const [estado, setEstado] = useState<{ todos: Companero[]; error: string | null } | null>(null);
 	const [intento, setIntento] = useState(0);
 	useEffect(() => {
+		if (!activo) return;
 		let vigente = true;
 		leer(curso)
 			.then((todos) => vigente && setEstado({ todos, error: null }))
@@ -112,7 +121,7 @@ function useCompaneros(curso: CursoCiclo, leer: (c: CursoCiclo) => Promise<Compa
 		return () => void (vigente = false);
 		// Se lee al entrar y al reintentar, no cada vez que se actualizan los datos del curso.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [intento]);
+	}, [activo, intento]);
 	return {
 		todos: estado?.todos ?? [],
 		error: estado?.error ?? null,

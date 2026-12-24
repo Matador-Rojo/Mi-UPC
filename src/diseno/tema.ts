@@ -62,12 +62,20 @@ const claro = {
 	bienSuave: '#D9F2E6',
 	ambar: '#8A4B00',
 	ambarSuave: '#FBE7CF',
+	/** Estados que solo informan. El ámbar queda para lo que está por vencer o en riesgo. */
+	info: '#0A5A9C',
+	infoSuave: '#DCEBF8',
 	/** El logo grande detrás del inicio de sesión. */
 	marca: 'rgba(229, 10, 23, 0.20)',
 	/** Fondo del plano de la sede: un solo color, porque con degradado el campus se pierde. */
 	fondoMapa: { backgroundColor: '#C9C7F5' } as ViewStyle,
 	/** Plano de la sede: jardines, caminos, edificios, letras, y el pabellón marcado con su letra. */
 	mapa: ['#CDEBDD', '#FFFFFF', '#B7B6F0', TINTA, '#E50A17', '#FFFFFF'] as readonly string[],
+	/** La evaluación que se pierde por DPI: su fondo y la palabra «DPI». */
+	fondoDpi: { backgroundColor: '#FCDEE0' } as ViewStyle,
+	letraDpi: '#C70812',
+	/** Globo que sale al tocar la barra de puntos: fondo y letra. */
+	globo: [TINTA, '#FFFFFF'] as readonly [string, string],
 	menu: {
 		/** El color en que se pierde lo que pasa por detrás. */
 		niebla: '255, 250, 252',
@@ -118,6 +126,9 @@ const rojo: Colores = {
 	marca: 'rgba(80, 0, 20, 0.50)',
 	fondoMapa: { backgroundColor: '#4A0517' },
 	mapa: ['#75102D', '#A33A54', '#C24C67', '#FFFFFF', '#FFFFFF', '#A30D29'],
+	fondoDpi: { backgroundColor: '#4A0517' },
+	letraDpi: '#FFFFFF',
+	globo: ['#4A0517', '#FFFFFF'],
 	menu: {
 		niebla: '150, 10, 36',
 		fondo: 'rgba(140, 9, 34, 0.66)',
@@ -166,9 +177,14 @@ const oscuro: Colores = {
 	bienSuave: 'rgba(70, 200, 150, 0.18)',
 	ambar: '#FFC58A',
 	ambarSuave: 'rgba(255, 170, 80, 0.18)',
+	info: '#A6D0FF',
+	infoSuave: 'rgba(120, 185, 255, 0.18)',
 	marca: 'rgba(150, 165, 255, 0.30)',
 	fondoMapa: { backgroundColor: '#322F88' },
 	mapa: ['#244F68', '#4B7F99', '#6D62C6', '#FFFFFF', '#E50A17', '#FFFFFF'],
+	fondoDpi: { backgroundColor: '#550E1D' },
+	letraDpi: '#FFFFFF',
+	globo: ['#F0F2FC', '#0B1020'],
 	menu: {
 		niebla: '14, 16, 46',
 		fondo: 'rgba(43, 51, 118, 0.48)',
@@ -210,6 +226,10 @@ const negro: Colores = {
 	marca: '#2B2D35',
 	fondoMapa: { backgroundColor: '#1C1D22', borderWidth: 1, borderColor: '#30323A' },
 	mapa: ['#1F2C27', '#46524C', '#5A5D68', '#FFFFFF', '#FFFFFF', '#101114'],
+	fondoDpi: { backgroundColor: '#26272D', borderWidth: 1, borderColor: '#3A3C45' },
+	letraDpi: '#FF9A92',
+	// Gris y no blanco, por lo mismo que la sección abierta del menú.
+	globo: ['#3A3C45', '#FFFFFF'],
 	menu: {
 		niebla: '0, 0, 0',
 		fondo: 'rgba(34, 35, 41, 0.54)',
@@ -236,6 +256,13 @@ export const bienSobre = (C: Colores, modo: ModoColor) => (modo === 'rojo' ? C.t
 export const verdeCopiado = (C: Colores, modo: ModoColor) => (modo === 'rojo' ? '#7FEBC3' : C.bien);
 /** Lo mismo con el ámbar: en Carmesí es el de las etiquetas, que van sobre blanco. */
 export const ambarSobre = (C: Colores, modo: ModoColor) => (modo === 'rojo' ? '#FFD9A8' : C.ambar);
+/** Y con el azul de lo que solo informa. */
+export const infoSobre = (C: Colores, modo: ModoColor) => (modo === 'rojo' ? '#CFE4FF' : C.info);
+/** Las rayas de los puntos que ya no se pueden ganar: el rojo que se lee en cada tema. */
+export const rojoSobre = (modo: ModoColor) =>
+	({ claro: '#C70812', rojo: '#FFFFFF', oscuro: '#FF9A92', negro: '#FF9A92' })[modo];
+/** Lo que aporta cada nota lleva el color del curso; en Carmesí, rosado, para que la nota siga mandando. */
+export const aporteSobre = (tono: string, modo: ModoColor) => (modo === 'rojo' ? '#FFC2D0' : tono);
 /** El logo suelto va en rojo, salvo donde el rojo es el fondo o no hay color. */
 export const colorDelLogo = (C: Colores, modo: ModoColor) =>
 	modo === 'rojo' || modo === 'negro' ? '#FFFFFF' : C.rojo;

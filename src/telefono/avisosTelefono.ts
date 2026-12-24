@@ -3,8 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 import Storage from './almacen';
-import { conExamenes } from '../upc/ciclo';
-import { entregasGuardadas, type Datos } from '../upc/datosLocales';
+import { entregasGuardadas, horarioCompleto, type Datos } from '../upc/datosLocales';
 import { planAvisos, type Preferencias, type TipoAviso } from '../upc/planAvisos';
 import { registrar } from './registro';
 
@@ -63,7 +62,7 @@ async function programar(datos: Datos | null) {
 	const plan = activo
 		? planAvisos(
 				{
-					horario: conExamenes(datos.horario, datos.ciclo?.examenes),
+					horario: horarioCompleto(datos),
 					entregas: entregasGuardadas(datos.alumno.codUsuario),
 					pagos: datos.ciclo?.pagos,
 				},

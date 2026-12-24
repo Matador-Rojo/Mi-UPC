@@ -41,7 +41,7 @@ export function Calendario({ fechas, onVolver }: { fechas?: Fecha[]; onVolver: (
 									? null
 									: `Hasta el ${deIso(f.hasta).getDate()} ${mes(f.hasta)}`
 							}
-							derecha={f.feriado && <Etiqueta texto="Feriado" tono="ambar" />}
+							derecha={f.feriado && <Etiqueta texto="Feriado" tono="info" />}
 						/>
 					))}
 				</Lista>

@@ -7,25 +7,19 @@ import { type NombreIcono } from '../../diseno/Icono';
 import { iconoDeCurso } from '../../diseno/iconosCurso';
 import { L } from '../../diseno/letras';
 import { Subpantalla } from '../../diseno/Pantalla';
-import {
-	Barra,
-	Boton,
-	CuadroCurso,
-	Fila,
-	Lista,
-	Redondo,
-	Segmentos,
-	SignoCurso,
-} from '../../diseno/piezas';
+import { Barra, Boton, Redondo, Segmentos, SignoCurso } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useTonoCurso } from '../../diseno/tonos';
-import { evaluadoDe, lugarDe, NOTA_APROBATORIA, promedio, type CursoCiclo } from '../../upc/ciclo';
+import { evaluadoDe, esIngles, NOTA_APROBATORIA, promedio, type CursoCiclo } from '../../upc/ciclo';
 import { type Companero } from '../../upc/companeros';
-import { aIso, deIso, DIAS, sumarDias, type Clase } from '../../upc/miupc';
+import { type Clase } from '../../upc/miupc';
 import { Asistencia } from './Asistencia';
+import { AsistenciaIngles } from './AsistenciaIngles';
+import { type ListaCompaneros } from './AulaDeCursos';
 import { Companeros } from './Companeros';
 import { Ficha } from './Ficha';
+import { HorarioCurso } from './HorarioCurso';
 import { NotasCurso } from './NotasCurso';
 
 /** En qué altura de la pantalla estaba la tarjeta que se tocó y cuánto medía. */
@@ -41,36 +35,49 @@ const PARTES: [Parte, string][] = [
 	['asistencia', 'Asistencia'],
 ];
 
+export type PropsCurso = {
+	leerCompaneros: (c: CursoCiclo) => Promise<Companero[]>;
+	companerosPreparados?: ListaCompaneros;
+	curso: CursoCiclo;
+	/** Sin él, el curso se abrió desde otra pantalla. */
+	origen: Origen | null;
+	/** `null` si no se sabe cuándo toca. */
+	clases: Clase[] | null;
+	contenido?: CursoAula;
+	leyendo: boolean;
+	error: string | null;
+	/** Por qué todavía no hay asistencia de inglés. */
+	avisoAsistencia?: string | null;
+	onVolver: () => void;
+	onEntrar: () => void;
+	onContenido: (c: CursoAula) => void;
+};
+
 /** Todo lo de un curso: cómo vas, su contenido, sus notas, cuándo toca y tus faltas. */
 export function CursoAbierto({
 	leerCompaneros,
+	companerosPreparados,
 	curso: c,
 	origen,
 	clases,
 	contenido,
 	leyendo,
 	error,
+	avisoAsistencia,
 	onVolver,
 	onEntrar,
 	onContenido,
-}: {
-	leerCompaneros: (c: CursoCiclo) => Promise<Companero[]>;
-	curso: CursoCiclo;
-	/** Sin él, el curso se abrió desde otra pantalla. */
-	origen: Origen | null;
-	clases: Clase[];
-	contenido?: CursoAula;
-	leyendo: boolean;
-	error: string | null;
-	onVolver: () => void;
-	onEntrar: () => void;
-	onContenido: (c: CursoAula) => void;
-}) {
+}: PropsCurso) {
 	const [parte, setParte] = useState<Parte>('notas');
 	const [conCompaneros, setConCompaneros] = useState(false);
 	if (conCompaneros)
 		return (
-			<Companeros curso={c} leer={leerCompaneros} onVolver={() => setConCompaneros(false)} />
+			<Companeros
+				curso={c}
+				leer={leerCompaneros}
+				preparados={companerosPreparados}
+				onVolver={() => setConCompaneros(false)}
+			/>
 		);
 	return (
 		<Subpantalla
@@ -115,8 +122,13 @@ export function CursoAbierto({
 					onCambiar={setParte}
 				/>
 				{parte === 'notas' && <NotasCurso curso={c} />}
-				{parte === 'horario' && <HorarioCurso curso={c} clases={clases} />}
-				{parte === 'asistencia' && <Asistencia curso={c} />}
+				{parte === 'horario' && <HorarioCurso curso={c.nombre} clases={clases} />}
+				{parte === 'asistencia' &&
+					(esIngles(c.nombre) ? (
+						<AsistenciaIngles curso={c} aviso={avisoAsistencia} />
+					) : (
+						<Asistencia curso={c} />
+					))}
 			</View>
 		</Subpantalla>
 	);
@@ -212,46 +224,6 @@ function useCreceDesde(origen: Origen | null) {
 			],
 		},
 	};
-}
-
-/** Las clases de las próximas cuatro semanas, resumidas en el horario que se repite. */
-function HorarioCurso({ curso, clases }: { curso: CursoCiclo; clases: Clase[] }) {
-	const hoy = aIso(new Date()),
-		limite = sumarDias(hoy, 28);
-	const repetidas = new Map<string, { dia: number; clase: Clase }>();
-	for (const clase of clases) {
-		if (clase.examen || clase.fecha < hoy || clase.fecha > limite) continue;
-		const dia = deIso(clase.fecha).getDay();
-		const clave = `${dia}-${clase.inicio}-${clase.fin}-${clase.aula}`;
-		if (!repetidas.has(clave)) repetidas.set(clave, { dia, clase });
-	}
-	const lista = [...repetidas.values()].sort(
-		(a, b) =>
-			((a.dia + 6) % 7) - ((b.dia + 6) % 7) || a.clase.inicio.localeCompare(b.clase.inicio)
-	);
-	return (
-		<>
-			{lista.length ? (
-				<Lista>
-					{lista.map(({ dia, clase }, i) => (
-						<Fila
-							key={i}
-							izquierda={<CuadroCurso curso={curso.nombre} />}
-							titulo={DIAS[dia]}
-							sub={lugarDe(clase)}
-							derecha={
-								<T l="cuerpoFuerte">
-									{clase.inicio} a {clase.fin}
-								</T>
-							}
-						/>
-					))}
-				</Lista>
-			) : (
-				<T c="suave">No tiene clases con hora en las próximas semanas.</T>
-			)}
-		</>
-	);
 }
 
 const estilos = enModos(() =>

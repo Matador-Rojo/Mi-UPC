@@ -34,7 +34,7 @@ const VIVOS: Partial<Record<keyof typeof ICONOS, string>> = {
 	dorado: '#D6A300',
 	naranja: '#FF7A1A',
 };
-export type NombreTono = keyof typeof ICONOS | 'rojo';
+export type NombreTono = keyof typeof ICONOS | 'rojo' | 'alerta' | 'leido';
 
 const canales = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 /** `parte` de 0 a 1 del primer color y el resto del segundo. */
@@ -229,6 +229,42 @@ function crearTonoCurso(hex: string, modo: ModoColor): TonoCurso {
 	}
 }
 
+/** El semáforo de las faltas y, siempre en azul porque no tiene DPI, la participación de inglés: oscuro, medio, cómo se lee sobre un fondo oscuro y pastel. */
+const FALTAS = {
+	bien: ['#05483A', '#08805F', '#6FE0B5', '#CDEBDD'],
+	cuidado: ['#5A3900', '#946000', '#FFC95C', '#FFE2A0'],
+	limite: ['#7E2603', '#C2410C', '#FF9E70', '#FFD0B5'],
+	dpi: ['#6E0210', '#C70812', '#FF9A92', '#FFC2C0'],
+	ingles: ['#2A2E9C', '#4B4FE2', '#AEB1FF', '#D6D7FA'],
+} as const;
+export type NombreFaltas = keyof typeof FALTAS;
+/** El color va solo en los números y en la etiqueta (fondo y letra): la tarjeta que manda es la de la nota. */
+type TonoFaltas = { numero: string; etiqueta: readonly [string, string] };
+function crearTonoFaltas(nombre: NombreFaltas, modo: ModoColor): TonoFaltas {
+	const [oscuro, medio, vivo, pastel] = FALTAS[nombre];
+	switch (modo) {
+		case 'claro':
+			return { numero: medio, etiqueta: [pastel, oscuro] };
+		case 'rojo':
+			// El DPI va en el vino de Notas: en pastel se confundiría con «Al límite».
+			return {
+				numero: '#FFFFFF',
+				etiqueta: nombre === 'dpi' ? ['#4A0517', '#FFFFFF'] : [pastel, oscuro],
+			};
+		case 'oscuro':
+			return { numero: vivo, etiqueta: [alfa(vivo, 0.2), vivo] };
+		case 'negro':
+			return { numero: vivo, etiqueta: [alfa(vivo, 0.16), vivo] };
+	}
+}
+const tonosFaltas = enModos(
+	(_, modo) =>
+		Object.fromEntries(
+			Object.keys(FALTAS).map((n) => [n, crearTonoFaltas(n as NombreFaltas, modo)])
+		) as Record<NombreFaltas, TonoFaltas>
+);
+export const useTonoFaltas = (nombre: NombreFaltas) => tonosFaltas[useColores().modo][nombre];
+
 const tonos = enModos((C, modo) => ({
 	cursos: CURSOS.map((hex) => crearTonoCurso(hex, modo)),
 	iconos: Object.fromEntries(
@@ -246,11 +282,30 @@ const tonos = enModos((C, modo) => ({
 		cuadro: { claro: '#FCDEE0', rojo: '#FFFFFF', oscuro: '#550E1D', negro: '#26272D' }[modo],
 		icono: { claro: '#E50A17', rojo: '#BE1030', oscuro: '#FFFFFF', negro: '#FF9A92' }[modo],
 	},
+	/** El rojo lleno de lo vencido. En Carmesí el cuadro va en blanco. */
+	alerta: {
+		...crearTono('#E50A17', modo),
+		cuadro: modo === 'rojo' ? '#FFFFFF' : '#E50A17',
+		icono: modo === 'rojo' ? '#BE1030' : '#FFFFFF',
+		borde: 'transparent',
+	},
+	/** Un aviso que ya se abrió. */
+	leido: {
+		...crearTono('#6B7080', modo),
+		...(modo === 'rojo' && {
+			cuadro: 'rgba(255, 255, 255, 0.2)',
+			icono: '#FFFFFF',
+			borde: 'transparent',
+		}),
+	},
 }));
 
 export function useTonos() {
-	const { iconos, rojo } = tonos[useColores().modo];
-	return (nombre: NombreTono) => (nombre === 'rojo' ? rojo : iconos[nombre]);
+	const { iconos, ...aparte } = tonos[useColores().modo];
+	return (nombre: NombreTono) =>
+		nombre === 'rojo' || nombre === 'alerta' || nombre === 'leido'
+			? aparte[nombre]
+			: iconos[nombre];
 }
 
 /** Cursos del alumno, en el orden que reparte los colores. */

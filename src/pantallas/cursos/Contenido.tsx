@@ -16,7 +16,7 @@ import { Encabezado, Subpantalla } from '../../diseno/Pantalla';
 import { Boton, Fila, Grupo, Lista, Vacio } from '../../diseno/piezas';
 import { coloresDeLectura, esOscuro, useColores } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
-import { useTonoCurso } from '../../diseno/tonos';
+import { ColoresPara, useTonoCurso } from '../../diseno/tonos';
 import { cuando, type Alumno } from '../../upc/miupc';
 import { PaginaWeb, type Pagina } from '../../web/PaginaWeb';
 
@@ -61,7 +61,9 @@ export function Contenido({
 					: x
 		);
 	const lista = (elementos: Elemento[]) => (
-		<Elementos curso={curso.nombre} elementos={elementos} onAbrir={abrirElemento} />
+		<ColoresPara cursos={[curso.nombre]}>
+			<Elementos curso={curso.nombre} elementos={elementos} onAbrir={abrirElemento} />
+		</ColoresPara>
 	);
 
 	return (

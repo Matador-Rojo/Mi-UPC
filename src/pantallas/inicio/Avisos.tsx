@@ -1,19 +1,37 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { type CursoAula } from '../../aula/blackboard';
+import { ConAnimaciones } from '../../diseno/animacion';
+import { decir } from '../../diseno/AvisoBreve';
 import { Escena } from '../../diseno/Escena';
 import { type NombreIcono } from '../../diseno/Icono';
 import { Subpantalla } from '../../diseno/Pantalla';
-import { Fila, Grupo } from '../../diseno/piezas';
+import { Grupo } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { iconoDeCurso } from '../../diseno/iconosCurso';
 import { useTonoCurso, type NombreTono } from '../../diseno/tonos';
 import { leerPreferencias } from '../../telefono/avisosTelefono';
 import { bandeja, porDia, type AvisoBandeja } from '../../upc/bandeja';
-import { avisosVistos, entregasGuardadas, guardarVistos, type Datos } from '../../upc/datosLocales';
+import {
+	avisosBorrados,
+	avisosVistos,
+	borrarAvisos,
+	devolverAvisos,
+	entregasGuardadas,
+	marcarVisto,
+	type Datos,
+} from '../../upc/datosLocales';
 import { cursoDe } from '../../upc/entregas';
 import { type Pagina } from '../../web/PaginaWeb';
+import { BotonBorrarTodo } from './BotonBorrarTodo';
+import { FilaAviso } from './FilaAviso';
+
+/** Con «Borrar todo» se van uno tras otro; los que siguen, a la vez que el último de estos. */
+const EN_FILA = 7;
+const TURNO = 70;
+/** Lo que tarda uno en irse. */
+const SALIDA = 540;
 
 /** Lo que se ve si el aviso no es de un curso. */
 const ICONOS: Record<AvisoBandeja['tipo'], [NombreIcono, NombreTono]> = {
@@ -24,7 +42,7 @@ const ICONOS: Record<AvisoBandeja['tipo'], [NombreIcono, NombreTono]> = {
 	upc: ['bell', 'rojo'],
 };
 
-const avisosDe = (datos: Datos, ahora: Date) =>
+const avisosDe = (datos: Datos, ahora: Date, borrados: string[]) =>
 	bandeja(
 		{
 			notas: datos.notasNuevas,
@@ -34,10 +52,10 @@ const avisosDe = (datos: Datos, ahora: Date) =>
 			horario: leerPreferencias().clases ? datos.horario : undefined,
 		},
 		ahora
-	);
+	).filter((a) => !borrados.includes(a.id));
 export function sinVer(datos: Datos, ahora: Date) {
 	const vistos = avisosVistos();
-	return avisosDe(datos, ahora).filter((a) => !vistos.includes(a.id)).length;
+	return avisosDe(datos, ahora, avisosBorrados()).filter((a) => !vistos.includes(a.id)).length;
 }
 
 const hora = (d: Date) =>
@@ -64,11 +82,44 @@ export function Avisos({
 	const { s } = useEstilos(estilos);
 	const tonoDe = useTonoCurso();
 	const [ahora] = useState(() => new Date());
-	// Los que eran nuevos al entrar siguen marcados mientras se leen.
-	const [vistos] = useState(avisosVistos);
-	const avisos = avisosDe(datos, ahora);
-	const ids = JSON.stringify(avisos.map((a) => a.id));
-	useEffect(() => guardarVistos(JSON.parse(ids)), [ids]);
+	const [vistos, setVistos] = useState(avisosVistos);
+	const [borrados, setBorrados] = useState(avisosBorrados);
+	const avisos = avisosDe(datos, ahora, borrados);
+
+	const borrar = (ids: string[]) => {
+		borrarAvisos(ids);
+		setBorrados(avisosBorrados());
+		decir(ids.length > 1 ? 'Avisos borrados' : 'Aviso borrado', {
+			texto: 'Deshacer',
+			onPress: () => {
+				devolverAvisos(ids);
+				setBorrados(avisosBorrados());
+			},
+		});
+	};
+
+	const anima = useContext(ConAnimaciones);
+	/** Los que se están yendo con «Borrar todo». */
+	const [todos, setTodos] = useState<string[] | null>(null);
+	const turno = (id: string) => todos && Math.min(todos.indexOf(id), EN_FILA) * TURNO;
+	useEffect(() => {
+		if (!todos) return;
+		const reloj = setTimeout(
+			() => {
+				borrar(todos);
+				setTodos(null);
+			},
+			Math.min(todos.length - 1, EN_FILA) * TURNO + SALIDA
+		);
+		return () => clearTimeout(reloj);
+	}, [todos]);
+	const borrarTodo = () => {
+		const ids = avisos.map((a) => a.id);
+		if (!anima) return borrar(ids);
+		// Desde ya, por si sale de la pantalla antes de que terminen de irse.
+		borrarAvisos(ids);
+		setTodos(ids);
+	};
 
 	const abrir = (a: AvisoBandeja) => {
 		switch (a.tipo) {
@@ -89,7 +140,11 @@ export function Avisos({
 		}
 	};
 	return (
-		<Subpantalla titulo="Avisos" onVolver={onVolver}>
+		<Subpantalla
+			titulo="Avisos"
+			derecha={avisos.length > 1 && <BotonBorrarTodo onBorrar={borrarTodo} />}
+			onVolver={onVolver}
+		>
 			{!avisos.length && (
 				<Escena
 					dibujo="al-dia"
@@ -106,12 +161,13 @@ export function Avisos({
 							// Un pago vale desde que empieza el día: su hora no dice nada.
 							const conHora = a.fecha && a.tipo !== 'pago' && g.titulo !== 'Antes';
 							return (
-								<Fila
+								<FilaAviso
 									key={a.id}
 									icono={a.curso ? iconoDeCurso(a.curso) : icono}
 									tono={a.curso ? tonoDe(a.curso) : tono}
 									titulo={a.titulo}
 									sub={a.texto}
+									leida={!nuevo}
 									derecha={
 										<View style={s.lado}>
 											{conHora && (
@@ -125,7 +181,13 @@ export function Avisos({
 											/>
 										</View>
 									}
-									onPress={abrir(a)}
+									onPress={() => {
+										marcarVisto(a.id);
+										setVistos(avisosVistos());
+										abrir(a)?.();
+									}}
+									seVa={turno(a.id) ?? undefined}
+									onBorrar={() => borrar([a.id])}
 								/>
 							);
 						})}

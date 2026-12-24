@@ -16,6 +16,8 @@ import { enModos, useColores, useEstilos, verdeCopiado } from './tema';
 import { T } from './Texto';
 import { useTonoCurso, useTonos, type NombreTono, type Tono } from './tonos';
 
+type Renglon = { x: number; y: number; width: number; height: number };
+
 /** Botón de una acción. `principal` es la de la pantalla; `fuerte`, la segunda; `suave`, las demás. */
 export function Boton({
 	texto,
@@ -266,6 +268,8 @@ export function Fila({
 	derecha,
 	activo,
 	alTocar = 'caret-right',
+	leida,
+	borrable,
 	onPress,
 }: {
 	icono?: NombreIcono;
@@ -280,9 +284,15 @@ export function Fila({
 	activo?: boolean;
 	/** Lo que se ve al final cuando la fila se puede tocar. */
 	alTocar?: NombreIcono;
+	/** Ya se abrió: va en gris. */
+	leida?: boolean;
+	/** Se puede borrar jalándola: cuánto se tachó el título, de 0 a 1, y la misma acción para el lector de pantalla. */
+	borrable?: { tachado: Animated.AnimatedInterpolation<number>; onBorrar: () => void };
 	onPress?: () => void;
 }) {
 	const { modo, C, s } = useEstilos(estilos);
+	const rojo = useTonos()('alerta').cuadro;
+	const [renglones, setRenglones] = useState<Renglon[]>([]);
 	const interruptor = activo !== undefined;
 	// Con letra grande, lo de la derecha baja: al costado partiría las palabras del título.
 	const abajo = useWindowDimensions().fontScale > 1.15 && !!derecha;
@@ -294,11 +304,37 @@ export function Fila({
 			accessible
 			accessibilityRole={interruptor ? 'switch' : onPress ? 'button' : undefined}
 			accessibilityState={interruptor ? { checked: activo } : undefined}
+			accessibilityActions={borrable && [{ name: 'borrar', label: 'Borrar aviso' }]}
+			onAccessibilityAction={borrable?.onBorrar}
 		>
 			{izquierda ??
 				((icono || dibujo) && <CuadroIcono icono={icono} dibujo={dibujo} tono={tono} />)}
-			<View style={s.todo}>
-				<T l="cuerpoFuerte">{titulo}</T>
+			<View style={[s.todo, leida && s.leida]}>
+				<View>
+					<T
+						l={leida ? 'cuerpo' : 'cuerpoFuerte'}
+						c={leida ? 'suave' : 'texto'}
+						onTextLayout={borrable && ((e) => setRenglones(e.nativeEvent.lines))}
+					>
+						{titulo}
+					</T>
+					{borrable &&
+						renglones.map(({ x, y, width, height }, i) => (
+							<Animated.View
+								key={i}
+								style={[
+									s.tachado,
+									{
+										left: x,
+										top: y + height / 2,
+										width,
+										backgroundColor: rojo,
+										transform: [{ scaleX: borrable.tachado }],
+									},
+								]}
+							/>
+						))}
+				</View>
 				{!!sub && (
 					<T l="detalle" c="suave" style={s.sub}>
 						{sub}
@@ -370,7 +406,7 @@ function Interruptor({ activo }: { activo: boolean }) {
 	);
 }
 
-type TonoEtiqueta = 'gris' | 'bien' | 'ambar' | 'rojo';
+type TonoEtiqueta = 'gris' | 'bien' | 'info' | 'ambar' | 'rojo';
 /** Estado en una palabra. `visto` agrega el check de lo terminado. */
 export function Etiqueta({
 	texto,
@@ -385,6 +421,7 @@ export function Etiqueta({
 	const [fondo, letra] = {
 		gris: [C.linea, C.suave],
 		bien: [C.bienSuave, C.bien],
+		info: [C.infoSuave, C.info],
 		ambar: [C.ambarSuave, C.ambar],
 		// Sobre Carmesí el rojo se pierde.
 		rojo: modo === 'rojo' ? ['#FFFFFF', C.sobreBoton] : ['#E50A17', '#FFFFFF'],
@@ -397,7 +434,7 @@ export function Etiqueta({
 }
 
 /** El check se dibuja solo la primera vez que se ve. */
-function CheckDibujado({ color }: { color: string }) {
+export function CheckDibujado({ color }: { color: string }) {
 	const { s } = useEstilos(estilos);
 	const avance = useAparece(420, 380);
 	return (
@@ -622,7 +659,7 @@ export function Vacio({ children }: { children: string }) {
 	return <T c="suave">{children}</T>;
 }
 
-const estilos = enModos((C) =>
+const estilos = enModos((C, modo) =>
 	StyleSheet.create({
 		todo: { flex: 1 },
 		centro: { alignItems: 'center', justifyContent: 'center' },
@@ -679,6 +716,14 @@ const estilos = enModos((C) =>
 			paddingVertical: 9,
 		},
 		sub: { marginTop: 1 },
+		// En Carmesí el texto suave también es blanco: sin esto no se notaría.
+		leida: { opacity: modo === 'rojo' ? 0.75 : 1 },
+		tachado: {
+			position: 'absolute',
+			height: 2.5,
+			borderRadius: 2,
+			transformOrigin: 'left',
+		},
 		derechaAbajo: { alignItems: 'flex-start', marginTop: 6 },
 		etiqueta: {
 			flexDirection: 'row',

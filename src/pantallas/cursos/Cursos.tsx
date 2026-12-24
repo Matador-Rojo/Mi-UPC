@@ -1,18 +1,26 @@
 import { useContext, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
-import { aCursos, LEER_CURSOS, type CursoAula } from '../../aula/blackboard';
-import { useLectura } from '../../aula/useLectura';
+import { type CursoAula } from '../../aula/blackboard';
 import { ConAnimaciones } from '../../diseno/animacion';
 import { Cuenta } from '../../diseno/Cuenta';
 import { Pantalla, type Refresco } from '../../diseno/Pantalla';
-import { Barra, CuadroCurso, Fila, Lista, SignoCurso, Vacio } from '../../diseno/piezas';
+import {
+	Barra,
+	CheckDibujado,
+	CuadroCurso,
+	Fila,
+	Lista,
+	SignoCurso,
+	Vacio,
+} from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
-import { useTonoCurso } from '../../diseno/tonos';
+import { ColoresPara, useTonoCurso } from '../../diseno/tonos';
 import { useAhora } from '../../telefono/useAhora';
 import {
 	cicloDe,
 	enOrden,
+	esIngles,
 	evaluadoDe,
 	lugarDe,
 	mismoCurso,
@@ -23,8 +31,12 @@ import {
 } from '../../upc/ciclo';
 import { type Companero } from '../../upc/companeros';
 import { type Datos } from '../../upc/datosLocales';
+import { inglesDeAhora } from '../../upc/ingles';
 import { aIso, deIso, sumarDias, type Clase } from '../../upc/miupc';
-import { CursoAbierto, type Origen } from './CursoAbierto';
+import { useCursosDelAula } from './AulaDeCursos';
+import { type Origen } from './CursoAbierto';
+import { InglesAbierto } from './InglesAbierto';
+import { CursoAbierto } from './CursoAbierto';
 
 /** Cursos de este ciclo. Los datos vienen de Mi UPC y el contenido, del aula virtual. */
 export function Cursos({
@@ -43,107 +55,123 @@ export function Cursos({
 	onElegir: (nombre: string | null) => void;
 	onContenido: (c: CursoAula) => void;
 }) {
-	// Primero en silencio; si el alumno pide el contenido y falta entrar, se le muestra la página de Microsoft.
-	const [enSilencio, setEnSilencio] = useState(true);
-	const { guardado, leyendo, error, leer, lector } = useLectura({
-		alumno: datos.alumno,
-		de: 'lista',
-		guion: LEER_CURSOS,
-		convertir: (x) => aCursos(x as Parameters<typeof aCursos>[0]),
-		enSilencio,
-	});
+	const { aula: delAula, leyendo, error, entrar, contactos } = useCursosDelAula();
 	/** Dónde estaba la tarjeta que se tocó, para que crezca desde ahí. */
 	const [origen, setOrigen] = useState<Origen | null>(null);
 	const ahora = useAhora();
 	const malla = datos.ciclo?.situacion?.malla;
-	const aula = enOrden(guardado?.datos.filter((c) => c.grupo === 'Este ciclo') ?? [], malla);
-	const cursos = enOrden(datos.ciclo?.cursos ?? [], malla);
-	const sueltos = aula.filter((a) => !cursos.some((c) => mismoCurso(c.nombre, a.nombre)));
-	const periodo = cursos.find((c) => c.periodo)?.periodo;
+	const aula = enOrden(delAula, malla);
+	const ingles = inglesDeAhora(datos.ingles, aula);
+	const cursos = enOrden([...(datos.ciclo?.cursos ?? []), ...(ingles ? [ingles] : [])], malla);
+	const sueltos = aula.filter(
+		(a) => !esIngles(a.nombre) && !cursos.some((c) => mismoCurso(c.nombre, a.nombre))
+	);
+	const periodo = datos.ciclo?.cursos?.find((c) => c.periodo)?.periodo;
 	const abierto = cursos.find((c) => elegido && mismoCurso(c.nombre, elegido));
-	const clasesDe = (c: CursoCiclo) =>
-		datos.horario?.clases.filter((x) => mismoCurso(x.curso, c.nombre)) ?? [];
+	/** `null` si no se sabe: falta leer el horario, o el calendario del aula no trae las de inglés. */
+	const clasesDe = (c: CursoCiclo) => {
+		const suyas = datos.horario?.clases.filter(
+			(x) => mismoCurso(x.curso, c.nombre) && (!datos.horario?.feriados[x.fecha] || x.examen)
+		);
+		return !suyas || (esIngles(c.nombre) && !suyas.length) ? null : suyas;
+	};
+	const contenido = abierto && aula.find((a) => mismoCurso(a.nombre, abierto.nombre));
+	const comunes = {
+		leerCompaneros,
+		origen,
+		clases: abierto ? clasesDe(abierto) : null,
+		leyendo,
+		error,
+		onVolver: () => {
+			setOrigen(null);
+			onElegir(null);
+		},
+		onEntrar: entrar,
+		onContenido,
+	};
 
 	return (
 		<View style={{ flex: 1 }}>
-			{abierto ? (
-				<CursoAbierto
-					key={abierto.codigo}
-					leerCompaneros={leerCompaneros}
-					curso={abierto}
-					origen={origen}
-					clases={clasesDe(abierto)}
-					contenido={aula.find((a) => mismoCurso(a.nombre, abierto.nombre))}
-					leyendo={leyendo}
-					error={error}
-					onVolver={() => {
-						setOrigen(null);
-						onElegir(null);
-					}}
-					onEntrar={() => {
-						setEnSilencio(false);
-						leer();
-					}}
-					onContenido={onContenido}
-				/>
-			) : (
-				<Pantalla
-					titulo="Tus cursos"
-					derecha={!!periodo && <T c="suave">Ciclo {cicloDe(periodo)}</T>}
-					refresco={refresco}
-				>
-					{cursos.length > 0 && (
-						<View style={{ gap: 12 }}>
-							{cursos.map((c) => (
-								<TarjetaCurso
-									key={c.codigo}
-									curso={c}
-									cuando={cuandoToca(clasesDe(c), ahora)}
-									onAbrir={(desde) => {
-										setOrigen(desde);
-										onElegir(c.nombre);
-									}}
-								/>
-							))}
-						</View>
-					)}
-					{sueltos.length > 0 && (
-						<Lista>
-							{sueltos.map((a) => (
-								<Fila
-									key={a.id}
-									izquierda={<CuadroCurso curso={a.nombre} />}
-									titulo={a.nombre}
-									sub={
-										a.detalle ||
-										(cursos.length
-											? 'Solo en el aula virtual'
-											: 'Contenido del curso')
-									}
-									onPress={() => onContenido(a)}
-								/>
-							))}
-						</Lista>
-					)}
-					{!cursos.length && !sueltos.length && (
-						<Vacio>
-							{refresco.cargando || leyendo
-								? 'Buscando tus cursos…'
-								: 'Todavía no se pudieron leer tus cursos.'}
-						</Vacio>
-					)}
-				</Pantalla>
-			)}
-			{lector}
+			<ColoresPara cursos={cursos.map((c) => c.nombre)}>
+				{abierto ? (
+					// Con el aula virtual, inglés suma docente, asistencia y compañeros.
+					esIngles(abierto.nombre) && contenido ? (
+						<InglesAbierto
+							{...comunes}
+							key={contenido.id}
+							alumno={datos.alumno}
+							curso={abierto}
+							contenido={contenido}
+							contactos={contactos?.id === contenido.id ? contactos : undefined}
+						/>
+					) : (
+						<CursoAbierto
+							{...comunes}
+							key={abierto.codigo}
+							curso={abierto}
+							contenido={contenido}
+						/>
+					)
+				) : (
+					<Pantalla
+						titulo="Tus cursos"
+						derecha={!!periodo && <T c="suave">Ciclo {cicloDe(periodo)}</T>}
+						refresco={refresco}
+					>
+						{cursos.length > 0 && (
+							<View style={{ gap: 12 }}>
+								{cursos.map((c) => (
+									<TarjetaCurso
+										key={c.codigo}
+										curso={c}
+										cuando={cuandoToca(clasesDe(c), ahora)}
+										onAbrir={(desde) => {
+											setOrigen(desde);
+											onElegir(c.nombre);
+										}}
+									/>
+								))}
+							</View>
+						)}
+						{sueltos.length > 0 && (
+							<Lista>
+								{sueltos.map((a) => (
+									<Fila
+										key={a.id}
+										izquierda={<CuadroCurso curso={a.nombre} />}
+										titulo={a.nombre}
+										sub={
+											a.detalle ||
+											(cursos.length
+												? 'Solo en el aula virtual'
+												: 'Contenido del curso')
+										}
+										onPress={() => onContenido(a)}
+									/>
+								))}
+							</Lista>
+						)}
+						{!cursos.length && !sueltos.length && (
+							<Vacio>
+								{refresco.cargando || leyendo
+									? 'Buscando tus cursos…'
+									: 'Todavía no se pudieron leer tus cursos.'}
+							</Vacio>
+						)}
+					</Pantalla>
+				)}
+			</ColoresPara>
 		</View>
 	);
 }
 
 const CORTOS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-/** "Hoy 10:00, A-304" o "Lunes 09:00, C-201". */
-function cuandoToca(clases: Clase[], ahora: Date) {
+const TERMINADAS = 'Clases terminadas';
+/** "Hoy 10:00, A-304", "Lunes 09:00, C-201" o que ya no quedan. */
+function cuandoToca(clases: Clase[] | null, ahora: Date) {
+	if (!clases) return null;
 	const p = proximaClase(clases, ahora);
-	if (!p) return 'Sin clases con hora';
+	if (!p) return clases.length ? TERMINADAS : 'Sin horario fijo';
 	const { fecha, inicio, examen } = p.clase;
 	const hoy = aIso(ahora);
 	const dia =
@@ -162,13 +190,16 @@ function TarjetaCurso({
 	onAbrir,
 }: {
 	curso: CursoCiclo;
-	cuando: string;
+	/** `null` si no se sabe. */
+	cuando: string | null;
 	onAbrir: (desde: Origen) => void;
 }) {
 	const { s } = useEstilos(estilos);
 	const tono = useTonoCurso()(c.nombre);
 	const notas = c.notas ?? [];
 	const { va } = promedio(notas, NOTA_APROBATORIA);
+	const parte = evaluadoDe(notas);
+	const evaluado = `${Math.round(parte * 100)} % evaluado`;
 	const tarjeta = useRef<ComponentRef<typeof View>>(null);
 	const levanta = useSeLevanta(va);
 	return (
@@ -180,7 +211,7 @@ function TarjetaCurso({
 				}
 				style={({ pressed }) => [s.curso, tono.tarjeta, pressed && s.presionado]}
 				accessibilityRole="button"
-				accessibilityLabel={`${c.nombre}. ${cuando}. ${va === null ? 'Sin notas todavía' : `Va en ${va.toFixed(1)}`}`}
+				accessibilityLabel={`${c.nombre}. ${cuando ? `${cuando}. ` : ''}${va === null ? 'Sin notas todavía' : `Va en ${va.toFixed(1)}, ${evaluado}`}`}
 			>
 				<View style={[s.circulo, { backgroundColor: tono.circulo }]}>
 					<SignoCurso curso={c.nombre} color={tono.sobreFuerte} tam={29} />
@@ -189,16 +220,26 @@ function TarjetaCurso({
 					<T l="tarjeta" color={tono.sobre} numberOfLines={2}>
 						{c.nombre}
 					</T>
-					<T l="detalle" color={tono.sobreSuave}>
-						{cuando}
-					</T>
-					<Barra
-						parte={evaluadoDe(notas)}
-						desdeCero
-						color={tono.cifra}
-						via={tono.via}
-						style={s.barra}
-					/>
+					{!!cuando && (
+						<View style={s.cuando}>
+							{cuando === TERMINADAS && <CheckDibujado color={tono.sobreSuave} />}
+							<T l="detalle" color={tono.sobreSuave}>
+								{cuando}
+							</T>
+						</View>
+					)}
+					<View style={s.evaluado}>
+						<Barra
+							parte={parte}
+							desdeCero
+							color={tono.cifra}
+							via={tono.via}
+							style={s.barra}
+						/>
+						<T l="chico" color={tono.sobreSuave}>
+							{evaluado}
+						</T>
+					</View>
 				</View>
 				{va === null ? (
 					<T l="detalle" color={tono.sobreSuave}>
@@ -256,6 +297,9 @@ const estilos = enModos(() =>
 			alignItems: 'center',
 			justifyContent: 'center',
 		},
-		barra: { marginTop: 11, maxWidth: 170 },
+		cuando: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+		evaluado: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
+		// Con letra grande se encoge la barra, no el texto.
+		barra: { flex: 1, maxWidth: 76 },
 	})
 );

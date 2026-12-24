@@ -140,7 +140,8 @@ function limitarPuente(config, plataforma, ruta, aplicar) {
 		(c) => {
 			const archivo = path.join(c.modRequest.projectRoot, ruta);
 			const codigo = fs.readFileSync(archivo, 'utf8');
-			if (!codigo.includes(MARCA_PUENTE)) fs.writeFileSync(archivo, aplicar(codigo));
+			const seguro = aplicar(codigo);
+			if (seguro !== codigo) fs.writeFileSync(archivo, seguro);
 			return c;
 		},
 	]);
@@ -148,17 +149,20 @@ function limitarPuente(config, plataforma, ruta, aplicar) {
 
 function conOrigenDeMensajes(config) {
 	config = limitarPuente(config, 'android', PUENTE_ANDROID, (codigo) => {
+		const anteriores =
+			'Set.of("https://aulavirtual.upc.edu.pe", "https://fotos.upc.edu.pe", "https://appassets.androidplatform.net"),';
+		const origenes = anteriores.replace('"),', '", "https://outlook.cloud.microsoft"),');
+		if (codigo.includes(MARCA_PUENTE))
+			return codigo.includes(origenes)
+				? codigo
+				: reemplazarUnaVez(codigo, anteriores, origenes);
 		const recibir = 'RNCWebView.this.onMessage(message.getData(), sourceOrigin.toString());';
 		codigo = reemplazarUnaVez(
 			codigo,
 			recibir,
 			`${MARCA_PUENTE}\n                if (isMainFrame) ${recibir}`
 		);
-		codigo = reemplazarUnaVez(
-			codigo,
-			'Set.of("*"),',
-			'Set.of("https://aulavirtual.upc.edu.pe", "https://fotos.upc.edu.pe", "https://appassets.androidplatform.net"),'
-		);
+		codigo = reemplazarUnaVez(codigo, 'Set.of("*"),', origenes);
 		return reemplazarUnaVez(
 			codigo,
 			/ else \{\s+if \(fallbackBridge == null\) \{\s+fallbackBridge = new RNCWebViewBridge\(webView\);\s+addJavascriptInterface\(fallbackBridge, JAVASCRIPT_INTERFACE\);\s+\}\s+\}/,
@@ -166,6 +170,7 @@ function conOrigenDeMensajes(config) {
 		);
 	});
 	return limitarPuente(config, 'ios', PUENTE_IOS, (codigo) => {
+		if (codigo.includes(MARCA_PUENTE)) return codigo;
 		const recibir = '} else if ([message.name isEqualToString:MessageHandlerName]) {';
 		return reemplazarUnaVez(
 			codigo,

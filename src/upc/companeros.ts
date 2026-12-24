@@ -4,8 +4,8 @@ import { ErrorUpc, filas, leer, texto, type Acceso, type Fila } from './miupc.ts
 
 export type Companero = { nombre: string; codigo: string | null; correo: string | null };
 
-/** El código de la UPC, con o sin su U: 2026 y cinco letras o números. */
-const CODIGO = /(?:^|[^a-z0-9])u?(20\d{2}[a-z0-9]{5})(?:@|$)/i;
+/** El código de la UPC (U en pregrado, E en EPE/posgrado), con o sin su letra: 2026 y cinco letras o números. */
+const CODIGO = /(?:^|[^a-z0-9])([ue])?(20\d{2}[a-z0-9]{5})(?:@|$)/i;
 
 export function aCompaneros(datos: unknown, miCodigo: string): Companero[] {
 	const vistos = new Set([miCodigo.toUpperCase()]);
@@ -19,9 +19,10 @@ export function aCompaneros(datos: unknown, miCodigo: string): Companero[] {
 			if (!nombre) return [];
 			const publicado = texto(x.email);
 			const hallado = [x.codigoAlumno, publicado]
-				.map((v) => CODIGO.exec(String(v ?? ''))?.[1])
+				.map((v) => CODIGO.exec(String(v ?? '')))
 				.find(Boolean);
-			const codigo = hallado ? `U${hallado.toUpperCase()}` : null;
+			const prefijo = (hallado?.[1] ?? miCodigo[0] ?? 'U').toUpperCase();
+			const codigo = hallado ? `${prefijo}${hallado[2].toUpperCase()}` : null;
 			// La lista puede repetir a alguien entre dos páginas.
 			const quien = codigo ?? publicado ?? nombre;
 			if (vistos.has(quien)) return [];
