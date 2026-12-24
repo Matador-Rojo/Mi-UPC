@@ -45,9 +45,10 @@ const lugar = (sigla: string | null | undefined) => {
 	return (i < 0 ? TIPOS.length : i) * 100 + (Number(/\d+$/.exec(sigla ?? '')?.[0]) || 0);
 };
 
-export function aNotasIngles(datos: unknown): Pick<CursoCiclo, 'notas'> {
+export function aNotasIngles(datos: unknown): Pick<CursoCiclo, 'notas' | 'notaFinal'> {
 	const formula = aFormula(datos);
-	const cerrado = objeto(datos) && !!numero(datos.notaFinal);
+	// Con el nivel abierto llega vacía o en 0.
+	const notaFinal = (objeto(datos) && numero(datos.notaFinal)) || null;
 	const notas = aEvaluaciones(datos).map((n): Evaluacion => {
 		const numeral = /\d+$/.exec(n.sigla ?? '')?.[0] ?? '';
 		const tipo = TIPOS.find(([t]) => n.sigla?.startsWith(t));
@@ -55,7 +56,7 @@ export function aNotasIngles(datos: unknown): Pick<CursoCiclo, 'notas'> {
 			...n,
 			nombre: tipo ? `${tipo[1]} ${numeral}`.trim() : n.nombre,
 			// shortcut: no se vio un nivel en curso; se supone que lo aún no evaluado llega en 0. Revisar cuando empiece uno.
-			nota: Number(n.nota) === 0 && !cerrado ? null : n.nota,
+			nota: Number(n.nota) === 0 && notaFinal === null ? null : n.nota,
 		};
 	});
 	// Lo que está en la fórmula y no en la lista también cuenta: sin eso parecería que ya se evaluó todo.
@@ -67,7 +68,7 @@ export function aNotasIngles(datos: unknown): Pick<CursoCiclo, 'notas'> {
 				peso: Number(peso),
 				nota: null,
 			});
-	return { notas: notas.sort((a, b) => lugar(a.sigla) - lugar(b.sigla)) };
+	return { notas: notas.sort((a, b) => lugar(a.sigla) - lugar(b.sigla)), notaFinal };
 }
 
 /** Los periodos de los dos años anteriores: hay hasta seis por año. */
@@ -124,7 +125,7 @@ export async function leerIngles(a: Acceso, previo?: CursoCiclo): Promise<CursoC
 		seccion,
 		periodo,
 		vez,
-		...(datos ? aNotasIngles(datos) : { notas: mismo?.notas }),
+		...(datos ? aNotasIngles(datos) : { notas: mismo?.notas, notaFinal: mismo?.notaFinal }),
 	};
 }
 const vacio = (nombre: string): CursoCiclo => ({

@@ -25,7 +25,7 @@ const TITULOS: Record<Semaforo, string> = {
 const veces = (n: number) => (n === 1 ? 'una vez' : `${n} veces`);
 
 /** Cuántas faltas tienes, cuántas te quedan y cuándo fue cada una. */
-export function Asistencia({ curso }: { curso: CursoCiclo }) {
+export function Asistencia({ curso, cerrado }: { curso: CursoCiclo; cerrado?: boolean }) {
 	const { faltas } = curso;
 	const { s } = useEstilos(estilos);
 	// Sin las clases programadas no se sabe cuántas faltas se permiten: solo se cuentan.
@@ -36,9 +36,11 @@ export function Asistencia({ curso }: { curso: CursoCiclo }) {
 	if (faltas === null)
 		return (
 			<T c="suave">
-				{enDpi(curso)
+				{enDpi(curso) && !cerrado
 					? 'Tienes DPI: no puedes dar la evaluación final. UPC no publica el detalle.'
-					: 'UPC todavía no registra asistencia.'}
+					: cerrado
+						? 'UPC ya no muestra la asistencia de este curso.'
+						: 'UPC todavía no registra asistencia.'}
 			</T>
 		);
 	const n = faltas.faltas;
@@ -60,23 +62,32 @@ export function Asistencia({ curso }: { curso: CursoCiclo }) {
 						detalle={
 							!maximo
 								? `en ${faltas.dictadas} clases dictadas`
-								: `de ${maximo} que ${n > maximo ? 'podías' : 'puedes'} tener`
+								: `de ${maximo} que ${cerrado || n > maximo ? 'podías' : 'puedes'} tener`
 						}
 					/>
-					{estado && (
+					{estado && !cerrado && (
 						<Pastilla texto={TITULOS[estado]} fondo={etiqueta[0]} letra={etiqueta[1]} />
 					)}
 				</View>
-				{estado && <T l="cuerpoFuerte">{consejo[estado]}</T>}
+				{estado && !cerrado && <T l="cuerpoFuerte">{consejo[estado]}</T>}
 				<Totales
 					datos={[
-						[`${faltas.dictadas}`, 'dictadas'],
-						faltas.programadas ? [`${faltas.programadas}`, 'en total'] : null,
+						cerrado ? null : [`${faltas.dictadas}`, 'dictadas'],
+						cerrado
+							? [`${faltas.programadas ?? faltas.dictadas}`, 'clases']
+							: faltas.programadas
+								? [`${faltas.programadas}`, 'en total']
+								: null,
 						faltas.porcentaje !== null ? [`${faltas.porcentaje} %`, 'de faltas'] : null,
 					]}
 				/>
 			</Tarjeta>
 			<CuandoFaltaste faltas={faltas.registros} color={color} />
+			{curso.faltasGuardadas && (
+				<T l="detalle" c="suave">
+					Guardada en tu teléfono. UPC ya no la muestra.
+				</T>
+			)}
 		</>
 	);
 }

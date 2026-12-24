@@ -8,11 +8,11 @@ import { useTonoCurso } from '../../diseno/tonos';
 import { useAhora } from '../../telefono/useAhora';
 import {
 	claseFinal,
+	cuandoAcabo,
 	diaEscrito,
 	diasHasta,
 	enDias,
 	enTiempo,
-	fechaEscrita,
 	lugarDe,
 	mesCorto,
 	minutosDe,
@@ -107,17 +107,7 @@ export function HorarioCurso({
 }
 
 function Terminadas({ final, ahora }: { final: Clase; ahora: Date }) {
-	const cuando =
-		final.fecha === aIso(ahora)
-			? 'hoy'
-			: `el ${fechaEscrita(deIso(final.fecha)).toLowerCase()}`;
-	return (
-		<Escena
-			dibujo="mochila"
-			titulo="Clases terminadas"
-			texto={`${final.examen ? 'Tu último examen' : 'La última'} fue ${cuando}.`}
-		/>
-	);
+	return <Escena dibujo="mochila" titulo="Clases terminadas" texto={cuandoAcabo(final, ahora)} />;
 }
 
 /** En plena clase manda la hora: la barra corre de la entrada a la salida. */

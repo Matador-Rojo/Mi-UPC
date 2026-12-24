@@ -7,11 +7,19 @@ import { type NombreIcono } from '../../diseno/Icono';
 import { iconoDeCurso } from '../../diseno/iconosCurso';
 import { L } from '../../diseno/letras';
 import { Subpantalla } from '../../diseno/Pantalla';
-import { Barra, Boton, Redondo, Segmentos, SignoCurso } from '../../diseno/piezas';
+import { Barra, Boton, CheckDibujado, Redondo, Segmentos, SignoCurso } from '../../diseno/piezas';
 import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useTonoCurso } from '../../diseno/tonos';
-import { evaluadoDe, esIngles, NOTA_APROBATORIA, promedio, type CursoCiclo } from '../../upc/ciclo';
+import {
+	estadoFinal,
+	evaluadoDe,
+	esIngles,
+	NOTA_APROBATORIA,
+	promedio,
+	type Cierre,
+	type CursoCiclo,
+} from '../../upc/ciclo';
 import { claveCurso, type Companero } from '../../upc/companeros';
 import { companerosGuardados } from '../../upc/datosLocales';
 import { type Alumno, type Clase } from '../../upc/miupc';
@@ -45,6 +53,8 @@ export type PropsCurso = {
 	origen: Origen | null;
 	/** `null` si no se sabe cuándo toca. */
 	clases: Clase[] | null;
+	/** `null` si el curso sigue. */
+	cierre: Cierre | null;
 	contenido?: CursoAula;
 	leyendo: boolean;
 	error: string | null;
@@ -65,6 +75,7 @@ export function CursoAbierto({
 	curso: c,
 	origen,
 	clases,
+	cierre,
 	contenido,
 	leyendo,
 	error,
@@ -100,7 +111,7 @@ export function CursoAbierto({
 			conHeroe={!!origen}
 			onVolver={onVolver}
 		>
-			<Nota curso={c} origen={origen} />
+			<Nota curso={c} cierre={cierre} origen={origen} />
 			{contenido ? (
 				<Boton
 					icono="folder-open"
@@ -128,7 +139,7 @@ export function CursoAbierto({
 					valor={parte}
 					onCambiar={setParte}
 				/>
-				{parte === 'notas' && <NotasCurso curso={c} />}
+				{parte === 'notas' && <NotasCurso curso={c} cerrado={!!cierre} />}
 				{parte === 'horario' && (
 					<HorarioCurso curso={c.nombre} clases={clases} buscando={buscandoClases} />
 				)}
@@ -136,7 +147,7 @@ export function CursoAbierto({
 					(esIngles(c.nombre) ? (
 						<AsistenciaIngles curso={c} aviso={avisoAsistencia} />
 					) : (
-						<Asistencia curso={c} />
+						<Asistencia curso={c} cerrado={!!cierre} />
 					))}
 			</View>
 		</Subpantalla>
@@ -144,7 +155,15 @@ export function CursoAbierto({
 }
 
 /** La nota de ahora en grande, sobre el color del curso. */
-function Nota({ curso: c, origen }: { curso: CursoCiclo; origen: Origen | null }) {
+function Nota({
+	curso: c,
+	cierre,
+	origen,
+}: {
+	curso: CursoCiclo;
+	cierre: Cierre | null;
+	origen: Origen | null;
+}) {
 	const { s } = useEstilos(estilos);
 	const tono = useTonoCurso()(c.nombre);
 	const notas = c.notas ?? [];
@@ -160,9 +179,19 @@ function Nota({ curso: c, origen }: { curso: CursoCiclo; origen: Origen | null }
 					<SignoCurso curso={c.nombre} color={tono.cifra} tam={entero ? 176 : 224} />
 				</View>
 				<T l="detalle" color={tono.sobreSuave}>
-					Tu nota ahora
+					{cierre ? 'Nota final' : 'Tu nota ahora'}
 				</T>
-				{va === null ? (
+				{cierre ? (
+					<Cuenta
+						valor={cierre.nota}
+						decimales={Number.isInteger(cierre.nota) ? 0 : 2}
+						desdeCero
+						espera={300}
+						l="nota"
+						color={tono.cifra}
+						maxFontSizeMultiplier={1}
+					/>
+				) : va === null ? (
 					<T style={s.sinNota} color={tono.cifra} maxFontSizeMultiplier={1}>
 						Sin notas
 					</T>
@@ -176,19 +205,28 @@ function Nota({ curso: c, origen }: { curso: CursoCiclo; origen: Origen | null }
 						maxFontSizeMultiplier={1}
 					/>
 				)}
-				<View style={s.avance}>
-					<Barra
-						parte={evaluado}
-						alto={8}
-						desdeCero
-						color={tono.cifra}
-						via={tono.via}
-						style={s.todo}
-					/>
-					<T l="detalleFuerte" color={tono.sobre}>
-						{Math.round(evaluado * 100)} % evaluado
-					</T>
-				</View>
+				{cierre ? (
+					<View style={s.estado}>
+						{cierre.aprobado && <CheckDibujado color={tono.sobre} />}
+						<T l="cuerpoFuerte" color={tono.sobre}>
+							{estadoFinal(cierre)}
+						</T>
+					</View>
+				) : (
+					<View style={s.avance}>
+						<Barra
+							parte={evaluado}
+							alto={8}
+							desdeCero
+							color={tono.cifra}
+							via={tono.via}
+							style={s.todo}
+						/>
+						<T l="detalleFuerte" color={tono.sobre}>
+							{Math.round(evaluado * 100)} % evaluado
+						</T>
+					</View>
+				)}
 			</Animated.View>
 		</View>
 	);
@@ -252,5 +290,6 @@ const estilos = enModos(() =>
 		dibujoEntero: { right: -14, top: -14 },
 		sinNota: { ...L.pantalla, marginVertical: 24 },
 		avance: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6 },
+		estado: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 	})
 );

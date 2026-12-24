@@ -3,6 +3,7 @@ import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { type CursoAula } from '../../aula/blackboard';
 import { ConAnimaciones } from '../../diseno/animacion';
 import { Cuenta } from '../../diseno/Cuenta';
+import { Escena } from '../../diseno/Escena';
 import { Pantalla, type Refresco } from '../../diseno/Pantalla';
 import {
 	Barra,
@@ -19,6 +20,9 @@ import { ColoresPara, useTonoCurso } from '../../diseno/tonos';
 import { useAhora } from '../../telefono/useAhora';
 import {
 	cicloDe,
+	cierreDe,
+	clasesDe,
+	cursosDeAhora,
 	enOrden,
 	esIngles,
 	evaluadoDe,
@@ -27,6 +31,9 @@ import {
 	NOTA_APROBATORIA,
 	promedio,
 	proximaClase,
+	estadoFinal,
+	inglesSeVe,
+	type Cierre,
 	type CursoCiclo,
 } from '../../upc/ciclo';
 import { type Companero } from '../../upc/companeros';
@@ -62,28 +69,31 @@ export function Cursos({
 	const malla = datos.ciclo?.situacion?.malla;
 	const aula = enOrden(delAula, malla);
 	const ingles = inglesDeAhora(datos.ingles, aula);
-	const cursos = enOrden([...(datos.ciclo?.cursos ?? []), ...(ingles ? [ingles] : [])], malla);
-	const sueltos = aula.filter(
-		(a) => !esIngles(a.nombre) && !cursos.some((c) => mismoCurso(c.nombre, a.nombre))
-	);
-	const periodo = datos.ciclo?.cursos?.find((c) => c.periodo)?.periodo;
-	const abierto = cursos.find((c) => elegido && mismoCurso(c.nombre, elegido));
-	/** `null` si no se sabe: falta leer el horario, o el calendario del aula no trae las de inglés. */
-	const clasesDe = (c: CursoCiclo) => {
-		const suyas = datos.horario?.clases.filter(
-			(x) => mismoCurso(x.curso, c.nombre) && (!datos.horario?.feriados[x.fecha] || x.examen)
-		);
-		return !suyas || (esIngles(c.nombre) && !suyas.length) ? null : suyas;
-	};
-	const contenido = abierto && aula.find((a) => mismoCurso(a.nombre, abierto.nombre));
 	/** Las clases de inglés llegan del aula virtual, después que las demás. */
 	const buscandoClases = leyendo || !!contactos?.companeros.leyendo;
+	const { horario, historial } = datos;
+	const cierre = (c: CursoCiclo) => cierreDe(c, clasesDe(c, horario), ahora, historial);
+	const { cursos: inscritos, terminado } = cursosDeAhora(datos, ahora);
+	const conIngles =
+		ingles && inglesSeVe(clasesDe(ingles, horario), cierre(ingles), inscritos, horario, ahora);
+	const cursos = enOrden([...inscritos, ...(conIngles ? [ingles] : [])], malla);
+	/** También los que ya pasaron: siguen en el aula virtual, pero no son cursos sueltos. */
+	const deMiUpc = datos.ciclo?.cursos ?? [];
+	const sueltos = terminado
+		? []
+		: aula.filter(
+				(a) => !esIngles(a.nombre) && !deMiUpc.some((c) => mismoCurso(c.nombre, a.nombre))
+			);
+	const periodo = cursos.find((c) => c.periodo && !esIngles(c.nombre))?.periodo;
+	const abierto = cursos.find((c) => elegido && mismoCurso(c.nombre, elegido));
+	const contenido = abierto && aula.find((a) => mismoCurso(a.nombre, abierto.nombre));
 	const comunes = {
 		alumno: datos.alumno,
 		leerCompaneros,
 		buscandoClases: !!abierto && esIngles(abierto.nombre) && buscandoClases,
 		origen,
-		clases: abierto ? clasesDe(abierto) : null,
+		clases: abierto ? clasesDe(abierto, horario) : null,
+		cierre: abierto ? cierre(abierto) : null,
 		leyendo,
 		error,
 		onVolver: () => {
@@ -127,8 +137,9 @@ export function Cursos({
 									<TarjetaCurso
 										key={c.codigo}
 										curso={c}
+										cierre={cierre(c)}
 										cuando={
-											cuandoToca(clasesDe(c), ahora) ??
+											cuandoToca(clasesDe(c, horario), ahora) ??
 											(esIngles(c.nombre) && buscandoClases
 												? 'Buscando tus clases…'
 												: null)
@@ -159,7 +170,14 @@ export function Cursos({
 								))}
 							</Lista>
 						)}
-						{!cursos.length && !sueltos.length && (
+						{terminado && !cursos.length && (
+							<Escena
+								dibujo="libros"
+								titulo="Ciclo terminado"
+								texto="Cuando empiece el próximo, tus cursos aparecerán aquí. Tus notas finales están en Académico."
+							/>
+						)}
+						{!terminado && !cursos.length && !sueltos.length && (
 							<Vacio>
 								{refresco.cargando || leyendo
 									? 'Buscando tus cursos…'
@@ -194,10 +212,13 @@ function cuandoToca(clases: Clase[] | null, ahora: Date) {
 /** La tarjeta del color del curso: cuándo toca, cuánto se evaluó y cómo va. */
 function TarjetaCurso({
 	curso: c,
+	cierre,
 	cuando,
 	onAbrir,
 }: {
 	curso: CursoCiclo;
+	/** Ya terminó: manda su nota final. */
+	cierre: Cierre | null;
 	/** `null` si no se sabe. */
 	cuando: string | null;
 	onAbrir: (desde: Origen) => void;
@@ -209,7 +230,7 @@ function TarjetaCurso({
 	const parte = evaluadoDe(notas);
 	const evaluado = `${Math.round(parte * 100)} % evaluado`;
 	const tarjeta = useRef<ComponentRef<typeof View>>(null);
-	const levanta = useSeLevanta(va);
+	const levanta = useSeLevanta(cierre?.nota ?? va);
 	return (
 		<Animated.View style={{ transform: [{ scale: levanta }] }}>
 			<Pressable
@@ -217,9 +238,18 @@ function TarjetaCurso({
 				onPress={() =>
 					tarjeta.current?.measureInWindow((_x, y, _ancho, alto) => onAbrir({ y, alto }))
 				}
-				style={({ pressed }) => [s.curso, tono.tarjeta, pressed && s.presionado]}
+				style={({ pressed }) => [
+					s.curso,
+					!!cierre && s.cerrado,
+					tono.tarjeta,
+					pressed && s.presionado,
+				]}
 				accessibilityRole="button"
-				accessibilityLabel={`${c.nombre}. ${cuando ? `${cuando}. ` : ''}${va === null ? 'Sin notas todavía' : `Va en ${va.toFixed(1)}, ${evaluado}`}`}
+				accessibilityLabel={
+					cierre
+						? `${c.nombre}. ${estadoFinal(cierre)}, nota final ${cierre.nota}`
+						: `${c.nombre}. ${cuando ? `${cuando}. ` : ''}${va === null ? 'Sin notas todavía' : `Va en ${va.toFixed(1)}, ${evaluado}`}`
+				}
 			>
 				<View style={[s.circulo, { backgroundColor: tono.circulo }]}>
 					<SignoCurso curso={c.nombre} color={tono.sobreFuerte} tam={29} />
@@ -228,28 +258,50 @@ function TarjetaCurso({
 					<T l="tarjeta" color={tono.sobre} numberOfLines={2}>
 						{c.nombre}
 					</T>
-					{!!cuando && (
+					{cierre ? (
 						<View style={s.cuando}>
-							{cuando === TERMINADAS && <CheckDibujado color={tono.sobreSuave} />}
+							{cierre.aprobado && <CheckDibujado color={tono.sobreSuave} />}
 							<T l="detalle" color={tono.sobreSuave}>
-								{cuando}
+								{estadoFinal(cierre)}
 							</T>
 						</View>
+					) : (
+						<>
+							{!!cuando && (
+								<View style={s.cuando}>
+									{cuando === TERMINADAS && (
+										<CheckDibujado color={tono.sobreSuave} />
+									)}
+									<T l="detalle" color={tono.sobreSuave}>
+										{cuando}
+									</T>
+								</View>
+							)}
+							<View style={s.evaluado}>
+								<Barra
+									parte={parte}
+									desdeCero
+									color={tono.cifra}
+									via={tono.via}
+									style={s.barra}
+								/>
+								<T l="chico" color={tono.sobreSuave}>
+									{evaluado}
+								</T>
+							</View>
+						</>
 					)}
-					<View style={s.evaluado}>
-						<Barra
-							parte={parte}
-							desdeCero
-							color={tono.cifra}
-							via={tono.via}
-							style={s.barra}
-						/>
-						<T l="chico" color={tono.sobreSuave}>
-							{evaluado}
+				</View>
+				{cierre ? (
+					<View style={s.final}>
+						<T l="chico" color={tono.sobreSuave} maxFontSizeMultiplier={1}>
+							Nota final
+						</T>
+						<T l="pantalla" color={tono.cifra} maxFontSizeMultiplier={1.2}>
+							{cierre.nota}
 						</T>
 					</View>
-				</View>
-				{va === null ? (
+				) : va === null ? (
 					<T l="detalle" color={tono.sobreSuave}>
 						Sin notas
 					</T>
@@ -298,6 +350,8 @@ const estilos = enModos(() =>
 			paddingRight: 20,
 			borderRadius: 28,
 		},
+		cerrado: { minHeight: 96, paddingVertical: 12 },
+		final: { alignItems: 'flex-end' },
 		circulo: {
 			width: 54,
 			height: 54,

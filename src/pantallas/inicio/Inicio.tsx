@@ -8,7 +8,7 @@ import { T } from '../../diseno/Texto';
 import { ConNavidad } from '../../navidad/ajuste';
 import { Luces } from '../../navidad/Luces';
 import { useAhora } from '../../telefono/useAhora';
-import { fechaEscrita, lugarDe } from '../../upc/ciclo';
+import { cursosDeAhora, fechaEscrita, lugarDe, proximaClase, sinFeriados } from '../../upc/ciclo';
 import { type Datos } from '../../upc/datosLocales';
 import { AULA_VIRTUAL } from '../../upc/enlaces';
 import { aIso } from '../../upc/miupc';
@@ -63,6 +63,8 @@ export function Inicio({
 	const hoy = aIso(ahora);
 	const feriado = horario?.feriados[hoy];
 	const clases = horario?.clases.filter((c) => c.fecha === hoy && (!feriado || c.examen)) ?? [];
+	const abiertas = horario ? sinFeriados(horario) : [];
+	const { terminado } = cursosDeAhora(datos, ahora);
 	const nuevos = sinVer(datos, ahora);
 	return (
 		<Pantalla
@@ -110,6 +112,7 @@ export function Inicio({
 				<Proxima
 					horario={horario}
 					ahora={ahora}
+					terminado={terminado}
 					cargando={refresco.cargando}
 					onHorario={onHorario}
 					onComoLlegar={onComoLlegar}
@@ -168,7 +171,13 @@ export function Inicio({
 					</View>
 				</Grupo>
 			)}
-			<Pendientes datos={datos} ahora={ahora} onCurso={onCurso} onServicios={onServicios} />
+			<Pendientes
+				datos={datos}
+				ahora={ahora}
+				acabo={!proximaClase(abiertas, ahora) && (terminado || abiertas.length > 0)}
+				onCurso={onCurso}
+				onServicios={onServicios}
+			/>
 		</Pantalla>
 	);
 }
