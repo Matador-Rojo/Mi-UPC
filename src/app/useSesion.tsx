@@ -12,6 +12,7 @@ import { leerCompaneros } from '../upc/companeros';
 import { borrarDatos, guardarDatos, guardados, type Datos } from '../upc/datosLocales';
 import { tieneFoto, useFotoAlumno } from '../upc/fotoAlumno';
 import { FotosUpc } from '../upc/FotosUpc';
+import { leerIngles } from '../upc/ingles';
 import {
 	aAlumno,
 	ErrorRed,
@@ -21,6 +22,7 @@ import {
 	leerHorario,
 	leerPerfil,
 	type Acceso as Permiso,
+	type Clase,
 	type Fila,
 } from '../upc/miupc';
 
@@ -70,6 +72,16 @@ export function useSesion() {
 		setDatos(d);
 	};
 
+	/** Las clases de inglés llegan del aula mientras Mi UPC actualiza: ninguno pisa al otro. */
+	const conClasesIngles = (d: Datos): Datos => ({
+		...d,
+		clasesIngles: guardados()?.clasesIngles,
+	});
+	const guardarClasesIngles = (clasesIngles: Clase[]) => {
+		const ahora = guardados();
+		if (ahora) guardar({ ...ahora, clasesIngles });
+	};
+
 	async function actualizar(p: Permiso, recienAbierta: boolean) {
 		setCargando(true);
 		setFalla(null);
@@ -91,6 +103,11 @@ export function useSesion() {
 			guardar(base);
 			// Cada sección es independiente: si una falla, se conserva lo último guardado de ella.
 			const resto = leerCiclo(p, perfil);
+			// Si WeTalk falla, se conserva lo último y no se avisa: la mayoría de cursos no depende de él.
+			const deIngles = leerIngles(p, base.ingles).catch((x: Error) => {
+				registrar('WeTalk', `No se pudo leer inglés: ${x.message}`);
+				return base.ingles;
+			});
 			const [h, n] = await Promise.allSettled([
 				leerHorario(p, perfil),
 				leerHistorial(p, perfil),
@@ -102,7 +119,7 @@ export function useSesion() {
 				...(h.status === 'fulfilled' && { horario: h.value, horarioLeido: leido }),
 				...(n.status === 'fulfilled' && { historial: n.value, historialLeido: leido }),
 			};
-			guardar(conNotas);
+			guardar(conClasesIngles(conNotas));
 			const fallas = [
 				h.status === 'rejected' && 'el horario',
 				n.status === 'rejected' && 'las notas',
@@ -110,10 +127,15 @@ export function useSesion() {
 			if (fallas.length) setFalla({ texto: `No se pudo actualizar ${fallas.join(' ni ')}.` });
 			// Lo demás son muchas lecturas: el horario y las notas no las esperan.
 			const { ciclo, fallas: pendientes } = await resto;
+			const ingles = (await deIngles) ?? undefined;
 			if (permiso.current !== p) return;
-			const publicadas = notasNuevas(base.ciclo?.cursos, ciclo.cursos);
+			const publicadas = [
+				...notasNuevas(base.ciclo?.cursos, ciclo.cursos),
+				...notasNuevas(base.ingles && [base.ingles], ingles && [ingles]),
+			];
 			guardar({
-				...conNotas,
+				...conClasesIngles(conNotas),
+				ingles,
 				ciclo: { ...base.ciclo, ...ciclo },
 				notasNuevas: [
 					...publicadas.map((x) => ({ ...x, fecha: leido })),
@@ -235,6 +257,7 @@ export function useSesion() {
 		cerrarFalla: () => setFalla(null),
 		ponerAlDia,
 		companeros,
+		guardarClasesIngles,
 		salir,
 		/** Página de Microsoft: a la vista al entrar, oculta al renovar la sesión. */
 		panelAcceso: intento && (

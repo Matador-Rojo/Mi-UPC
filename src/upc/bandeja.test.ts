@@ -76,7 +76,10 @@ test('un feriado no anuncia clases, y el aviso de un pago conserva su identifica
 	const [hoy] = pagosCerca([pago('2026-10-20')], ahora),
 		[despues] = pagosCerca([pago('2026-10-20')], new Date(2026, 9, 22));
 	assert.equal(hoy.id, despues.id);
+	assert.equal(hoy.titulo, 'Tu cuota vence en 5 días');
+	assert.deepEqual([hoy.plazo, hoy.vencido], ['En 5 días', null]);
 	assert.equal(despues.titulo, 'Tu cuota venció el 20 de octubre');
+	assert.deepEqual([despues.plazo, despues.vencido], ['Vencido', 'desde el 20 de octubre']);
 });
 
 test('un pago que entra hoy no sale con una hora que todavía no llega', () => {

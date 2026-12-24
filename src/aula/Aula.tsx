@@ -107,8 +107,8 @@ export function Aula({ alumno, guion, onDatos, onError, onAbrir, enSilencio }: P
 		});
 	};
 
-	// El visor mide la pantalla antes de mostrarse para que el WebView no debute con zoom.
-	const marcoCompleto = visible || !!onAbrir;
+	// Lo que puede quedar a la vista mide la pantalla desde antes, para que el WebView no debute con zoom.
+	const marcoCompleto = !enSilencio;
 	return (
 		<View
 			style={marcoCompleto ? [StyleSheet.absoluteFill, !visible && s.invisible] : s.oculto}

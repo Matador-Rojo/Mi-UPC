@@ -6,6 +6,8 @@ const DIBUJOS = {
 	'wifi-apagado': require('../../assets/dibujos/wifi-apagado.png'),
 	copo: require('../../assets/dibujos/copo.png'),
 	tiu: require('../../assets/dibujos/tiu.png'),
+	basurero: require('../../assets/dibujos/basurero.png'),
+	'basurero-tapa': require('../../assets/dibujos/basurero-tapa.png'),
 	marca: require('../../assets/dibujos/marca.png'),
 	logo: require('../../assets/logo-upc.png'),
 };

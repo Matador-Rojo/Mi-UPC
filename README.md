@@ -37,13 +37,13 @@
 <table>
   <tr>
     <td width="25%"><img src="docs/horario.webp" alt="Horario de la semana con un color por curso" width="220" /></td>
-    <td width="25%"><img src="docs/curso.webp" alt="Un curso con su nota, profesores y evaluaciones" width="220" /></td>
+    <td width="25%"><img src="docs/curso.webp" alt="Las notas de un curso: los puntos ya ganados y cuánto aporta cada evaluación" width="220" /></td>
     <td width="25%"><img src="docs/academico.webp" alt="Promedio, créditos y avance de la carrera" width="220" /></td>
     <td width="25%"><img src="docs/servicios.webp" alt="Servicios de la UPC y plano de la sede" width="220" /></td>
   </tr>
   <tr>
     <td valign="top"><strong>Horario</strong><br />Por día, semana o lista, con un color para cada curso.</td>
-    <td valign="top"><strong>Cursos</strong><br />Notas con su fórmula, simulador, faltas, profesores y compañeros.</td>
+    <td valign="top"><strong>Cursos</strong><br />Notas y cuánto aporta cada una, simulador, horario, faltas, profesores y compañeros. También Inglés.</td>
     <td valign="top"><strong>Académico</strong><br />Promedio, historial, malla, calendario y lo que falta para egresar.</td>
     <td valign="top"><strong>Servicios</strong><br />Pagos, trámites, reservas, buses y el plano de tu sede.</td>
   </tr>
@@ -56,8 +56,9 @@ Las capturas usan datos inventados. El TIU no aparece porque la app no deja capt
 - **TIU sin internet.** Abre hasta 48 horas después de la última actualización, con tu foto aprobada por la UPC.
 - **Aula virtual adentro.** Carpetas, PDF, imágenes, videos y evaluaciones de cada curso, sin salir al navegador.
 - **Simulador de promedio.** Pon las notas que esperas y mira cuánto necesitas en lo que queda.
-- **Faltas claras.** Cuántas llevas, cuántas te quedan y la fecha de cada una.
-- **Avisos en tu teléfono.** Clases, exámenes, entregas, pagos y versiones nuevas. Empiezan apagados y tú eliges cuáles.
+- **Faltas claras.** Cuántas llevas, cuántas te quedan y la fecha de cada una, con un color que te avisa antes de llegar al límite.
+- **Inglés como los demás cursos.** Notas, docente, horario, faltas por participación y compañeros con su correo.
+- **Avisos en tu teléfono.** Clases, exámenes, entregas, pagos y versiones nuevas. Empiezan apagados y tú eliges cuáles. Los de la campana se borran jalándolos.
 - **Se actualiza desde la app.** Te cuenta qué trae la versión nueva, comprueba que sea auténtica y la instala cuando tú lo pides.
 - **Informar un problema.** Manda un error o una idea con fotos desde la misma app, sin tu nombre ni tu código.
 
@@ -112,12 +113,12 @@ Cada versión publica la huella SHA-256 de su APK. Compárala con la de tu desca
 
 ```powershell
 # Windows
-Get-FileHash .\MiUPC-1.2.4.apk -Algorithm SHA256
+Get-FileHash .\MiUPC-1.2.5.apk -Algorithm SHA256
 ```
 
 ```bash
 # Linux
-sha256sum -c MiUPC-1.2.4.apk.sha256
+sha256sum -c MiUPC-1.2.5.apk.sha256
 ```
 
 </details>
@@ -125,6 +126,7 @@ sha256sum -c MiUPC-1.2.4.apk.sha256
 ## Tus datos
 
 - **Sin servidor propio.** Tu teléfono habla directo con Microsoft y con la UPC. Nadie en medio guarda tu información.
+- **Correos de Inglés.** Se buscan en el directorio de la UPC, en Outlook, con tu misma sesión. La app no abre ni lee tu correo, y solo guarda el del docente.
 - **Tu contraseña no pasa por la app.** La escribes en la página de Microsoft. La app nunca la lee ni la guarda.
 - **Guardados y cifrados en tu teléfono.** Tu horario, tus notas y tus cursos quedan en una base cifrada. Se borran al cerrar sesión.
 - **Tu foto no sale del teléfono.** Si la cambias, la revisión se hace ahí mismo, sin internet.
@@ -151,6 +153,7 @@ flowchart LR
   Pantallas -->|"Horario, notas, pagos"| UPC["Mi UPC"]
   Web -->|"Cursos y archivos"| Aula["Aula virtual<br/>Blackboard"]
   Web -->|"Foto aprobada"| Fotos["Fotos UPC"]
+  Web -->|"Correos de Inglés"| Outlook["Directorio de Outlook"]
   Kotlin -->|"Versiones nuevas"| GitHub["GitHub Releases"]
   Pantallas -.->|"Solo si envías un reporte"| Sentry["Sentry"]
 ```
@@ -244,7 +247,8 @@ Además de la huella, el módulo de Android exige que el APK esté firmado con l
 | Clave                                         | Contenido                                                             | Se borra al cerrar sesión |
 | --------------------------------------------- | --------------------------------------------------------------------- | ------------------------- |
 | `datos-v1`                                    | Perfil, horario, historial, ciclo y última actualización              | Sí                        |
-| `cursos:<usuario>…`                           | Cursos, contenido y entregas del aula virtual                         | Sí                        |
+| `cursos:<usuario>…`                           | Cursos, contenido, entregas y docente de Inglés                       | Sí                        |
+| `avisos-vistos`, `avisos-borrados`            | Avisos de la campana que ya abriste o borraste                        | Sí                        |
 | `foto:<usuario>`                              | Foto que elegiste para el TIU                                         | No                        |
 | `foto-upc:v1:<usuario>`                       | Foto aprobada por la UPC                                              | No                        |
 | `cuenta`                                      | Tu usuario, para no escribirlo al volver                              | No                        |
@@ -271,6 +275,7 @@ python scripts/prueba-android.py emulator-5562 android/app/build/outputs/apk/deb
 
 | Versión    | Qué trajo                                                                                                                                                                                                                                     |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **v1.2.5** | Inglés como un curso más, con notas, docente, horario, faltas y compañeros; notas, horario y asistencia de cada curso con diseño nuevo; avisos que se borran jalándolos, y colores que separan lo vencido de lo que está por vencer           |
 | **v1.2.4** | Un estilo propio por tema en cursos, promedio, avisos y sede; barra de abajo con íconos que se mueven; planos nítidos; cursos en curso y requisitos en la malla, y promedio de cada ciclo corregido                                           |
 | **v1.2.3** | Historial de notas, malla y requisitos con diseño nuevo, accesos en cuadros en Académico, más colores en los íconos, compañeros a un toque y avisos de versión más rápidos                                                                    |
 | **v1.2.2** | Actualización nueva: historial de versiones, avance de la descarga e instalación con un toque. Corrige la fecha de las faltas, los profesores repetidos y la lista de compañeros, con sus correos para copiar                                 |

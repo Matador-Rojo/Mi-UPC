@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
 	aAvisos,
+	aportaDe,
+	aprueba,
 	aExamenes,
 	conExamenes,
 	pabellonDe,
@@ -24,9 +26,12 @@ import {
 	mallaAlDia,
 	aVez,
 	enDpi,
+	entreFechas,
 	enOrden,
+	enPuntos,
 	esDpi,
 	maximoFaltas,
+	semaforo,
 	aTramites,
 	enFrase,
 	leerCiclo,
@@ -35,8 +40,12 @@ import {
 	mismoCurso,
 	promedio,
 	proximaClase,
+	claseFinal,
+	diasHasta,
+	enDias,
 	type CursoCiclo,
 } from './ciclo.ts';
+import { type Clase } from './miupc.ts';
 
 test('entiende las fechas de UPC y rechaza lo demás', () => {
 	assert.equal(aFecha('2026-10-23T00:00:00'), '2026-10-23');
@@ -98,9 +107,27 @@ test('notas: sin nota no es cero y las filas de resumen no cuentan', () => {
 	assert.equal(Math.round(necesita! * 100) / 100, 11.67);
 	assert.deepEqual(promedio([{ nombre: 'PC', peso: 10, nota: 'NR' }], 13), {
 		va: null,
+		ganados: null,
 		necesita: null,
 	});
+	// Puntos ganados: solo si los pesos completan el 100 %, y nunca redondeados hacia arriba.
+	const curso = [
+		{ nombre: 'PC1', peso: 15, nota: '16' },
+		{ nombre: 'EA', peso: 30, nota: '14' },
+		{ nombre: 'EB', peso: 55, nota: null },
+	];
+	assert.equal(enPuntos(promedio(curso, 12.5).ganados!), '6.6');
+	assert.deepEqual(curso.map(aportaDe), [2.4, 4.2, null]);
+	assert.equal(aportaDe({ nombre: 'EB', peso: 30, nota: 'DPI' }), 0);
+	assert.equal(promedio(curso.slice(0, 2), 12.5).ganados, null);
+	assert.equal(enPuntos(12.499), '12.49');
 	assert.deepEqual(aEvaluaciones(null), []);
+	// UPC redondea: 12.5 aprueba y 12.49 no.
+	const final = (nota: string) => promedio([{ nombre: 'EB', peso: 100, nota }], 12.5).va!;
+	assert.deepEqual(
+		['12.8', '12.5', '12.49'].map((n) => aprueba(final(n))),
+		[true, true, false]
+	);
 });
 
 test('faltas: sin registro es null, nunca cero', () => {
@@ -157,6 +184,17 @@ test('faltas: sin registro es null, nunca cero', () => {
 	assert.equal(enDpi({ ...curso, faltas: f }), false);
 	assert.equal(enDpi({ ...curso, faltas: { ...f, faltas: 8 } }), true);
 	assert.equal(enDpi({ ...curso, dpi: esDpi({ notas: [{ nota: 'DPI' }] }) }), true);
+	// El semáforo se adapta al máximo de cada curso: 3, 7 y 12 faltas.
+	const colores = (programadas: number, ...faltas: number[]) =>
+		faltas.map((n) => semaforo({ ...curso, faltas: { ...f, programadas, faltas: n } }));
+	assert.deepEqual(colores(12, 0, 1, 2, 3, 4), ['bien', 'bien', 'cuidado', 'limite', 'dpi']);
+	assert.deepEqual(colores(28, 0, 4, 5, 7, 8), ['bien', 'bien', 'cuidado', 'limite', 'dpi']);
+	assert.deepEqual(colores(48, 8, 9, 12, 13), ['bien', 'cuidado', 'limite', 'dpi']);
+	// Con una sola falta permitida, sin faltas no hay de qué cuidarse.
+	assert.deepEqual(colores(4, 0, 1), ['bien', 'limite']);
+	assert.equal(semaforo({ ...curso, faltas: { ...f, programadas: null } }), null);
+	assert.equal(entreFechas(['2026-12-14', '2026-12-30']), '14 al 30 de diciembre');
+	assert.equal(entreFechas(['2026-11-30', '2026-12-13']), '30 nov al 13 dic');
 	assert.equal(esDpi({ notas: [{ nota: '12', es_dpi: false }] }), false);
 	// El DPI solo pone en 0 esa evaluación: con buenas notas igual se aprueba.
 	const notas = aEvaluaciones({
@@ -352,6 +390,31 @@ test('próxima clase: la que está en curso, la siguiente de hoy o la de otro d�
 	assert.equal(proximaClase(clases, new Date(2026, 9, 15, 10, 30))?.faltan, -30);
 	assert.equal(proximaClase(clases, new Date(2026, 9, 15, 13, 0))?.clase.fecha, '2026-10-16');
 	assert.equal(proximaClase(clases, new Date(2026, 9, 17))?.clase, undefined);
+});
+
+test('después de la próxima van hasta tres clases, y al final del ciclo cada vez menos', () => {
+	const clases = ['01', '03', '05', '08', '10'].map(
+		(dia) =>
+			({ fecha: `2026-12-${dia}`, inicio: '11:00', fin: '13:00', curso: 'Física I' }) as Clase
+	);
+	const despues = (dia: number, hora: number) =>
+		proximaClase(clases, new Date(2026, 11, dia, hora))?.despues.map((c) => c.fecha.slice(8));
+	assert.deepEqual(despues(1, 12), ['03', '05', '08']);
+	// Al terminar una, sube la siguiente y entra otra.
+	assert.deepEqual(despues(1, 13), ['05', '08', '10']);
+	assert.deepEqual(despues(3, 13), ['08', '10']);
+	assert.deepEqual(despues(8, 13), []);
+	assert.equal(despues(10, 13), undefined);
+	const ahora = new Date(2026, 11, 1, 23, 59);
+	assert.deepEqual(
+		clases.slice(0, 3).map((c) => enDias(diasHasta(c.fecha, ahora))),
+		['Hoy', 'En 2 días', 'En 4 días']
+	);
+	assert.equal(enDias(diasHasta('2026-12-02', ahora)), 'Mañana');
+	// Terminó solo cuando ya no queda ninguna; un curso que nunca tuvo hora no terminó.
+	assert.equal(claseFinal(clases, new Date(2026, 11, 10, 12)), null);
+	assert.equal(claseFinal(clases, new Date(2026, 11, 10, 13))?.fecha, '2026-12-10');
+	assert.equal(claseFinal([], ahora), null);
 });
 
 test('escribe el ciclo como en el diseño', () => {

@@ -155,7 +155,7 @@ function Pagos({
 			<Lista>
 				<Fila
 					icono="credit-card"
-					tono="rojo"
+					tono="indigo"
 					titulo={pagos ? 'No tienes pagos pendientes' : 'Mis pagos'}
 					sub={pagos ? null : vacio}
 					onPress={abrir}
@@ -190,11 +190,14 @@ function Pagos({
 					</Aro>
 				)}
 				{!!primero.vence && (
-					<View>
-						<T l="cuerpoFuerte">
-							{Number(dias) < 0 ? 'Venció el' : dias === 1 ? 'día' : 'días'}
-						</T>
+					<View style={Number(dias) < 0 && s.vencido}>
+						{Number(dias) < 0 ? (
+							<Etiqueta texto="Vencido" tono="rojo" />
+						) : (
+							<T l="cuerpoFuerte">{dias === 1 ? 'día' : 'días'}</T>
+						)}
 						<T l="chico" c="suave">
+							{Number(dias) < 0 && 'desde el '}
 							{fechaCuota(primero.vence)}
 						</T>
 					</View>
@@ -205,7 +208,7 @@ function Pagos({
 					<Linea />
 					<Fila
 						icono="credit-card"
-						tono="rojo"
+						tono={p.vence && p.vence < hoy ? 'alerta' : 'indigo'}
 						titulo={p.nombre}
 						sub={
 							p.vence &&
@@ -272,7 +275,7 @@ function TramitesYReservas({
 									tono={
 										/atendid|entregad|listo|finaliz|descarg/i.test(t.estado)
 											? 'bien'
-											: 'ambar'
+											: 'info'
 									}
 								/>
 							}
@@ -322,6 +325,7 @@ const estilos = enModos((C, modo) =>
 			opacity: modo === 'claro' ? 0.36 : 0.24,
 		},
 		pagos: { paddingVertical: 4 },
+		vencido: { alignItems: 'flex-end', gap: 4 },
 		cuota: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 92 },
 		botones: { flexDirection: 'row', gap: 10 },
 		masServicios: { gap: 18 },

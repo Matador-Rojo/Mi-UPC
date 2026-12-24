@@ -16,6 +16,7 @@ test('compañeros: por apellido, sin uno mismo y sin repetir', () => {
 			{ apellidoPaterno: 'SOTO', nombre: 'LUIS', codigoAlumno: 'U20261A234', email: null },
 			{ apellidoPaterno: 'DÍAZ', nombre: 'ANA', email: 'u20261b001@upc.edu.pe' },
 			{ apellidoPaterno: 'DÍAZ', nombre: 'ANA', email: 'u20261b001@upc.edu.pe' },
+			{ apellidoPaterno: 'RUIZ', nombre: 'EVA', email: 'e202600009@upc.edu.pe' },
 			{ apellidoPaterno: 'YO', nombre: 'MISMO', codigoAlumno: '202600000' },
 			{ apellidoPaterno: 'Código', nombre: 'Sin', codigoAlumno: null, email: '' },
 			{ apellidoPaterno: null, nombre: null },
@@ -25,6 +26,7 @@ test('compañeros: por apellido, sin uno mismo y sin repetir', () => {
 	assert.deepEqual(lista, [
 		{ nombre: 'Código, Sin', codigo: null, correo: null },
 		{ nombre: 'Díaz, Ana', codigo: 'U20261B001', correo: 'u20261b001@upc.edu.pe' },
+		{ nombre: 'Ruiz, Eva', codigo: 'E202600009', correo: 'e202600009@upc.edu.pe' },
 		{ nombre: 'Soto, Luis', codigo: 'U20261A234', correo: 'u20261a234@upc.edu.pe' },
 	]);
 });

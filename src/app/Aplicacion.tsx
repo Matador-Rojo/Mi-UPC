@@ -16,6 +16,7 @@ import { barrasDe, Modo } from '../diseno/tema';
 import { CursosConocidos } from '../diseno/tonos';
 import { ConNavidad } from '../navidad/ajuste';
 import { useAvisoNavidad } from '../navidad/useAvisoNavidad';
+import { AulaDeCursos } from '../pantallas/cursos/AulaDeCursos';
 import { AnimacionEntrada, INICIO_ENTRADA } from '../pantallas/entrada/AnimacionEntrada';
 import { Bienvenida } from '../pantallas/entrada/Bienvenida';
 import { Cargando } from '../pantallas/inicio/Cargando';
@@ -23,8 +24,8 @@ import { Estrenada } from '../pantallas/perfil/Estrenada';
 import { Tiu } from '../pantallas/tiu/Tiu';
 import { prepararIcono } from '../telefono/iconosNativo';
 import { contar, leerNotas } from '../telefono/actualizador';
-import { conExamenes, cursosConocidos } from '../upc/ciclo';
-import { type Datos } from '../upc/datosLocales';
+import { cursosConocidos } from '../upc/ciclo';
+import { horarioCompleto, type Datos } from '../upc/datosLocales';
 import { Abierto } from './Abierto';
 import { AvisoNota } from './AvisoNota';
 import { Crece } from './Crece';
@@ -77,13 +78,19 @@ export function Aplicacion() {
 		);
 	else if (datos)
 		pantalla = (
-			<ConDatos
+			<AulaDeCursos
+				key={datos.alumno.codUsuario}
 				datos={datos}
-				sesion={sesion}
-				ajustes={ajustes}
-				actualizaciones={actualizaciones}
-				navegacion={navegacion}
-			/>
+				enCursos={navegacion.seccion === 'Cursos' && !navegacion.encima}
+			>
+				<ConDatos
+					datos={datos}
+					sesion={sesion}
+					ajustes={ajustes}
+					actualizaciones={actualizaciones}
+					navegacion={navegacion}
+				/>
+			</AulaDeCursos>
 		);
 	else if (sesion.cargando)
 		pantalla = (
@@ -160,8 +167,8 @@ function ConDatos({
 	navegacion: ReturnType<typeof useNavegacion>;
 }) {
 	const detras = useRef<ComponentRef<typeof BlurTargetView>>(null);
-	const { alumno, ciclo, horario } = datos;
-	const completos = { ...datos, horario: conExamenes(horario, ciclo?.examenes) };
+	const { alumno, ciclo } = datos;
+	const completos = { ...datos, horario: horarioCompleto(datos) };
 	const { encima, seccion, curso, sentido, irA, abrir, volver } = navegacion;
 	const anima = useContext(ConAnimaciones);
 	/** La animación de entrada va sola: el aviso espera a que termine. */
@@ -204,7 +211,7 @@ function ConDatos({
 			</SafeAreaView>
 		);
 	return (
-		<CursosConocidos.Provider value={cursosConocidos(ciclo?.cursos, horario?.clases)}>
+		<CursosConocidos.Provider value={cursosConocidos(ciclo?.cursos, completos.horario?.clases)}>
 			<BlurTargetView ref={detras} style={s.todo}>
 				<Lienzo>
 					<Sentido.Provider value={sentido}>

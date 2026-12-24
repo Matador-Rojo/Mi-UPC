@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Icono } from '../../diseno/Icono';
 import { Subpantalla } from '../../diseno/Pantalla';
 import { CuadroCurso, Etiqueta, Grupo, Lista, Vacio } from '../../diseno/piezas';
-import { ambarSobre, bienSobre, enModos, useEstilos } from '../../diseno/tema';
+import { bienSobre, enModos, infoSobre, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { ColoresPara } from '../../diseno/tonos';
 import {
@@ -125,7 +125,7 @@ export function Malla({
 const DETALLES = { aprobado: 'aprobado', 'en curso': 'lo llevas ahora', pendiente: 'te falta' };
 const ETIQUETAS = {
 	aprobado: { texto: 'Aprobado', tono: 'bien' },
-	'en curso': { texto: 'En curso', tono: 'ambar' },
+	'en curso': { texto: 'En curso', tono: 'info' },
 	pendiente: { texto: 'Pendiente' },
 } as const;
 type Pedido = ReturnType<typeof comoVa>;
@@ -185,7 +185,7 @@ function Antes({ va, requisitos }: { va: EstadoCurso; requisitos?: Pedido[] }) {
 	const { modo, C, s } = useEstilos(estilos);
 	const ICONOS = {
 		aprobado: ['check-circle', bienSobre(C, modo)],
-		'en curso': ['clock', ambarSobre(C, modo)],
+		'en curso': ['clock', infoSobre(C, modo)],
 		pendiente: ['lock-key', C.suave],
 	} as const;
 	const titulo = !requisitos

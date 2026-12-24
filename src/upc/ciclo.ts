@@ -42,6 +42,25 @@ export type Faltas = {
 	/** Cuándo fue cada una, de la más reciente a la más antigua. */
 	registros?: Falta[];
 };
+/** Una clase ya dictada; sin fecha si el aula no la publica. */
+export type Asistida = {
+	fecha: string | null;
+	hora: string | null;
+	falto: boolean;
+	/** A qué participación cuenta y «Semana 5, sesión 2». */
+	sigla?: string;
+	sesion?: string;
+};
+/** Las semanas que cuentan para una nota, y el último día. */
+export type Tramo = {
+	sigla: string;
+	semanas: [number, number];
+	/** El domingo de su última semana. */
+	hasta: string;
+	/** Cuántas sesiones se califican, y qué días son la primera y la última; faltan en lo guardado antes. */
+	clases?: number;
+	dias?: [string, string];
+};
 export type Profesor = { nombre: string; correo: string | null };
 export type CursoCiclo = {
 	codigo: string;
@@ -60,11 +79,14 @@ export type CursoCiclo = {
 	periodo: string | null;
 	/** Sin definir: no se pudo leer. Vacía: UPC todavía no publica notas. */
 	notas?: Evaluacion[];
-	formula?: string | null;
 	/** UPC lo marcó como desaprobado por inasistencia. */
 	dpi?: boolean;
 	/** null: UPC no registra asistencia en este curso. */
 	faltas?: Faltas | null;
+	/** Solo en inglés, que no tiene DPI: cómo estuviste en cada clase, según el aula virtual. */
+	asistencia?: Asistida[] | null;
+	/** Solo en inglés: en qué semanas se califica cada participación. */
+	tramos?: Tramo[];
 };
 export type Avance = { nombre: string; cumplido: number; total: number; porcentaje: number };
 export type Nivel = { nivel: string; estado: 'aprobado' | 'en curso' | 'pendiente' };
@@ -279,6 +301,18 @@ export const enDpi = ({ dpi, faltas }: CursoCiclo) => {
 	const maximo = faltas ? maximoFaltas(faltas) : null;
 	return !!dpi || (maximo !== null && faltas!.faltas > maximo);
 };
+
+export type Semaforo = 'bien' | 'cuidado' | 'limite' | 'dpi';
+/** Qué tan cerca está del DPI; `null` si UPC no dice cuántas clases hay. Avisa cuando queda la cuarta parte de lo permitido: 1 de 3, 2 de 7, 3 de 12. */
+export function semaforo(curso: CursoCiclo): Semaforo | null {
+	if (enDpi(curso)) return 'dpi';
+	const maximo = curso.faltas && maximoFaltas(curso.faltas);
+	if (!maximo) return null;
+	const { faltas } = curso.faltas!;
+	const quedan = maximo - faltas;
+	if (!quedan) return 'limite';
+	return faltas && quedan <= Math.max(1, Math.round(maximo / 4)) ? 'cuidado' : 'bien';
+}
 
 const aAvance = (nombre: string, v: unknown): Avance => {
 	const x = objeto(v) ? v : {};
@@ -590,7 +624,6 @@ export async function leerCiclo(a: Acceso, p: Fila): Promise<{ ciclo: Ciclo; fal
 					...c,
 					...(notas.status === 'fulfilled' && {
 						notas: aEvaluaciones(notas.value),
-						formula: aFormula(notas.value),
 						dpi: esDpi(notas.value),
 					}),
 					...(faltas.status === 'fulfilled' && { faltas: aFaltas(faltas.value) }),
@@ -704,14 +737,24 @@ export async function leerCiclo(a: Acceso, p: Fila): Promise<{ ciclo: Ciclo; fal
 
 // --- Cálculos de pantalla ---
 
-/** Promedio con lo publicado y lo que hace falta en lo que queda. El DPI vale 0; con otra nota en letras (NR) no se calcula: UPC decide cuánto vale. */
+/** La nota como número; el DPI vale 0. */
+const valorDe = ({ nota }: { nota: string | null }) => (esDpiLaNota({ nota }) ? 0 : numero(nota));
+/** Los puntos que una evaluación suma a la nota final. */
+export function aportaDe(n: Evaluacion) {
+	const valor = valorDe(n);
+	return valor === null ? null : (valor * n.peso) / 100;
+}
+/** Hasta dos decimales y hacia abajo: 12.49 no puede verse como 12.5. */
+export const enPuntos = (x: number) => String(Math.floor(x * 100 + 1e-6) / 100);
+
+/** Promedio con lo publicado, los puntos ya ganados de los 20 y lo que hace falta en lo que queda. El DPI vale 0; con otra nota en letras (NR) no se calcula: UPC decide cuánto vale. */
 export function promedio(notas: Evaluacion[], meta: number) {
 	let suma = 0,
 		hecho = 0,
 		resta = 0;
 	for (const { peso, nota } of notas) {
-		const n = esDpiLaNota({ nota }) ? 0 : numero(nota);
-		if (nota !== null && n === null) return { va: null, necesita: null };
+		const n = valorDe({ nota });
+		if (nota !== null && n === null) return { va: null, ganados: null, necesita: null };
 		if (n === null) resta += peso;
 		else {
 			suma += n * peso;
@@ -719,15 +762,19 @@ export function promedio(notas: Evaluacion[], meta: number) {
 		}
 	}
 	const total = hecho + resta;
+	// Si los pesos publicados no suman 100, falta alguna evaluación y la cuenta saldría mal.
+	const completo = Math.abs(total - 100) < 1;
 	return {
 		va: hecho ? suma / hecho : null,
-		// Si los pesos publicados no suman 100, falta alguna evaluación y la cuenta saldría mal.
-		necesita:
-			resta && Math.abs(total - 100) < 1 ? Math.max(0, (meta * total - suma) / resta) : null,
+		ganados: completo ? suma / total : null,
+		necesita: resta && completo ? Math.max(0, (meta * total - suma) / resta) : null,
 	};
 }
 
-export const NOTA_APROBATORIA = 13;
+/** Se aprueba con 13, pero UPC redondea el promedio final: 12.5 alcanza y 12.49 no. */
+export const NOTA_APROBATORIA = 12.5;
+/** El margen es por los decimales: 12.5 puede salir como 12.499999999. */
+export const aprueba = (promedio: number) => promedio > NOTA_APROBATORIA - 1e-9;
 /** Qué parte del curso ya tiene nota, de 0 a 1. */
 export function evaluadoDe(notas: Evaluacion[]) {
 	const total = notas.reduce((x, n) => x + n.peso, 0);
@@ -735,17 +782,26 @@ export function evaluadoDe(notas: Evaluacion[]) {
 }
 
 export const minutosDe = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
-/** La clase de hoy que está en curso o la siguiente; si ya no hay, la primera de los próximos días. */
+const DESPUES = 3;
+/** La clase de hoy que está en curso o la siguiente; si ya no hay, la primera de los próximos días. `despues`: las que vienen tras ella. */
 export function proximaClase(clases: Clase[], ahora: Date) {
 	const hoy = aIso(ahora),
 		minuto = ahora.getHours() * 60 + ahora.getMinutes();
-	const clase = clases.find(
+	const i = clases.findIndex(
 		(c) => c.fecha > hoy || (c.fecha === hoy && minutosDe(c.fin) > minuto)
 	);
-	if (!clase) return null;
+	if (i < 0) return null;
+	const clase = clases[i];
 	const faltan = clase.fecha === hoy ? minutosDe(clase.inicio) - minuto : null;
-	return { clase, faltan };
+	return { clase, faltan, despues: clases.slice(i + 1, i + 1 + DESPUES) };
 }
+/** La última que tuvo un curso, si ya no le queda ninguna ni un examen. UPC conserva las pasadas todo el ciclo. */
+export const claseFinal = (clases: Clase[], ahora: Date) =>
+	proximaClase(clases, ahora) ? null : (clases.at(-1) ?? null);
+export const diasHasta = (iso: string, ahora: Date) =>
+	Math.round((deIso(iso).getTime() - deIso(aIso(ahora)).getTime()) / 864e5);
+/** "Hoy", "Mañana" o "En 5 días". */
+export const enDias = (n: number) => (n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : `En ${n} días`);
 export const enTiempo = (minutos: number) =>
 	minutos < 60
 		? `${minutos} min`
@@ -772,6 +828,16 @@ export const fechaConAno = (d: Date) =>
 export const fechaCuota = (iso: string) => {
 	const d = deIso(iso);
 	return `${d.getDate()} de ${MES[d.getMonth()]}`;
+};
+/** "dic" */
+export const mesCorto = (d: Date) => MESES[d.getMonth()];
+/** "14 al 30 de diciembre" o "30 nov al 13 dic" */
+export const entreFechas = ([desde, hasta]: [string, string]) => {
+	const a = deIso(desde),
+		b = deIso(hasta);
+	return a.getMonth() === b.getMonth()
+		? `${a.getDate()} al ${fechaCuota(hasta)}`
+		: `${a.getDate()} ${mesCorto(a)} al ${b.getDate()} ${mesCorto(b)}`;
 };
 
 /** Cuánto cambió el promedio de un ciclo desde el anterior que tiene uno: los talleres se saltan. Los ciclos llegan del más nuevo al más antiguo. */
@@ -877,15 +943,12 @@ export const llave = (v: string) =>
 		.trim();
 /** Une un curso de Mi UPC con el suyo en el aula virtual: los dos sistemas usan códigos distintos. */
 export const mismoCurso = (a: string, b: string) => llave(a) === llave(b);
+export const esIngles = (nombre: string) => /^ingles\b/.test(llave(nombre));
 /** Primero los de la carrera, después los electivos (los que no están en la malla obligatoria) y al final los de inglés. */
 export function enOrden<C extends { nombre: string }>(cursos: C[], malla: CursoMalla[] = []) {
 	const obligatorios = new Set(malla.map((c) => llave(c.nombre)));
 	const lugar = ({ nombre }: C) =>
-		/^ingles\b/.test(llave(nombre))
-			? 2
-			: malla.length && !obligatorios.has(llave(nombre))
-				? 1
-				: 0;
+		esIngles(nombre) ? 2 : malla.length && !obligatorios.has(llave(nombre)) ? 1 : 0;
 	return [...cursos].sort((a, b) => lugar(a) - lugar(b));
 }
 /** Los cursos en un orden que no cambia entre lecturas: su lugar decide el color de cada uno. */

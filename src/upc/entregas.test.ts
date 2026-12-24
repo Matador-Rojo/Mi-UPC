@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { aEntregas, plazo } from './entregas.ts';
+import { aClasesIngles, aEntregas, plazo } from './entregas.ts';
 
 test('entregas: ordena por fecha, quita la modalidad y descarta lo incompleto', () => {
 	const lista = aEntregas({
@@ -36,4 +36,21 @@ test('el plazo dice hoy, mañana o el día', () => {
 	assert.equal(plazo(en(15), ahora), 'Hoy 23:59');
 	assert.equal(plazo(en(16), ahora), 'Mañana 23:59');
 	assert.equal(plazo(en(17), ahora), 'Sáb 17');
+});
+
+test('clases de inglés: salen del calendario del aula y no se mezclan con otros eventos', () => {
+	const evento = (calendarName: string, location: string | null) => ({
+		calendarName,
+		location,
+		start: new Date(2026, 10, 2, 9).toISOString(),
+		end: new Date(2026, 10, 2, 11).toISOString(),
+	});
+	const clases = aClasesIngles({
+		clases: [evento('IU003-2606-I999: INGLÉS 3', 'Class for Teams'), evento('Física I', null)],
+	});
+	assert.deepEqual(
+		clases?.map((c) => [c.curso, c.fecha, c.inicio, c.fin, c.modalidad]),
+		[['Inglés 3', '2026-11-02', '09:00', '11:00', 'Virtual']]
+	);
+	assert.equal(aClasesIngles({ clases: null }), null);
 });
