@@ -97,7 +97,7 @@ export function Abierto({
 	return 'curso' in que ? (
 		<Contenido alumno={datos.alumno} curso={que.curso} onVolver={volver} />
 	) : (
-		<PaginaWeb {...que} onVolver={volver} />
+		<PaginaWeb {...que} codUsuario={datos.alumno.codUsuario} onVolver={volver} />
 	);
 }
 

@@ -58,6 +58,7 @@ Las capturas usan datos inventados. El TIU no aparece porque la app no deja capt
 - **Simulador de promedio.** Pon las notas que esperas y mira cuánto necesitas en lo que queda.
 - **Faltas claras.** Cuántas llevas, cuántas te quedan y la fecha de cada una, con un color que te avisa antes de llegar al límite.
 - **Inglés como los demás cursos.** Notas, docente, horario, faltas por participación y compañeros con su correo.
+- **Portal sin entrar a cada rato.** Trámites, pagos y reservas se abren con tu misma sesión, que se renueva sola al entrar y al volver a la app.
 - **Avisos en tu teléfono.** Clases, exámenes, entregas, pagos y versiones nuevas. Empiezan apagados y tú eliges cuáles. Los de la campana se borran jalándolos.
 - **Se actualiza desde la app.** Te cuenta qué trae la versión nueva, comprueba que sea auténtica y la instala cuando tú lo pides.
 - **Informar un problema.** Manda un error o una idea con fotos desde la misma app, sin tu nombre ni tu código.
