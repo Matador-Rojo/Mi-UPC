@@ -11,7 +11,7 @@ import {
 import { ConAnimaciones, frena, rebote, suave } from './animacion';
 import { Dibujo, type NombreDibujo } from './Dibujo';
 import { Icono, type NombreIcono } from './Icono';
-import { iconoDeCurso, nivelDeIngles } from './iconosCurso';
+import { iconoDeCurso } from './iconosCurso';
 import { enModos, useColores, useEstilos, verdeCopiado } from './tema';
 import { T } from './Texto';
 import { useTonoCurso, useTonos, type NombreTono, type Tono } from './tonos';
@@ -209,29 +209,9 @@ export function CuadroIcono({
 	);
 }
 
-/** El ícono del curso. `conNivel` es para donde no se ve su nombre: ahí Inglés muestra su número. */
-export function SignoCurso({
-	curso,
-	color,
-	tam,
-	conNivel,
-}: {
-	curso: string;
-	color: string;
-	tam: number;
-	conNivel?: boolean;
-}) {
-	const nivel = conNivel ? nivelDeIngles(curso) : null;
-	const icono = <Icono n={iconoDeCurso(curso)} tam={tam} color={color} />;
-	if (nivel === null) return icono;
-	return (
-		<View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-			{icono}
-			<T l="chicoFuerte" color={color} maxFontSizeMultiplier={1}>
-				{nivel}
-			</T>
-		</View>
-	);
+/** El ícono del curso. */
+export function SignoCurso({ curso, color, tam }: { curso: string; color: string; tam: number }) {
+	return <Icono n={iconoDeCurso(curso)} tam={tam} color={color} />;
 }
 
 /** Cuadro lleno con el color del curso. */

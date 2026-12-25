@@ -57,8 +57,6 @@ export type PropsCurso = {
 	clases: Clase[] | null;
 	/** `null` si el curso sigue. */
 	cierre: Cierre | null;
-	/** Qué guardan los demás cursos cerrados: inglés muestra lo mismo que ellos. */
-	queda: { notas: boolean; faltas: boolean };
 	contenido?: CursoAula;
 	leyendo: boolean;
 	error: string | null;
@@ -80,7 +78,6 @@ export function CursoAbierto({
 	origen,
 	clases,
 	cierre,
-	queda,
 	contenido,
 	leyendo,
 	error,
@@ -94,9 +91,6 @@ export function CursoAbierto({
 	const guiado = useContext(Guiado);
 	const parte = !guiado ? elegida : guiado === 'asistencia' ? guiado : 'notas';
 	const [conCompaneros, setConCompaneros] = useState(false);
-	const ingles = esIngles(c.nombre);
-	const hayNotas = !!c.notas?.some((n) => n.nota !== null) && (!ingles || queda.notas);
-	const hayFaltas = ingles ? queda.faltas : !!c.faltas;
 	if (conCompaneros)
 		return (
 			<Companeros
@@ -151,30 +145,31 @@ export function CursoAbierto({
 						onCambiar={setParte}
 					/>
 				</Blanco>
+				{/* Cerrado se ve igual para todos, aunque el teléfono todavía tenga el detalle. */}
 				{parte === 'notas' &&
-					(cierre && !hayNotas ? (
+					(cierre ? (
 						<Escena
 							dibujo="examen"
 							titulo="Notas cerradas"
 							texto="Este curso ya terminó. Arriba está tu nota final."
 						/>
 					) : (
-						<NotasCurso curso={c} cerrado={!!cierre} />
+						<NotasCurso curso={c} />
 					))}
 				{parte === 'horario' && (
 					<HorarioCurso curso={c.nombre} clases={clases} buscando={buscandoClases} />
 				)}
 				{parte === 'asistencia' &&
-					(cierre && !hayFaltas ? (
+					(cierre ? (
 						<Escena
 							dibujo="asistencia"
 							titulo="Asistencia cerrada"
 							texto="Este curso ya terminó. No quedan faltas por revisar."
 						/>
-					) : ingles ? (
+					) : esIngles(c.nombre) ? (
 						<AsistenciaIngles curso={c} aviso={avisoAsistencia} />
 					) : (
-						<Asistencia curso={c} cerrado={!!cierre} />
+						<Asistencia curso={c} />
 					))}
 			</View>
 		</Subpantalla>

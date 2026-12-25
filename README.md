@@ -59,7 +59,7 @@ Las capturas usan datos inventados. El TIU no aparece porque la app no deja capt
 - **Faltas claras.** Cuántas llevas, cuántas te quedan y la fecha de cada una, con un color que te avisa antes de llegar al límite.
 - **Inglés como los demás cursos.** Notas, docente, horario, faltas por participación y compañeros con su correo.
 - **Portal sin entrar a cada rato.** Trámites, pagos y reservas se abren con tu misma sesión, que se renueva sola al entrar y al volver a la app.
-- **Al terminar el ciclo.** Cada curso queda con su nota final, y tus notas y faltas siguen en tu teléfono aunque la UPC las quite.
+- **Al terminar el ciclo.** Cada curso queda con su nota final y si está aprobado o desaprobado. Una semana después, los cursos dan paso a «Ciclo terminado».
 - **Tutoriales paso a paso.** Cinco guías cortas, sobre la propia app, en Perfil → Ajustes.
 - **Avisos en tu teléfono.** Clases, exámenes, entregas, pagos y versiones nuevas. Empiezan apagados y tú eliges cuáles. Los de la campana se borran jalándolos.
 - **Se actualiza desde la app.** Te cuenta qué trae la versión nueva, comprueba que sea auténtica y la instala cuando tú lo pides.
@@ -280,7 +280,7 @@ python scripts/prueba-android.py emulator-5562 android/app/build/outputs/apk/deb
 
 | Versión    | Qué trajo                                                                                                                                                                                                                                     |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **v1.3.1** | Todas las notas con sus dos decimales, y Notas y Asistencia de un curso cerrado con el mismo aviso que Horario, también en inglés                                                                                                             |
+| **v1.3.1** | Todas las notas con sus dos decimales, y curso cerrado igual para todos, con el mismo aviso en Notas, Horario y Asistencia, e inglés que se va el mismo día que los demás                                                                     |
 | **v1.3.0** | Tutoriales paso a paso, nota final de cada curso al cerrar el ciclo, notas y faltas que se conservan en el teléfono y «Ciclo terminado» en Cursos e Inicio                                                                                    |
 | **v1.2.7** | La notificación de versión nueva llega aunque la app esté cerrada                                                                                                                                                                             |
 | **v1.2.6** | Compañeros guardados para verlos sin internet; trámites, pagos y reservas sin entrar a cada rato, e inglés con sus clases desde que abres la app                                                                                              |

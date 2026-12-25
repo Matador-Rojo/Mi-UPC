@@ -22,8 +22,8 @@ import {
 } from '../../upc/ciclo';
 import { nota as escribeNota, numero } from '../../upc/miupc';
 
-/** Puntos ganados, notas publicadas y simulador; con el curso cerrado, solo las notas. En el simulador, lo que escribes se queda en pantalla, no se guarda ni se envía. */
-export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: boolean }) {
+/** Puntos ganados, notas publicadas y simulador. En el simulador, lo que escribes se queda en pantalla, no se guarda ni se envía. */
+export function NotasCurso({ curso }: { curso: CursoCiclo }) {
 	const { notas } = curso;
 	const { modo, C, s } = useEstilos(estilos);
 	const color = aporteSobre(useTonoCurso()(curso.nombre).icono, modo);
@@ -34,9 +34,7 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 	const blanco = useBlanco('pruebas');
 	if (!notas) return <T c="suave">No se pudieron leer las notas de este curso.</T>;
 	if (!notas.length) return <T c="suave">UPC todavía no publica notas.</T>;
-	const { ganados, necesita } = cerrado
-		? { ganados: null, necesita: null }
-		: promedio(notas, NOTA_APROBATORIA);
+	const { ganados, necesita } = promedio(notas, NOTA_APROBATORIA);
 	const dpi = enDpi(curso);
 	/** UPC ya puso el DPI en una evaluación; si no, solo se sabe que será la última. */
 	const enSuNota = notas.some(esDpiLaNota);
@@ -83,7 +81,7 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 								accessibilityLabel={
 									probando
 										? undefined
-										: `${n.nombre}, vale ${n.peso} %, ${n.nota !== null ? `nota ${escribeNota(n.nota)}` : cerrado ? 'sin nota' : 'pendiente'}${aporta === null ? '' : `, aporta ${enPuntos(aporta)}`}`
+										: `${n.nombre}, vale ${n.peso} %, ${n.nota !== null ? `nota ${escribeNota(n.nota)}` : 'pendiente'}${aporta === null ? '' : `, aporta ${enPuntos(aporta)}`}`
 								}
 							>
 								<View style={s.todo}>
@@ -142,15 +140,14 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 							</View>
 							{perdida && (
 								<T l="detalle">
-									{cerrado
-										? 'Por el DPI, esta evaluación valió 0.'
-										: 'Tienes DPI: no puedes dar esta evaluación y vale 0. Aprobar el curso depende de tus otras notas.'}
+									Tienes DPI: no puedes dar esta evaluación y vale 0. Aprobar el
+									curso depende de tus otras notas.
 								</T>
 							)}
 						</View>
 					);
 				})}
-				{!cerrado && dpi && !enSuNota && (
+				{dpi && !enSuNota && (
 					<View style={[s.dpi, s.dpiSuelto]}>
 						<T l="detalle">
 							Tienes DPI: no puedes dar la última evaluación y vale 0. Aprobar el
@@ -158,33 +155,24 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 						</T>
 					</View>
 				)}
-				{!cerrado && (
-					<>
-						<Linea />
-						<View ref={pruebas ? blanco : undefined} style={s.pie}>
-							<Dato nombre="Mínimo para aprobar" valor={String(NOTA_APROBATORIA)} />
-							{aviso ? (
-								<T l="cuerpoFuerte" accessibilityLiveRegion="polite">
-									{aviso}
-								</T>
-							) : (
-								// Hacia arriba: con 12.241 no alcanza, con 12.25 sí.
-								necesita !== null && (
-									<Dato
-										nombre="Necesitas en lo que falta"
-										valor={(Math.ceil(necesita * 100 - 1e-6) / 100).toFixed(2)}
-									/>
-								)
-							)}
-						</View>
-					</>
-				)}
+				<Linea />
+				<View ref={pruebas ? blanco : undefined} style={s.pie}>
+					<Dato nombre="Mínimo para aprobar" valor={String(NOTA_APROBATORIA)} />
+					{aviso ? (
+						<T l="cuerpoFuerte" accessibilityLiveRegion="polite">
+							{aviso}
+						</T>
+					) : (
+						// Hacia arriba: con 12.241 no alcanza, con 12.25 sí.
+						necesita !== null && (
+							<Dato
+								nombre="Necesitas en lo que falta"
+								valor={(Math.ceil(necesita * 100 - 1e-6) / 100).toFixed(2)}
+							/>
+						)
+					)}
+				</View>
 			</Tarjeta>
-			{curso.notasGuardadas && (
-				<T l="detalle" c="suave">
-					Guardadas en tu teléfono. UPC ya no las muestra.
-				</T>
-			)}
 			{necesita !== null && (
 				<Blanco n="simular">
 					<Boton

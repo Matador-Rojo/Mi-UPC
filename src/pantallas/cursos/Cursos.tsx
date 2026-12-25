@@ -33,7 +33,6 @@ import {
 	NOTA_APROBATORIA,
 	promedio,
 	proximaClase,
-	quedaDetalle,
 	estadoFinal,
 	inglesSeVe,
 	type Cierre,
@@ -76,9 +75,10 @@ export function Cursos({
 	const buscandoClases = leyendo || !!contactos?.companeros.leyendo;
 	const { horario, historial } = datos;
 	const cierre = (c: CursoCiclo) => cierreDe(c, clasesDe(c, horario), ahora, historial);
-	const { cursos: inscritos, terminado } = cursosDeAhora(datos, ahora);
+	const delCiclo = cursosDeAhora(datos, ahora);
+	const { cursos: inscritos, terminado } = delCiclo;
 	const conIngles =
-		ingles && inglesSeVe(clasesDe(ingles, horario), cierre(ingles), inscritos, horario, ahora);
+		ingles && inglesSeVe(clasesDe(ingles, horario), cierre(ingles), delCiclo, horario, ahora);
 	const cursos = enOrden([...inscritos, ...(conIngles ? [ingles] : [])], malla);
 	/** También los que ya pasaron: siguen en el aula virtual, pero no son cursos sueltos. */
 	const deMiUpc = datos.ciclo?.cursos ?? [];
@@ -97,7 +97,6 @@ export function Cursos({
 		origen,
 		clases: abierto ? clasesDe(abierto, horario) : null,
 		cierre: abierto ? cierre(abierto) : null,
-		queda: quedaDetalle(inscritos.filter(cierre)),
 		leyendo,
 		error,
 		onVolver: () => {

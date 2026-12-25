@@ -87,9 +87,6 @@ export type CursoCiclo = {
 	dpi?: boolean;
 	/** null: UPC no registra asistencia en este curso. */
 	faltas?: Faltas | null;
-	/** UPC ya las borró: son las últimas que leyó este teléfono. */
-	notasGuardadas?: boolean;
-	faltasGuardadas?: boolean;
 	/** Solo en inglés: la que publica WeTalk al cerrar el nivel. */
 	notaFinal?: number | null;
 	/** Solo en inglés, que no tiene DPI: cómo estuviste en cada clase, según el aula virtual. */
@@ -794,11 +791,6 @@ export const NOTA_APROBATORIA = 12.5;
 /** El margen es por los decimales: 12.5 puede salir como 12.499999999. */
 export const aprueba = (promedio: number) => promedio > NOTA_APROBATORIA - 1e-9;
 const conNota = (c: CursoCiclo) => !!c.notas?.some((n) => n.nota !== null);
-/** De los cursos cerrados, si queda algo que mostrar de cada evaluación y de las faltas. Inglés guarda las suyas en otro sitio, pero se cierra igual que los demás. */
-export const quedaDetalle = (cerrados: CursoCiclo[]) => ({
-	notas: !cerrados.length || cerrados.some(conNota),
-	faltas: !cerrados.length || cerrados.some((c) => !!c.faltas),
-});
 /** Qué parte del curso ya tiene nota, de 0 a 1. */
 export function evaluadoDe(notas: Evaluacion[]) {
 	const total = notas.reduce((x, n) => x + n.peso, 0);
@@ -953,14 +945,8 @@ export function conservar(antes: CursoCiclo[] = [], ahora: CursoCiclo[]): CursoC
 				conNota(previo) && {
 					notas: previo.notas,
 					dpi: previo.dpi,
-					// Sin definir es que falló la lectura, no que UPC las quitara.
-					notasGuardadas: !!c.notas || previo.notasGuardadas,
 				}),
-			...(previo?.faltas &&
-				!c.faltas && {
-					faltas: previo.faltas,
-					faltasGuardadas: c.faltas === null || previo.faltasGuardadas,
-				}),
+			...(previo?.faltas && !c.faltas && { faltas: previo.faltas }),
 		};
 	});
 }
@@ -1012,44 +998,59 @@ const TRAS_EL_CALENDARIO = 5 + 7;
 const TRAS_LAS_CLASES = 10 + 7;
 type DelCiclo = { ciclo?: Ciclo; horario?: Horario; historial?: Programa[] };
 /** Si ya pasó una semana desde que UPC cerró un ciclo. El día sale de las fechas de UPC y no de cuándo se abre la app: es igual en cualquier teléfono. */
-function yaPaso(periodo: string | null, { ciclo, horario, historial = [] }: DelCiclo, ahora: Date) {
-	const suyo = historial.flatMap((p) => p.periodos).find((p) => p.periodo === periodo);
+function yaPaso(periodo: string | null, datos: DelCiclo, ahora: Date) {
+	const suyo = (datos.historial ?? [])
+		.flatMap((p) => p.periodos)
+		.find((p) => p.periodo === periodo);
 	// Cerró cuando publica el promedio del ciclo: las notas finales salen unos días antes.
 	const cerro =
 		suyo && (suyo.sinPublicar ? suyo.sinPublicar === 'no cuenta' : suyo.promedio !== null);
 	if (!cerro) return false;
+	const { fecha, espera } = finDe(periodo, datos);
+	// Sin ninguna fecha, es que el calendario y el horario ya son de otro ciclo.
+	return !fecha || sumarDias(fecha, espera) <= aIso(ahora);
+}
+/** La última fecha de un ciclo en el calendario de UPC o, si falta, la de su última clase; y cuántos días después se van los cursos. */
+function finDe(periodo: string | null, { ciclo, horario }: DelCiclo) {
 	const ultimo = (fechas: string[]) => fechas.reduce((max, f) => (f > max ? f : max), '');
 	const fin = ultimo(
 		(ciclo?.calendario ?? []).filter((f) => f.periodo === periodo).map((f) => f.hasta)
 	);
-	if (fin) return sumarDias(fin, TRAS_EL_CALENDARIO) <= aIso(ahora);
+	if (fin) return { fecha: fin, espera: TRAS_EL_CALENDARIO };
 	const clase = ultimo(
 		(ciclo?.cursos ?? [])
 			.filter((c) => c.periodo === periodo)
 			.flatMap((c) => clasesDe(c, horario) ?? [])
 			.map((c) => c.fecha)
 	);
-	// Sin ninguna fecha, es que el calendario y el horario ya son de otro ciclo.
-	return !clase || sumarDias(clase, TRAS_LAS_CLASES) <= aIso(ahora);
+	return { fecha: clase, espera: TRAS_LAS_CLASES };
 }
-/** Los cursos que se muestran: los de un ciclo que ya pasó se van aunque UPC todavía los mande. `terminado`: no queda ninguno. */
+/** Los cursos que se muestran: los de un ciclo que ya pasó se van aunque UPC todavía los mande. `terminado`: no queda ninguno, y `fin` es el último día que tuvo ese ciclo. */
 export function cursosDeAhora(datos: DelCiclo, ahora: Date) {
 	const todos = datos.ciclo?.cursos;
 	const cursos = (todos ?? []).filter((c) => !yaPaso(c.periodo, datos, ahora));
 	const estudio = !!todos?.length || !!datos.historial?.some((p) => p.periodos.length);
-	return { cursos, terminado: !!todos && !cursos.length && estudio };
+	const terminado = !!todos && !cursos.length && estudio;
+	const fin = terminado
+		? (todos
+				.map((c) => finDe(c.periodo, datos).fecha)
+				.sort()
+				.at(-1) ?? '')
+		: '';
+	return { cursos, terminado, fin };
 }
-/** Un nivel de inglés se ve hasta dos semanas después de su última clase, o mientras se vean los cursos con los que coincidió. */
+/** Un nivel de inglés se va el mismo día que los cursos de su ciclo. Si acaba después que ellos, se ve hasta dos semanas después de su última clase. */
 export function inglesSeVe(
 	clases: Clase[] | null,
 	cierre: Cierre | null,
-	cursos: CursoCiclo[],
+	{ cursos, fin }: Pick<ReturnType<typeof cursosDeAhora>, 'cursos' | 'fin'>,
 	horario: Horario | undefined,
 	ahora: Date
 ) {
 	const ultima = clases?.at(-1)?.fecha;
 	// Sin fechas, hasta que se lean: solo se sabe que acabó si ya tiene nota final.
 	if (!ultima) return !cierre;
+	if (cierre && ultima <= fin) return false;
 	return (
 		sumarDias(ultima, 2 * ESPERA_INGLES) > aIso(ahora) ||
 		cursos.some((c) => {
