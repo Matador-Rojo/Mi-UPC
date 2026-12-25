@@ -971,8 +971,9 @@ export function cierreDe(
 		const notas = curso.notas ?? [];
 		const { va } = promedio(notas, NOTA_APROBATORIA);
 		const completo = !!ultima && va !== null && notas.every((n) => n.nota !== null);
-		// Si WeTalk todavía no publica la final, se redondea como lo hace UPC: 12.5 es 13.
-		const nota = curso.notaFinal ?? (completo ? Math.round(va + 1e-9) : null);
+		// Como los demás cursos, en enteros: UPC redondea y 12.5 es 13. Si WeTalk todavía no publica la final, se calcula.
+		const final = curso.notaFinal ?? (completo ? va : null);
+		const nota = final === null ? null : Math.round(final + 1e-9);
 		return nota === null ? null : { nota, aprobado: aprueba(nota) };
 	}
 	const suyo = historial
@@ -1087,6 +1088,13 @@ export const llave = (v: string) =>
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, ' ')
 		.trim();
+/** Cada palabra por separado: «rojas ana» y «ana rojas» encuentran lo mismo. */
+export const coincide = (texto: string, busca: string) => {
+	const donde = llave(texto);
+	return llave(busca)
+		.split(' ')
+		.every((p) => donde.includes(p));
+};
 /** Une un curso de Mi UPC con el suyo en el aula virtual: los dos sistemas usan códigos distintos. */
 export const mismoCurso = (a: string, b: string) => llave(a) === llave(b);
 export const esIngles = (nombre: string) => /^ingles\b/.test(llave(nombre));

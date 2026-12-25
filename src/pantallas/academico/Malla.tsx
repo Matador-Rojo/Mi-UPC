@@ -15,7 +15,7 @@ import {
 } from '../../upc/ciclo';
 import { type Datos } from '../../upc/datosLocales';
 import { MALLA } from '../../upc/enlaces';
-import { nota } from '../../upc/miupc';
+import { notaFinal } from '../../upc/miupc';
 import { type Pagina } from '../../web/PaginaWeb';
 import { Cabeza } from './Cabeza';
 import { Tablero } from './Tablero';
@@ -146,7 +146,7 @@ function Curso({
 	const grande = useWindowDimensions().fontScale > 1.15;
 	const estado = c.nota ? (
 		<T l="bloque" maxFontSizeMultiplier={1.2}>
-			{nota(c.nota)}
+			{notaFinal(c.nota)}
 		</T>
 	) : (
 		<Etiqueta {...ETIQUETAS[c.va]} />

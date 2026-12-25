@@ -45,7 +45,7 @@
     <td valign="top"><strong>Horario</strong><br />Por día, semana o lista, con un color para cada curso.</td>
     <td valign="top"><strong>Cursos</strong><br />Notas y cuánto aporta cada una, simulador, horario, faltas, profesores y compañeros. También Inglés.</td>
     <td valign="top"><strong>Académico</strong><br />Promedio, historial, malla, calendario y lo que falta para egresar.</td>
-    <td valign="top"><strong>Servicios</strong><br />Pagos, trámites, reservas, buses y el plano de tu sede.</td>
+    <td valign="top"><strong>Servicios</strong><br />Pagos, trámites, reservas, descuentos con TIU y el plano de tu sede.</td>
   </tr>
 </table>
 
@@ -116,12 +116,12 @@ Cada versión publica la huella SHA-256 de su APK. Compárala con la de tu desca
 
 ```powershell
 # Windows
-Get-FileHash .\MiUPC-1.3.1.apk -Algorithm SHA256
+Get-FileHash .\MiUPC-1.3.2.apk -Algorithm SHA256
 ```
 
 ```bash
 # Linux
-sha256sum -c MiUPC-1.3.1.apk.sha256
+sha256sum -c MiUPC-1.3.2.apk.sha256
 ```
 
 </details>
@@ -212,7 +212,7 @@ npm test
     │   ├── horario/          # Día, semana y lista
     │   ├── cursos/           # Tus cursos, notas con simulador y contenido del aula virtual
     │   ├── academico/        # Promedio, historial, malla, calendario y requisitos
-    │   ├── servicios/        # Pagos, trámites, reservas y plano de la sede
+    │   ├── servicios/        # Pagos, trámites, reservas, descuentos y plano de la sede
     │   ├── perfil/           # Datos, tema, íconos, avisos, foto del TIU y ayuda
     │   └── tiu/              # TIU virtual sin internet
     ├── diseno/               # Colores, letras, animaciones y piezas que usan todas las pantallas
@@ -280,6 +280,7 @@ python scripts/prueba-android.py emulator-5562 android/app/build/outputs/apk/deb
 
 | Versión    | Qué trajo                                                                                                                                                                                                                                     |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **v1.3.2** | Todos los servicios de la UPC por temas y con buscador, descuentos con TIU vigentes y nota final en enteros, como la redondea la UPC                                                                                                          |
 | **v1.3.1** | Todas las notas con sus dos decimales, y curso cerrado igual para todos, con el mismo aviso en Notas, Horario y Asistencia, e inglés que se va el mismo día que los demás                                                                     |
 | **v1.3.0** | Tutoriales paso a paso, nota final de cada curso al cerrar el ciclo, notas y faltas que se conservan en el teléfono y «Ciclo terminado» en Cursos e Inicio                                                                                    |
 | **v1.2.7** | La notificación de versión nueva llega aunque la app esté cerrada                                                                                                                                                                             |

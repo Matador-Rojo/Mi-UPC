@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Icono, type NombreIcono } from '../../diseno/Icono';
-import { L } from '../../diseno/letras';
 import { Subpantalla } from '../../diseno/Pantalla';
-import { Boton, Lista, Vacio } from '../../diseno/piezas';
+import { Boton, Buscador, Lista, Vacio } from '../../diseno/piezas';
 import { enModos, useEstilos, verdeCopiado } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { useCopiar } from '../../telefono/useCopiar';
-import { llave, type CursoCiclo } from '../../upc/ciclo';
+import { coincide, type CursoCiclo } from '../../upc/ciclo';
 import { type Companero } from '../../upc/companeros';
 import { type ListaCompaneros } from './AulaDeCursos';
 
@@ -26,7 +25,7 @@ export function Companeros({
 	preparados?: ListaCompaneros;
 	onVolver: () => void;
 }) {
-	const { C, s } = useEstilos(estilos);
+	const { s } = useEstilos(estilos);
 	const [busca, setBusca] = useState('');
 	const { copiado, copiar } = useCopiar();
 	const lectura = useCompaneros(curso, leer, guardados, !preparados);
@@ -35,12 +34,7 @@ export function Companeros({
 		.map((c) => c.correo)
 		.filter(Boolean)
 		.join('; ');
-	// Cada palabra por separado: «rojas ana» y «ana rojas» encuentran a la misma persona.
-	const palabras = llave(busca).split(' ').filter(Boolean);
-	const vistos = todos.filter((c) => {
-		const texto = llave(`${c.nombre} ${c.codigo ?? ''}`);
-		return palabras.every((p) => texto.includes(p));
-	});
+	const vistos = todos.filter((c) => coincide(`${c.nombre} ${c.codigo ?? ''}`, busca));
 	return (
 		<View style={s.todo}>
 			<Subpantalla
@@ -49,28 +43,12 @@ export function Companeros({
 				onVolver={onVolver}
 			>
 				{todos.length > 0 && (
-					<View style={s.buscador}>
-						<Icono n="magnifying-glass" tam={22} color={C.suave} />
-						<TextInput
-							style={s.entrada}
-							value={busca}
-							onChangeText={setBusca}
-							placeholder="Buscar por nombre o código"
-							placeholderTextColor={C.suave}
-							autoCorrect={false}
-							accessibilityLabel="Buscar un compañero"
-						/>
-						{!!busca && (
-							<Pressable
-								onPress={() => setBusca('')}
-								hitSlop={12}
-								accessibilityRole="button"
-								accessibilityLabel="Borrar la búsqueda"
-							>
-								<Icono n="x" tam={20} color={C.suave} />
-							</Pressable>
-						)}
-					</View>
+					<Buscador
+						valor={busca}
+						onCambio={setBusca}
+						pista="Buscar por nombre o código"
+						nombre="Buscar un compañero"
+					/>
 				)}
 				{!!correos && !busca && (
 					<Boton
@@ -186,16 +164,6 @@ const estilos = enModos((C) =>
 	StyleSheet.create({
 		todo: { flex: 1 },
 		presionado: { opacity: 0.6 },
-		buscador: {
-			flexDirection: 'row',
-			alignItems: 'center',
-			gap: 10,
-			minHeight: 54,
-			paddingHorizontal: 18,
-			borderRadius: 27,
-			backgroundColor: C.tarjeta,
-		},
-		entrada: { ...L.cuerpo, flex: 1, paddingVertical: 10, color: C.texto },
 		uno: {
 			flexDirection: 'row',
 			alignItems: 'center',

@@ -109,10 +109,12 @@ const TONOS: NombreTono[] = [
 	'oliva',
 ];
 
-/** El ícono de cada servicio, sin repetir ninguno en toda la lista. */
-function conIconos(servicios: Servicio[]) {
+/** El ícono de cada servicio, sin repetir ninguno en la lista. Quien ya trae el suyo se lo queda. */
+export function conIconos(servicios: (Servicio & { icono?: NombreIcono })[]) {
 	const usados = new Set<NombreIcono>();
-	const propio = servicios.map(({ nombre }) => {
+	for (const { icono } of servicios) if (icono) usados.add(icono);
+	const propio = servicios.map(({ nombre, icono: elegido }) => {
+		if (elegido) return elegido;
 		const icono = REGLAS.find(([n, r]) => r.test(nombre) && !usados.has(n))?.[0];
 		if (icono) usados.add(icono);
 		return icono;
@@ -126,7 +128,7 @@ function conIconos(servicios: Servicio[]) {
 	}));
 }
 
-const pagina = (url: string) => url.replace(/\/+$/, '').toLowerCase();
+export const pagina = (url: string) => url.replace(/\/+$/, '').toLowerCase();
 /** Lo que ya tiene su propio sitio en la pantalla de Servicios, por su nombre o por la página que abre. */
 const CON_SITIO =
 	/aula virtual|blackboard|^(mis )?pagos$|comprobantes|^(mis )?tr[aá]mites$|cub[ií]culo|^(mis )?reservas$|\bbus(es)?\b/i;
@@ -141,7 +143,7 @@ const PAGINAS_CON_SITIO = [
 ].map((x) => pagina(x.url));
 const PRIMERO = [/bibliotec|centro de informaci/i, /tienda/i, /explora/i, /portal/i];
 
-/** Los ocho que se ven en Servicios y, aparte, los demás. Ninguno sale dos veces. */
+/** Los ocho que se ven en Servicios y, aparte, los demás de la UPC. Ninguno sale dos veces. */
 export function masServicios(deLaUpc: Servicio[] = []) {
 	const unicos: Servicio[] = [];
 	// Explora y el portal se conocen aunque la lista de la UPC no haya llegado.
@@ -154,6 +156,6 @@ export function masServicios(deLaUpc: Servicio[] = []) {
 		)
 			unicos.push(x);
 	const primeros = PRIMERO.flatMap((r) => unicos.find((x) => r.test(x.nombre)) ?? []);
-	const todos = conIconos([...new Set([...primeros, ...unicos])]);
-	return { vistos: todos.slice(0, 8), otros: todos.slice(8) };
+	const todos = [...new Set([...primeros, ...unicos])];
+	return { vistos: conIconos(todos.slice(0, 8)), otros: todos.slice(8) };
 }

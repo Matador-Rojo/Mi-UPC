@@ -3,6 +3,7 @@ import { BackHandler } from 'react-native';
 import { type CursoAula } from '../aula/blackboard';
 import { SECCIONES, type Seccion } from '../diseno/Menu';
 import { type DetalleAcademico } from '../pantallas/academico/Academico';
+import { type IdTema } from '../pantallas/servicios/temas';
 import { type Pagina } from '../web/PaginaWeb';
 
 /** Lo que se abre encima de una sección. */
@@ -15,10 +16,12 @@ export type Encima =
 	| 'Versiones'
 	| 'Tutoriales'
 	| 'Catálogo'
+	| 'Descuentos'
 	| 'Cómo llegar'
 	| DetalleAcademico
 	| Pagina
-	| { curso: CursoAula };
+	| { curso: CursoAula }
+	| { tema: IdTema };
 
 const lugar = (s: Seccion) => SECCIONES.indexOf(s);
 

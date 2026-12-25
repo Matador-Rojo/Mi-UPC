@@ -206,6 +206,7 @@ function Nota({
 				{cierre ? (
 					<Cuenta
 						valor={cierre.nota}
+						decimales={0}
 						desdeCero
 						espera={300}
 						l="nota"

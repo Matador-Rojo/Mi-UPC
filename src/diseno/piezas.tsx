@@ -3,6 +3,7 @@ import {
 	Animated,
 	Pressable,
 	StyleSheet,
+	TextInput,
 	useWindowDimensions,
 	View,
 	type StyleProp,
@@ -12,6 +13,7 @@ import { ConAnimaciones, frena, rebote, suave } from './animacion';
 import { Dibujo, type NombreDibujo } from './Dibujo';
 import { Icono, type NombreIcono } from './Icono';
 import { iconoDeCurso } from './iconosCurso';
+import { L } from './letras';
 import { enModos, useColores, useEstilos, verdeCopiado } from './tema';
 import { T } from './Texto';
 import { useTonoCurso, useTonos, type NombreTono, type Tono } from './tonos';
@@ -137,6 +139,46 @@ export function Grupo({
 	);
 }
 
+/** Campo para buscar en una lista, con su botón para borrar lo escrito. */
+export function Buscador({
+	valor,
+	onCambio,
+	pista,
+	nombre,
+}: {
+	valor: string;
+	onCambio: (v: string) => void;
+	pista: string;
+	/** Para el lector de pantalla. */
+	nombre: string;
+}) {
+	const { C, s } = useEstilos(estilos);
+	return (
+		<View style={s.buscador}>
+			<Icono n="magnifying-glass" tam={22} color={C.suave} />
+			<TextInput
+				style={s.buscadorTexto}
+				value={valor}
+				onChangeText={onCambio}
+				placeholder={pista}
+				placeholderTextColor={C.suave}
+				autoCorrect={false}
+				accessibilityLabel={nombre}
+			/>
+			{!!valor && (
+				<Pressable
+					onPress={() => onCambio('')}
+					hitSlop={12}
+					accessibilityRole="button"
+					accessibilityLabel="Borrar la búsqueda"
+				>
+					<Icono n="x" tam={20} color={C.suave} />
+				</Pressable>
+			)}
+		</View>
+	);
+}
+
 /** Bloque que deja ver el degradado de atrás. */
 export function Tarjeta({
 	children,
@@ -258,7 +300,7 @@ export function Fila({
 	/** Reemplaza al cuadro con el ícono. */
 	izquierda?: ReactNode;
 	titulo: string;
-	sub?: string | null;
+	sub?: ReactNode;
 	derecha?: ReactNode;
 	/** Con un valor, la fila entera es un interruptor. */
 	activo?: boolean;
@@ -675,6 +717,16 @@ const estilos = enModos((C, modo) =>
 		},
 		grupo: { gap: 12 },
 		grupoFila: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+		buscador: {
+			flexDirection: 'row',
+			alignItems: 'center',
+			gap: 10,
+			minHeight: 54,
+			paddingHorizontal: 18,
+			borderRadius: 27,
+			backgroundColor: C.tarjeta,
+		},
+		buscadorTexto: { ...L.cuerpo, flex: 1, paddingVertical: 10, color: C.texto },
 		tarjeta: {
 			backgroundColor: C.tarjeta,
 			borderRadius: 28,

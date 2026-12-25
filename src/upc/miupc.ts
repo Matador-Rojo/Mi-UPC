@@ -179,6 +179,12 @@ async function pedir(
 	if (!r) throw new ErrorRed('No hay conexión con UPC.');
 	return r;
 }
+/** Una página pública de la UPC, sin la sesión del alumno. */
+export async function leerPagina(url: string) {
+	const r = await pedir(url, { credentials: 'omit' });
+	if (!r.ok) throw new ErrorUpc('La UPC no entregó esa página.');
+	return r.text();
+}
 async function json(r: Response): Promise<Fila> {
 	const v = await r.json().catch(() => null);
 	if (!objeto(v)) throw new ErrorUpc('UPC devolvió una respuesta que no reconozco.');
@@ -479,7 +485,12 @@ export function cuando(ms: number, ahora = new Date()) {
 	return `${dia} ${dos(d.getHours())}:${dos(d.getMinutes())}`;
 }
 
-/** Una nota siempre con dos decimales, como la publica UPC. Sin nota no es cero. */
+/** La nota final de un curso: UPC la redondea, así que «18.00» es 18. Sin nota no es cero. */
+export const notaFinal = (v: string | null) => {
+	const n = numero(v);
+	return v === null ? 'Sin publicar' : n === null ? v : String(n);
+};
+/** La nota de una evaluación, siempre con dos decimales: ahí sí existen. */
 export function nota(v: string | null) {
 	const n = numero(v);
 	return v === null ? 'Sin publicar' : n === null ? v : n.toFixed(2);

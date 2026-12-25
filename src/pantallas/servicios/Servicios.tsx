@@ -20,14 +20,7 @@ import { useTonos } from '../../diseno/tonos';
 import { useAhora } from '../../telefono/useAhora';
 import { fechaCuota, montoCorto, type Pago, type Reserva, type Tramite } from '../../upc/ciclo';
 import { entregasGuardadas, type Datos } from '../../upc/datosLocales';
-import {
-	AULA_VIRTUAL,
-	COMPROBANTES,
-	MAS_SERVICIOS,
-	PAGOS,
-	RESERVAS,
-	TRAMITES,
-} from '../../upc/enlaces';
+import { AULA_VIRTUAL, COMPROBANTES, PAGOS, RESERVAS, TRAMITES } from '../../upc/enlaces';
 import { aIso, deIso } from '../../upc/miupc';
 import { type Pagina } from '../../web/PaginaWeb';
 import { masServicios } from './iconosServicio';
@@ -50,7 +43,7 @@ export function Servicios({
 	const { pagos, tramites, reservas, servicios } = datos.ciclo ?? {};
 	const falta = (que: string) =>
 		refresco.cargando ? `Buscando ${que}…` : `Todavía no se pudo leer ${que}.`;
-	const { vistos, otros } = masServicios(servicios);
+	const { vistos } = masServicios(servicios);
 	const tareas = entregasGuardadas(datos.alumno.codUsuario).filter(({ vence }) => {
 		const falta = Date.parse(vence) - ahora.getTime();
 		return falta > 0 && falta < 7 * 864e5;
@@ -69,11 +62,7 @@ export function Servicios({
 					onPagina={onPagina}
 				/>
 			</Grupo>
-			<Grupo
-				titulo="Más servicios"
-				accion={otros.length || !servicios?.length ? 'Ver más' : undefined}
-				onAccion={otros.length ? onCatalogo : () => onPagina(MAS_SERVICIOS)}
-			>
+			<Grupo titulo="Más servicios" accion="Ver más" onAccion={onCatalogo}>
 				<View style={s.masServicios}>
 					{[vistos.slice(0, 4), vistos.slice(4)].map(
 						(fila, i) =>
