@@ -179,6 +179,12 @@ async function pedir(
 	if (!r) throw new ErrorRed('No hay conexión con UPC.');
 	return r;
 }
+/** Una página pública de la UPC, sin la sesión del alumno. */
+export async function leerPagina(url: string) {
+	const r = await pedir(url, { credentials: 'omit' });
+	if (!r.ok) throw new ErrorUpc('La UPC no entregó esa página.');
+	return r.text();
+}
 async function json(r: Response): Promise<Fila> {
 	const v = await r.json().catch(() => null);
 	if (!objeto(v)) throw new ErrorUpc('UPC devolvió una respuesta que no reconozco.');

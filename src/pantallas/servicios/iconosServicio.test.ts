@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { masServicios } from './iconosServicio.ts';
+import { conIconos, masServicios } from './iconosServicio.ts';
 
 const lista = (...nombres: string[]) =>
 	nombres.map((nombre, i) => ({ nombre, url: `https://x.pe/${i}` }));
-const todo = (x: ReturnType<typeof masServicios>) => [...x.vistos, ...x.otros];
 
 test('ningún servicio repite ícono, tampoco los desconocidos', () => {
-	const x = todo(
-		masServicios(lista('Biblioteca', 'Biblioteca digital', 'Correo', ...'abcdefghijklmnopqrst'))
+	const x = conIconos(
+		lista('Biblioteca', 'Biblioteca digital', 'Correo', ...'abcdefghijklmnopqrst')
 	);
-	assert.equal(x.length, 25);
+	assert.equal(x.length, 23);
 	assert.equal(new Set(x.map((v) => v.icono)).size, x.length);
 	assert.equal(x.find((v) => v.nombre === 'Correo')?.icono, 'envelope-simple');
 });

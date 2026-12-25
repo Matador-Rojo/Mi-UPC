@@ -1088,6 +1088,13 @@ export const llave = (v: string) =>
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, ' ')
 		.trim();
+/** Cada palabra por separado: «rojas ana» y «ana rojas» encuentran lo mismo. */
+export const coincide = (texto: string, busca: string) => {
+	const donde = llave(texto);
+	return llave(busca)
+		.split(' ')
+		.every((p) => donde.includes(p));
+};
 /** Une un curso de Mi UPC con el suyo en el aula virtual: los dos sistemas usan códigos distintos. */
 export const mismoCurso = (a: string, b: string) => llave(a) === llave(b);
 export const esIngles = (nombre: string) => /^ingles\b/.test(llave(nombre));

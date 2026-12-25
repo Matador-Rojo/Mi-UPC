@@ -9,7 +9,8 @@ import { Avisos } from '../pantallas/inicio/Avisos';
 import { Perfil } from '../pantallas/perfil/Perfil';
 import { Tutoriales } from '../pantallas/perfil/Tutoriales';
 import { Versiones } from '../pantallas/perfil/Versiones';
-import { Catalogo } from '../pantallas/servicios/Catalogo';
+import { Catalogo, TemaDeServicios } from '../pantallas/servicios/Catalogo';
+import { Descuentos } from '../pantallas/servicios/Descuentos';
 import { ComoLlegar } from '../pantallas/servicios/Sede';
 import { type IdGuia } from '../guias/guias';
 import { type Datos } from '../upc/datosLocales';
@@ -90,8 +91,16 @@ export function Abierto({
 			return <ComoLlegar datos={datos} onPagina={abrir} onVolver={volver} />;
 		case 'Catálogo':
 			return (
-				<Catalogo servicios={ciclo?.servicios ?? []} onPagina={abrir} onVolver={volver} />
+				<Catalogo
+					servicios={ciclo?.servicios}
+					onPagina={abrir}
+					onTema={(tema) => abrir({ tema })}
+					onDescuentos={() => abrir('Descuentos')}
+					onVolver={volver}
+				/>
 			);
+		case 'Descuentos':
+			return <Descuentos onPagina={abrir} onVolver={volver} />;
 		case 'Historial':
 			return <Historial programas={datos.historial} onVolver={volver} />;
 		case 'Malla':
@@ -101,6 +110,15 @@ export function Abierto({
 		case 'Requisitos':
 			return <Requisitos situacion={ciclo?.situacion} onVolver={volver} />;
 	}
+	if ('tema' in que)
+		return (
+			<TemaDeServicios
+				id={que.tema}
+				servicios={ciclo?.servicios}
+				onPagina={abrir}
+				onVolver={volver}
+			/>
+		);
 	return 'curso' in que ? (
 		<Contenido alumno={datos.alumno} curso={que.curso} onVolver={volver} />
 	) : (
