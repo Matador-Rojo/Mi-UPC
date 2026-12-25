@@ -5,7 +5,7 @@ import { enModos, useEstilos } from '../../diseno/tema';
 import { T } from '../../diseno/Texto';
 import { entreFechas, type Asistida, type CursoCiclo } from '../../upc/ciclo';
 import { clasesDeParticipacion, participaciones } from '../../upc/ingles';
-import { aIso } from '../../upc/miupc';
+import { aIso, nota } from '../../upc/miupc';
 import { CuandoFaltaste, Gigante, Totales } from './Asistencia';
 
 type Actual = ReturnType<typeof participaciones>[number] & {
@@ -104,7 +104,7 @@ function Participacion({ nota: n, tramo, clases }: Actual) {
 					</T>
 				</View>
 				<T l="seccion" c={n.nota === null ? 'suave' : 'texto'}>
-					{n.nota ?? 'Sin nota'}
+					{n.nota === null ? 'Sin nota' : nota(n.nota)}
 				</T>
 			</View>
 			{!!clases?.length && (

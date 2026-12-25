@@ -362,8 +362,8 @@ test('una nota ausente no es cero', () => {
 		['202620', '202610']
 	);
 	assert.equal(m.nota(p.periodos[0].cursos[0].nota), 'Sin publicar');
-	assert.equal(m.nota(p.periodos[1].cursos[0].nota), '18');
-	assert.equal(m.nota('0.00'), '0');
+	assert.equal(m.nota(p.periodos[1].cursos[0].nota), '18.00');
+	assert.equal(m.nota('0.00'), '0.00');
 });
 
 test('distingue un promedio 0 de verdad, unos talleres y un ciclo sin cerrar', () => {

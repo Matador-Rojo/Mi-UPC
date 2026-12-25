@@ -116,12 +116,12 @@ Cada versión publica la huella SHA-256 de su APK. Compárala con la de tu desca
 
 ```powershell
 # Windows
-Get-FileHash .\MiUPC-1.3.0.apk -Algorithm SHA256
+Get-FileHash .\MiUPC-1.3.1.apk -Algorithm SHA256
 ```
 
 ```bash
 # Linux
-sha256sum -c MiUPC-1.3.0.apk.sha256
+sha256sum -c MiUPC-1.3.1.apk.sha256
 ```
 
 </details>
@@ -280,6 +280,7 @@ python scripts/prueba-android.py emulator-5562 android/app/build/outputs/apk/deb
 
 | Versión    | Qué trajo                                                                                                                                                                                                                                     |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **v1.3.1** | Todas las notas con sus dos decimales, y Notas y Asistencia de un curso cerrado con el mismo aviso que Horario, también en inglés                                                                                                             |
 | **v1.3.0** | Tutoriales paso a paso, nota final de cada curso al cerrar el ciclo, notas y faltas que se conservan en el teléfono y «Ciclo terminado» en Cursos e Inicio                                                                                    |
 | **v1.2.7** | La notificación de versión nueva llega aunque la app esté cerrada                                                                                                                                                                             |
 | **v1.2.6** | Compañeros guardados para verlos sin internet; trámites, pagos y reservas sin entrar a cada rato, e inglés con sus clases desde que abres la app                                                                                              |

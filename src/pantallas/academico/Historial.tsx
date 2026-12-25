@@ -115,7 +115,6 @@ function Ciclo({
 							<Cuenta
 								l="pantalla"
 								valor={p.promedio}
-								decimales={2}
 								desdeCero
 								espera={250}
 								maxFontSizeMultiplier={1.2}

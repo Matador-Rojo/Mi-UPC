@@ -5,12 +5,18 @@ import { useColores } from './tema';
 import { T } from './Texto';
 import { useCuenta } from './useCuenta';
 
+/** Hacia abajo: 12.499 no puede verse como 12.50. */
+const escrito = (x: number, decimales: number) => {
+	const parte = 10 ** decimales;
+	return (Math.floor(x * parte + 1e-6) / parte).toFixed(decimales);
+};
+
 /** Una nota que cuenta hasta su valor. Sin `desdeCero` solo cuenta si cambia mientras la ves. */
 export function Cuenta({
 	valor,
 	desdeCero,
 	espera,
-	decimales = 1,
+	decimales = 2,
 	...texto
 }: Omit<ComponentProps<typeof T>, 'children'> & {
 	valor: number;
@@ -20,8 +26,8 @@ export function Cuenta({
 }) {
 	const visto = useCuenta(valor, desdeCero, espera);
 	return (
-		<T {...texto} accessibilityLabel={valor.toFixed(decimales)}>
-			{visto.toFixed(decimales)}
+		<T {...texto} accessibilityLabel={escrito(valor, decimales)}>
+			{escrito(visto, decimales)}
 		</T>
 	);
 }

@@ -762,8 +762,8 @@ export function aportaDe(n: Evaluacion) {
 	const valor = valorDe(n);
 	return valor === null ? null : (valor * n.peso) / 100;
 }
-/** Hasta dos decimales y hacia abajo: 12.49 no puede verse como 12.5. */
-export const enPuntos = (x: number) => String(Math.floor(x * 100 + 1e-6) / 100);
+/** Con dos decimales y hacia abajo: 12.499 no puede verse como 12.50. */
+export const enPuntos = (x: number) => (Math.floor(x * 100 + 1e-6) / 100).toFixed(2);
 
 /** Promedio con lo publicado, los puntos ya ganados de los 20 y lo que hace falta en lo que queda. El DPI vale 0; con otra nota en letras (NR) no se calcula: UPC decide cuánto vale. */
 export function promedio(notas: Evaluacion[], meta: number) {
@@ -793,6 +793,12 @@ export function promedio(notas: Evaluacion[], meta: number) {
 export const NOTA_APROBATORIA = 12.5;
 /** El margen es por los decimales: 12.5 puede salir como 12.499999999. */
 export const aprueba = (promedio: number) => promedio > NOTA_APROBATORIA - 1e-9;
+const conNota = (c: CursoCiclo) => !!c.notas?.some((n) => n.nota !== null);
+/** De los cursos cerrados, si queda algo que mostrar de cada evaluación y de las faltas. Inglés guarda las suyas en otro sitio, pero se cierra igual que los demás. */
+export const quedaDetalle = (cerrados: CursoCiclo[]) => ({
+	notas: !cerrados.length || cerrados.some(conNota),
+	faltas: !cerrados.length || cerrados.some((c) => !!c.faltas),
+});
 /** Qué parte del curso ya tiene nota, de 0 a 1. */
 export function evaluadoDe(notas: Evaluacion[]) {
 	const total = notas.reduce((x, n) => x + n.peso, 0);
@@ -937,15 +943,14 @@ export const nivelEscrito = (nivel: string) =>
 
 /** Al cerrar el ciclo UPC deja los cursos, pero vacía sus notas y su asistencia: quedan las últimas que se leyeron. */
 export function conservar(antes: CursoCiclo[] = [], ahora: CursoCiclo[]): CursoCiclo[] {
-	const conNotas = (c: CursoCiclo) => !!c.notas?.some((n) => n.nota !== null);
 	if (!ahora.length) return antes;
 	return ahora.map((c) => {
 		const previo = antes.find((a) => a.codigo === c.codigo && a.periodo === c.periodo);
 		return {
 			...c,
 			...(previo &&
-				!conNotas(c) &&
-				conNotas(previo) && {
+				!conNota(c) &&
+				conNota(previo) && {
 					notas: previo.notas,
 					dpi: previo.dpi,
 					// Sin definir es que falló la lectura, no que UPC las quitara.

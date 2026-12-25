@@ -25,6 +25,7 @@ import {
 	clasesDe,
 	cursosDeAhora,
 	enOrden,
+	enPuntos,
 	esIngles,
 	evaluadoDe,
 	lugarDe,
@@ -32,6 +33,7 @@ import {
 	NOTA_APROBATORIA,
 	promedio,
 	proximaClase,
+	quedaDetalle,
 	estadoFinal,
 	inglesSeVe,
 	type Cierre,
@@ -95,6 +97,7 @@ export function Cursos({
 		origen,
 		clases: abierto ? clasesDe(abierto, horario) : null,
 		cierre: abierto ? cierre(abierto) : null,
+		queda: quedaDetalle(inscritos.filter(cierre)),
 		leyendo,
 		error,
 		onVolver: () => {
@@ -249,8 +252,8 @@ function TarjetaCurso({
 				accessibilityRole="button"
 				accessibilityLabel={
 					cierre
-						? `${c.nombre}. ${estadoFinal(cierre)}, nota final ${cierre.nota}`
-						: `${c.nombre}. ${cuando ? `${cuando}. ` : ''}${va === null ? 'Sin notas todavía' : `Va en ${va.toFixed(1)}, ${evaluado}`}`
+						? `${c.nombre}. ${estadoFinal(cierre)}, nota final ${enPuntos(cierre.nota)}`
+						: `${c.nombre}. ${cuando ? `${cuando}. ` : ''}${va === null ? 'Sin notas todavía' : `Va en ${enPuntos(va)}, ${evaluado}`}`
 				}
 			>
 				<View style={[s.circulo, { backgroundColor: tono.circulo }]}>
@@ -300,7 +303,7 @@ function TarjetaCurso({
 							Nota final
 						</T>
 						<T l="pantalla" color={tono.cifra} maxFontSizeMultiplier={1.2}>
-							{cierre.nota}
+							{enPuntos(cierre.nota)}
 						</T>
 					</View>
 				) : va === null ? (

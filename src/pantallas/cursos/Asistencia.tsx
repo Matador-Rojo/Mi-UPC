@@ -37,11 +37,9 @@ export function Asistencia({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 	if (faltas === null)
 		return (
 			<T c="suave">
-				{enDpi(curso) && !cerrado
+				{enDpi(curso)
 					? 'Tienes DPI: no puedes dar la evaluación final. UPC no publica el detalle.'
-					: cerrado
-						? 'UPC ya no muestra la asistencia de este curso.'
-						: 'UPC todavía no registra asistencia.'}
+					: 'UPC todavía no registra asistencia.'}
 			</T>
 		);
 	const n = faltas.faltas;

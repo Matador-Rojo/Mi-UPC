@@ -46,6 +46,7 @@ import {
 	mismoCurso,
 	promedio,
 	proximaClase,
+	quedaDetalle,
 	claseFinal,
 	diasHasta,
 	enDias,
@@ -122,11 +123,12 @@ test('notas: sin nota no es cero y las filas de resumen no cuentan', () => {
 		{ nombre: 'EA', peso: 30, nota: '14' },
 		{ nombre: 'EB', peso: 55, nota: null },
 	];
-	assert.equal(enPuntos(promedio(curso, 12.5).ganados!), '6.6');
+	assert.equal(enPuntos(promedio(curso, 12.5).ganados!), '6.60');
 	assert.deepEqual(curso.map(aportaDe), [2.4, 4.2, null]);
 	assert.equal(aportaDe({ nombre: 'EB', peso: 30, nota: 'DPI' }), 0);
 	assert.equal(promedio(curso.slice(0, 2), 12.5).ganados, null);
 	assert.equal(enPuntos(12.499), '12.49');
+	assert.equal(enPuntos(18), '18.00');
 	assert.deepEqual(aEvaluaciones(null), []);
 	// UPC redondea: 12.5 aprueba y 12.49 no.
 	const final = (nota: string) => promedio([{ nombre: 'EB', peso: 100, nota }], 12.5).va!;
@@ -924,4 +926,17 @@ test('un nivel de inglés terminado se va con los cursos de su ciclo', () => {
 	assert.equal(inglesSeVe([dia('2027-01-20')], null, [], horario, el(6, 1)), true);
 	assert.equal(inglesSeVe(null, null, [], horario, el(6, 1)), true);
 	assert.equal(inglesSeVe(null, fin, [], horario, el(6, 1)), false);
+});
+
+test('curso cerrado: queda detalle solo si algún curso guardó sus notas o sus faltas', () => {
+	const vacio = { notas: [{ nombre: 'EB', peso: 100, nota: null }], faltas: null };
+	const conTodo = {
+		notas: [{ nombre: 'EB', peso: 100, nota: '15.00' }],
+		faltas: { faltas: 1, dictadas: 20, porcentaje: 5 },
+	};
+	const queda = (...cursos: object[]) => quedaDetalle(cursos as CursoCiclo[]);
+	assert.deepEqual(queda(vacio, vacio), { notas: false, faltas: false });
+	assert.deepEqual(queda(vacio, conTodo), { notas: true, faltas: true });
+	// Sin otros cursos cerrados, inglés muestra lo suyo.
+	assert.deepEqual(queda(), { notas: true, faltas: true });
 });

@@ -3,6 +3,7 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { type CursoAula } from '../../aula/blackboard';
 import { ConAnimaciones, rebote } from '../../diseno/animacion';
 import { Cuenta } from '../../diseno/Cuenta';
+import { Escena } from '../../diseno/Escena';
 import { Blanco, Guiado } from '../../diseno/foco';
 import { type NombreIcono } from '../../diseno/Icono';
 import { iconoDeCurso } from '../../diseno/iconosCurso';
@@ -56,6 +57,8 @@ export type PropsCurso = {
 	clases: Clase[] | null;
 	/** `null` si el curso sigue. */
 	cierre: Cierre | null;
+	/** Qué guardan los demás cursos cerrados: inglés muestra lo mismo que ellos. */
+	queda: { notas: boolean; faltas: boolean };
 	contenido?: CursoAula;
 	leyendo: boolean;
 	error: string | null;
@@ -77,6 +80,7 @@ export function CursoAbierto({
 	origen,
 	clases,
 	cierre,
+	queda,
 	contenido,
 	leyendo,
 	error,
@@ -90,6 +94,9 @@ export function CursoAbierto({
 	const guiado = useContext(Guiado);
 	const parte = !guiado ? elegida : guiado === 'asistencia' ? guiado : 'notas';
 	const [conCompaneros, setConCompaneros] = useState(false);
+	const ingles = esIngles(c.nombre);
+	const hayNotas = !!c.notas?.some((n) => n.nota !== null) && (!ingles || queda.notas);
+	const hayFaltas = ingles ? queda.faltas : !!c.faltas;
 	if (conCompaneros)
 		return (
 			<Companeros
@@ -144,12 +151,27 @@ export function CursoAbierto({
 						onCambiar={setParte}
 					/>
 				</Blanco>
-				{parte === 'notas' && <NotasCurso curso={c} cerrado={!!cierre} />}
+				{parte === 'notas' &&
+					(cierre && !hayNotas ? (
+						<Escena
+							dibujo="examen"
+							titulo="Notas cerradas"
+							texto="Este curso ya terminó. Arriba está tu nota final."
+						/>
+					) : (
+						<NotasCurso curso={c} cerrado={!!cierre} />
+					))}
 				{parte === 'horario' && (
 					<HorarioCurso curso={c.nombre} clases={clases} buscando={buscandoClases} />
 				)}
 				{parte === 'asistencia' &&
-					(esIngles(c.nombre) ? (
+					(cierre && !hayFaltas ? (
+						<Escena
+							dibujo="asistencia"
+							titulo="Asistencia cerrada"
+							texto="Este curso ya terminó. No quedan faltas por revisar."
+						/>
+					) : ingles ? (
 						<AsistenciaIngles curso={c} aviso={avisoAsistencia} />
 					) : (
 						<Asistencia curso={c} cerrado={!!cierre} />
@@ -189,7 +211,6 @@ function Nota({
 				{cierre ? (
 					<Cuenta
 						valor={cierre.nota}
-						decimales={Number.isInteger(cierre.nota) ? 0 : 2}
 						desdeCero
 						espera={300}
 						l="nota"
