@@ -479,10 +479,10 @@ export function cuando(ms: number, ahora = new Date()) {
 	return `${dia} ${dos(d.getHours())}:${dos(d.getMinutes())}`;
 }
 
-/** Nota tal como la publica UPC. Sin nota no es cero. */
+/** Una nota siempre con dos decimales, como la publica UPC. Sin nota no es cero. */
 export function nota(v: string | null) {
 	const n = numero(v);
-	return v === null ? 'Sin publicar' : n === null ? v : String(n);
+	return v === null ? 'Sin publicar' : n === null ? v : n.toFixed(2);
 }
 
 export const HORAS_TIU = 48;

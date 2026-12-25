@@ -25,6 +25,7 @@ import {
 	clasesDe,
 	cursosDeAhora,
 	enOrden,
+	enPuntos,
 	esIngles,
 	evaluadoDe,
 	lugarDe,
@@ -74,9 +75,10 @@ export function Cursos({
 	const buscandoClases = leyendo || !!contactos?.companeros.leyendo;
 	const { horario, historial } = datos;
 	const cierre = (c: CursoCiclo) => cierreDe(c, clasesDe(c, horario), ahora, historial);
-	const { cursos: inscritos, terminado } = cursosDeAhora(datos, ahora);
+	const delCiclo = cursosDeAhora(datos, ahora);
+	const { cursos: inscritos, terminado } = delCiclo;
 	const conIngles =
-		ingles && inglesSeVe(clasesDe(ingles, horario), cierre(ingles), inscritos, horario, ahora);
+		ingles && inglesSeVe(clasesDe(ingles, horario), cierre(ingles), delCiclo, horario, ahora);
 	const cursos = enOrden([...inscritos, ...(conIngles ? [ingles] : [])], malla);
 	/** También los que ya pasaron: siguen en el aula virtual, pero no son cursos sueltos. */
 	const deMiUpc = datos.ciclo?.cursos ?? [];
@@ -249,8 +251,8 @@ function TarjetaCurso({
 				accessibilityRole="button"
 				accessibilityLabel={
 					cierre
-						? `${c.nombre}. ${estadoFinal(cierre)}, nota final ${cierre.nota}`
-						: `${c.nombre}. ${cuando ? `${cuando}. ` : ''}${va === null ? 'Sin notas todavía' : `Va en ${va.toFixed(1)}, ${evaluado}`}`
+						? `${c.nombre}. ${estadoFinal(cierre)}, nota final ${enPuntos(cierre.nota)}`
+						: `${c.nombre}. ${cuando ? `${cuando}. ` : ''}${va === null ? 'Sin notas todavía' : `Va en ${enPuntos(va)}, ${evaluado}`}`
 				}
 			>
 				<View style={[s.circulo, { backgroundColor: tono.circulo }]}>
@@ -300,7 +302,7 @@ function TarjetaCurso({
 							Nota final
 						</T>
 						<T l="pantalla" color={tono.cifra} maxFontSizeMultiplier={1.2}>
-							{cierre.nota}
+							{enPuntos(cierre.nota)}
 						</T>
 					</View>
 				) : va === null ? (

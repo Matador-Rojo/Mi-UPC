@@ -21,6 +21,14 @@ const ESCENAS = {
 		require('../../assets/dibujos/libros.png'),
 		require('../../assets/dibujos/libros-acento.png'),
 	],
+	examen: [
+		require('../../assets/dibujos/examen.png'),
+		require('../../assets/dibujos/examen-acento.png'),
+	],
+	asistencia: [
+		require('../../assets/dibujos/asistencia.png'),
+		require('../../assets/dibujos/asistencia-acento.png'),
+	],
 	'al-dia': [
 		require('../../assets/dibujos/al-dia.png'),
 		require('../../assets/dibujos/al-dia-acento.png'),

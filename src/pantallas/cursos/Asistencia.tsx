@@ -26,7 +26,7 @@ const TITULOS: Record<Semaforo, string> = {
 const veces = (n: number) => (n === 1 ? 'una vez' : `${n} veces`);
 
 /** Cuántas faltas tienes, cuántas te quedan y cuándo fue cada una. */
-export function Asistencia({ curso, cerrado }: { curso: CursoCiclo; cerrado?: boolean }) {
+export function Asistencia({ curso }: { curso: CursoCiclo }) {
 	const { faltas } = curso;
 	const { s } = useEstilos(estilos);
 	// Sin las clases programadas no se sabe cuántas faltas se permiten: solo se cuentan.
@@ -37,11 +37,9 @@ export function Asistencia({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 	if (faltas === null)
 		return (
 			<T c="suave">
-				{enDpi(curso) && !cerrado
+				{enDpi(curso)
 					? 'Tienes DPI: no puedes dar la evaluación final. UPC no publica el detalle.'
-					: cerrado
-						? 'UPC ya no muestra la asistencia de este curso.'
-						: 'UPC todavía no registra asistencia.'}
+					: 'UPC todavía no registra asistencia.'}
 			</T>
 		);
 	const n = faltas.faltas;
@@ -64,10 +62,10 @@ export function Asistencia({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 							detalle={
 								!maximo
 									? `en ${faltas.dictadas} clases dictadas`
-									: `de ${maximo} que ${cerrado || n > maximo ? 'podías' : 'puedes'} tener`
+									: `de ${maximo} que ${n > maximo ? 'podías' : 'puedes'} tener`
 							}
 						/>
-						{estado && !cerrado && (
+						{estado && (
 							<Pastilla
 								texto={TITULOS[estado]}
 								fondo={etiqueta[0]}
@@ -75,15 +73,11 @@ export function Asistencia({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 							/>
 						)}
 					</View>
-					{estado && !cerrado && <T l="cuerpoFuerte">{consejo[estado]}</T>}
+					{estado && <T l="cuerpoFuerte">{consejo[estado]}</T>}
 					<Totales
 						datos={[
-							cerrado ? null : [`${faltas.dictadas}`, 'dictadas'],
-							cerrado
-								? [`${faltas.programadas ?? faltas.dictadas}`, 'clases']
-								: faltas.programadas
-									? [`${faltas.programadas}`, 'en total']
-									: null,
+							[`${faltas.dictadas}`, 'dictadas'],
+							faltas.programadas ? [`${faltas.programadas}`, 'en total'] : null,
 							faltas.porcentaje !== null
 								? [`${faltas.porcentaje} %`, 'de faltas']
 								: null,
@@ -92,11 +86,6 @@ export function Asistencia({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 				</Tarjeta>
 			</Blanco>
 			<CuandoFaltaste faltas={faltas.registros} color={color} />
-			{curso.faltasGuardadas && (
-				<T l="detalle" c="suave">
-					Guardada en tu teléfono. UPC ya no la muestra.
-				</T>
-			)}
 		</>
 	);
 }

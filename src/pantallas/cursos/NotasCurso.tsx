@@ -20,10 +20,10 @@ import {
 	type CursoCiclo,
 	type Evaluacion,
 } from '../../upc/ciclo';
-import { numero } from '../../upc/miupc';
+import { nota as escribeNota, numero } from '../../upc/miupc';
 
-/** Puntos ganados, notas publicadas y simulador; con el curso cerrado, solo las notas. En el simulador, lo que escribes se queda en pantalla, no se guarda ni se envía. */
-export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: boolean }) {
+/** Puntos ganados, notas publicadas y simulador. En el simulador, lo que escribes se queda en pantalla, no se guarda ni se envía. */
+export function NotasCurso({ curso }: { curso: CursoCiclo }) {
 	const { notas } = curso;
 	const { modo, C, s } = useEstilos(estilos);
 	const color = aporteSobre(useTonoCurso()(curso.nombre).icono, modo);
@@ -33,19 +33,8 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 	const pruebas = escritas ?? (enTutorial ? {} : null);
 	const blanco = useBlanco('pruebas');
 	if (!notas) return <T c="suave">No se pudieron leer las notas de este curso.</T>;
-	if (!notas.length)
-		return (
-			<T c="suave">
-				{cerrado
-					? 'UPC ya no muestra las notas de este curso.'
-					: 'UPC todavía no publica notas.'}
-			</T>
-		);
-	const { ganados, necesita } = cerrado
-		? { ganados: null, necesita: null }
-		: promedio(notas, NOTA_APROBATORIA);
-	/** Al cerrar el ciclo UPC vacía las notas: si no se guardaron, solo quedan los pesos. */
-	const soloPesos = cerrado && notas.every((n) => n.nota === null);
+	if (!notas.length) return <T c="suave">UPC todavía no publica notas.</T>;
+	const { ganados, necesita } = promedio(notas, NOTA_APROBATORIA);
 	const dpi = enDpi(curso);
 	/** UPC ya puso el DPI en una evaluación; si no, solo se sabe que será la última. */
 	const enSuNota = notas.some(esDpiLaNota);
@@ -60,7 +49,7 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 
 	const escribir = (i: number, v: string) => {
 		const limpio = v.replace(',', '.');
-		if (/^(\d{1,2}(\.\d?)?)?$/.test(limpio) && Number(limpio) <= 20)
+		if (/^(\d{1,2}(\.\d{0,2})?)?$/.test(limpio) && Number(limpio) <= 20)
 			setPruebas((x) => ({ ...x, [i]: limpio }));
 	};
 	return (
@@ -71,19 +60,11 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 					<T l="chico" c="suave" style={s.todo}>
 						Evaluación
 					</T>
-					{(['Peso', ...(soloPesos ? [] : (['Nota', 'Aporta'] as const))] as const).map(
-						(x) => (
-							<T
-								key={x}
-								l="chico"
-								c="suave"
-								style={s[x]}
-								maxFontSizeMultiplier={1.15}
-							>
-								{x}
-							</T>
-						)
-					)}
+					{(['Peso', 'Nota', 'Aporta'] as const).map((x) => (
+						<T key={x} l="chico" c="suave" style={s[x]} maxFontSizeMultiplier={1.15}>
+							{x}
+						</T>
+					))}
 				</View>
 				{notas.map((n, i) => {
 					const aporta = aportaDe({ ...n, nota: n.nota ?? (pruebas?.[i] || null) });
@@ -100,7 +81,7 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 								accessibilityLabel={
 									probando
 										? undefined
-										: `${n.nombre}, vale ${n.peso} %, ${n.nota !== null ? `nota ${sinCeros(n.nota)}` : cerrado ? 'sin nota' : 'pendiente'}${aporta === null ? '' : `, aporta ${enPuntos(aporta)}`}`
+										: `${n.nombre}, vale ${n.peso} %, ${n.nota !== null ? `nota ${escribeNota(n.nota)}` : 'pendiente'}${aporta === null ? '' : `, aporta ${enPuntos(aporta)}`}`
 								}
 							>
 								<View style={s.todo}>
@@ -119,62 +100,54 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 								>
 									{n.peso}%
 								</T>
-								{!soloPesos && (
-									<>
-										{probando ? (
-											<TextInput
-												style={s.entrada}
-												value={pruebas[i] ?? ''}
-												onChangeText={(v) => escribir(i, v)}
-												keyboardType="decimal-pad"
-												maxLength={4}
-												maxFontSizeMultiplier={1.15}
-												accessibilityLabel={`Nota de prueba para ${n.nombre}, de 0 a 20`}
-											/>
-										) : (
-											<T
-												l={n.nota === null ? 'cuerpo' : 'principal'}
-												c={n.nota === null ? 'suave' : 'texto'}
-												color={perdida ? C.letraDpi : undefined}
-												style={[
-													s.Nota,
-													n.nota !== null && !perdida && s.publicada,
-												]}
-												maxFontSizeMultiplier={1.15}
-												numberOfLines={1}
-												adjustsFontSizeToFit
-											>
-												{n.nota === null ? '—' : sinCeros(n.nota)}
-											</T>
-										)}
-										<T
-											l={aporta === null ? 'cuerpo' : 'detalle'}
-											color={
-												perdida
-													? C.texto
-													: aporta === null || probando
-														? C.suave
-														: color
-											}
-											style={s.Aporta}
-											maxFontSizeMultiplier={1.15}
-										>
-											{aporta === null ? '—' : `+${enPuntos(aporta)}`}
-										</T>
-									</>
+								{probando ? (
+									<TextInput
+										style={s.entrada}
+										value={pruebas[i] ?? ''}
+										onChangeText={(v) => escribir(i, v)}
+										keyboardType="decimal-pad"
+										maxLength={5}
+										maxFontSizeMultiplier={1.15}
+										accessibilityLabel={`Nota de prueba para ${n.nombre}, de 0 a 20`}
+									/>
+								) : (
+									<T
+										l={n.nota === null ? 'cuerpo' : 'principal'}
+										c={n.nota === null ? 'suave' : 'texto'}
+										color={perdida ? C.letraDpi : undefined}
+										style={[s.Nota, n.nota !== null && !perdida && s.publicada]}
+										maxFontSizeMultiplier={1.15}
+										numberOfLines={1}
+										adjustsFontSizeToFit
+									>
+										{n.nota === null ? '—' : escribeNota(n.nota)}
+									</T>
 								)}
+								<T
+									l={aporta === null ? 'cuerpo' : 'detalle'}
+									color={
+										perdida
+											? C.texto
+											: aporta === null || probando
+												? C.suave
+												: color
+									}
+									style={s.Aporta}
+									maxFontSizeMultiplier={1.15}
+								>
+									{aporta === null ? '—' : `+${enPuntos(aporta)}`}
+								</T>
 							</View>
 							{perdida && (
 								<T l="detalle">
-									{cerrado
-										? 'Por el DPI, esta evaluación valió 0.'
-										: 'Tienes DPI: no puedes dar esta evaluación y vale 0. Aprobar el curso depende de tus otras notas.'}
+									Tienes DPI: no puedes dar esta evaluación y vale 0. Aprobar el
+									curso depende de tus otras notas.
 								</T>
 							)}
 						</View>
 					);
 				})}
-				{!cerrado && dpi && !enSuNota && (
+				{dpi && !enSuNota && (
 					<View style={[s.dpi, s.dpiSuelto]}>
 						<T l="detalle">
 							Tienes DPI: no puedes dar la última evaluación y vale 0. Aprobar el
@@ -182,35 +155,24 @@ export function NotasCurso({ curso, cerrado }: { curso: CursoCiclo; cerrado?: bo
 						</T>
 					</View>
 				)}
-				{!cerrado && (
-					<>
-						<Linea />
-						<View ref={pruebas ? blanco : undefined} style={s.pie}>
-							<Dato nombre="Mínimo para aprobar" valor={String(NOTA_APROBATORIA)} />
-							{aviso ? (
-								<T l="cuerpoFuerte" accessibilityLiveRegion="polite">
-									{aviso}
-								</T>
-							) : (
-								// Hacia arriba: con 12.24 no alcanza, con 12.3 sí.
-								necesita !== null && (
-									<Dato
-										nombre="Necesitas en lo que falta"
-										valor={String(Math.ceil(necesita * 10 - 1e-6) / 10)}
-									/>
-								)
-							)}
-						</View>
-					</>
-				)}
+				<Linea />
+				<View ref={pruebas ? blanco : undefined} style={s.pie}>
+					<Dato nombre="Mínimo para aprobar" valor={String(NOTA_APROBATORIA)} />
+					{aviso ? (
+						<T l="cuerpoFuerte" accessibilityLiveRegion="polite">
+							{aviso}
+						</T>
+					) : (
+						// Hacia arriba: con 12.241 no alcanza, con 12.25 sí.
+						necesita !== null && (
+							<Dato
+								nombre="Necesitas en lo que falta"
+								valor={(Math.ceil(necesita * 100 - 1e-6) / 100).toFixed(2)}
+							/>
+						)
+					)}
+				</View>
 			</Tarjeta>
-			{(soloPesos || curso.notasGuardadas) && (
-				<T l="detalle" c="suave">
-					{soloPesos
-						? 'UPC ya no muestra la nota de cada evaluación de este curso.'
-						: 'Guardadas en tu teléfono. UPC ya no las muestra.'}
-				</T>
-			)}
 			{necesita !== null && (
 				<Blanco n="simular">
 					<Boton
@@ -402,9 +364,6 @@ function Dato({ nombre, valor }: { nombre: string; valor: string }) {
 		</View>
 	);
 }
-
-/** UPC publica «15.00»: basta con 15. Las letras (DPI, NR) quedan igual. */
-const sinCeros = (nota: string) => String(numero(nota) ?? nota);
 
 /** Cuando ya no hay una nota que buscar. */
 function sinVuelta(necesita: number) {
