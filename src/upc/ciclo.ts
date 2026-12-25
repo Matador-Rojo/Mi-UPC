@@ -971,8 +971,9 @@ export function cierreDe(
 		const notas = curso.notas ?? [];
 		const { va } = promedio(notas, NOTA_APROBATORIA);
 		const completo = !!ultima && va !== null && notas.every((n) => n.nota !== null);
-		// Si WeTalk todavía no publica la final, se redondea como lo hace UPC: 12.5 es 13.
-		const nota = curso.notaFinal ?? (completo ? Math.round(va + 1e-9) : null);
+		// Como los demás cursos, en enteros: UPC redondea y 12.5 es 13. Si WeTalk todavía no publica la final, se calcula.
+		const final = curso.notaFinal ?? (completo ? va : null);
+		const nota = final === null ? null : Math.round(final + 1e-9);
 		return nota === null ? null : { nota, aprobado: aprueba(nota) };
 	}
 	const suyo = historial

@@ -251,7 +251,7 @@ function TarjetaCurso({
 				accessibilityRole="button"
 				accessibilityLabel={
 					cierre
-						? `${c.nombre}. ${estadoFinal(cierre)}, nota final ${enPuntos(cierre.nota)}`
+						? `${c.nombre}. ${estadoFinal(cierre)}, nota final ${cierre.nota}`
 						: `${c.nombre}. ${cuando ? `${cuando}. ` : ''}${va === null ? 'Sin notas todavía' : `Va en ${enPuntos(va)}, ${evaluado}`}`
 				}
 			>
@@ -302,7 +302,7 @@ function TarjetaCurso({
 							Nota final
 						</T>
 						<T l="pantalla" color={tono.cifra} maxFontSizeMultiplier={1.2}>
-							{enPuntos(cierre.nota)}
+							{cierre.nota}
 						</T>
 					</View>
 				) : va === null ? (

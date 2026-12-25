@@ -479,7 +479,12 @@ export function cuando(ms: number, ahora = new Date()) {
 	return `${dia} ${dos(d.getHours())}:${dos(d.getMinutes())}`;
 }
 
-/** Una nota siempre con dos decimales, como la publica UPC. Sin nota no es cero. */
+/** La nota final de un curso: UPC la redondea, así que «18.00» es 18. Sin nota no es cero. */
+export const notaFinal = (v: string | null) => {
+	const n = numero(v);
+	return v === null ? 'Sin publicar' : n === null ? v : String(n);
+};
+/** La nota de una evaluación, siempre con dos decimales: ahí sí existen. */
 export function nota(v: string | null) {
 	const n = numero(v);
 	return v === null ? 'Sin publicar' : n === null ? v : n.toFixed(2);

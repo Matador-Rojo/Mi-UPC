@@ -361,9 +361,11 @@ test('una nota ausente no es cero', () => {
 		p.periodos.map((x) => x.periodo),
 		['202620', '202610']
 	);
-	assert.equal(m.nota(p.periodos[0].cursos[0].nota), 'Sin publicar');
-	assert.equal(m.nota(p.periodos[1].cursos[0].nota), '18.00');
-	assert.equal(m.nota('0.00'), '0.00');
+	assert.equal(m.notaFinal(p.periodos[0].cursos[0].nota), 'Sin publicar');
+	assert.equal(m.notaFinal(p.periodos[1].cursos[0].nota), '18');
+	assert.equal(m.notaFinal('0.00'), '0');
+	// Las evaluaciones sí llevan sus dos decimales.
+	assert.deepEqual(['15.00', '15.25', 'DPI'].map(m.nota), ['15.00', '15.25', 'DPI']);
 });
 
 test('distingue un promedio 0 de verdad, unos talleres y un ciclo sin cerrar', () => {

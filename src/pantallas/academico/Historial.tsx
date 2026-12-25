@@ -8,7 +8,7 @@ import { ambarSobre, bienSobre, enModos, useEstilos, verdeCopiado } from '../../
 import { T } from '../../diseno/Texto';
 import { ColoresPara } from '../../diseno/tonos';
 import { cambioDePromedio, cicloDe } from '../../upc/ciclo';
-import { nota, type Periodo, type Programa } from '../../upc/miupc';
+import { notaFinal, type Periodo, type Programa } from '../../upc/miupc';
 import { Cabeza } from './Cabeza';
 
 const cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
@@ -135,7 +135,7 @@ function Ciclo({
 						<Linea />
 						<ColoresPara cursos={p.cursos.map((c) => c.nombre)}>
 							{p.cursos.map((c, i) => {
-								const valor = nota(c.nota);
+								const valor = notaFinal(c.nota);
 								const numerica = /^\d/.test(valor);
 								// Aprobado se entiende por la nota; otro estado (retirado, convalidado) sí se dice.
 								const estado = /^aprobad/i.test(c.estado ?? '') ? null : c.estado;
